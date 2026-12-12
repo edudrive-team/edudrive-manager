@@ -1,29 +1,47 @@
 # EduDrive Manager
 
-Plateforme de gestion d'auto-école et suivi de conduite.
+Plateforme de gestion d'auto-école et de suivi de conduite : une application Flutter/Dart, une API REST Java/Spring Boot en monolithe modulaire et une base PostgreSQL.
 
 - Backend : Spring Boot + PostgreSQL (`backend/`)
 - Mobile : Flutter & Dart (`mobile/`)
-- Docs : cahier des charges, UML, API, rapport (`docs/`)
-- Soutenance : `presentation/`
+- Docs : UML, architecture et API (`docs/`)
+- Base : migrations et jeux de données (`database/`)
 
-Répartition du travail : voir `docs/REPARTITION.md`
+Répartition du travail : voir [REPARTITION.md](REPARTITION.md), à la racine du dépôt.
 
 ## Équipe
-- Membre 1 : Bouazzaoui Salma
-- Membre 2 : Haitam Belarche
-- Membre 3 : Anas Benabbou
-- Membre 4 : Anas Charbil
+- Membre 1 : Bouazzaoui Salma — authentification, comptes, administration et forfaits.
+- Membre 2 : Haitam Belarche — réservation, affectations et planification.
+- Membre 3 : Anas Benabbou — suivi pédagogique et examens.
+- Membre 4 : Anas Charbil — flotte, notifications, supervision et intégration.
+
+Chaque membre développe le back-end, le mobile, les migrations, les tests et la documentation de son domaine. Les profils élève, moniteur, secrétaire et administrateur utilisent ces domaines ; ils ne constituent pas des modules distincts.
+
+## Structure retenue
+
+- `backend/src/main/java/com/edudrive/` : modules métier avec couches web, application, domaine et infrastructure. `common/` est partagé et `security/` appartient à M1.
+- `backend/src/main/resources/` : futures ressources de l'API.
+- `backend/src/test/java/com/edudrive/` : tests par module.
+- `mobile/lib/features/` : fonctionnalités par domaine, avec présentation, domaine et données.
+- `mobile/lib/core/` : réseau, configuration, navigation, thème, erreurs, widgets et traductions.
+- `mobile/test/features/` : tests par fonctionnalité.
+- `database/migrations/` : emplacement unique des futures migrations.
+- `database/fixtures/` : futurs jeux de données.
+- `docs/uml/`, `docs/architecture/`, `docs/api/` : documentation de conception et d'API.
+- `postman/` : futures collections.
+- `.github/workflows/` : emplacement réservé aux futurs workflows.
+
+Les dossiers sans contenu sont suivis dans Git grâce aux fichiers `.gitkeep`.
 ---
 
 ## Méthode de travail avec Git
 
 ### Règles
 1. **Personne ne travaille ni ne pousse directement sur `main`.**
-2. Chaque membre travaille sur **sa propre branche** (voir `docs/REPARTITION.md`).
-3. Chaque membre modifie **uniquement ses dossiers**, pour éviter les conflits.
+2. `main` est stable et `develop` sert à l'intégration ; chaque fonctionnalité utilise une branche courte créée depuis `develop`.
+3. Chaque membre travaille dans ses domaines ; les modifications des dossiers communs nécessitent coordination et revue.
 4. On fait un **commit petit et fréquent** (au moins un par jour de travail).
-5. Le travail arrive dans `main` uniquement par **Pull Request**, relue par un autre membre.
+5. Le travail arrive dans `develop` par **Pull Request**, relue par un autre membre ; la livraison vers `main` passe par une PR après recette.
 
 ### Étape 1 : récupérer le projet (une seule fois)
 1. Accepter l'invitation GitHub reçue par email.
@@ -31,9 +49,9 @@ Répartition du travail : voir `docs/REPARTITION.md`
 3. Ouvrir le dossier cloné dans VS Code.
 
 ### Étape 2 : créer sa branche (une seule fois)
-1. Cliquer sur le nom de la branche en bas à gauche de VS Code (`main`).
+1. Une fois `develop` créée lors de l'initialisation technique, la sélectionner dans VS Code et récupérer sa dernière version.
 2. Choisir **Create new branch...**
-3. Donner le nom indiqué dans `docs/REPARTITION.md`, par exemple `feature/membre2-reservation-forfaits`.
+3. Créer une branche courte avec le préfixe de son domaine : `feature/auth-admin-*` (M1), `feature/planning-*` (M2), `feature/pedagogy-*` (M3) ou `feature/fleet-*` (M4). Utiliser `fix/*` pour une correction.
 4. Vérifier que le nom de la branche en bas à gauche a changé.
 
 ### Étape 3 : travailler et enregistrer (chaque jour)
@@ -50,21 +68,24 @@ Messages de commit :
 - `fix: ...` : correction d'un bug
 - `docs: ...` : documentation
 - `chore: ...` : organisation, configuration
+- `test: ...` : tests
+- `refactor: ...` : réorganisation sans changement fonctionnel
 
 ### Étape 4 : récupérer le travail des autres (chaque matin)
-1. Passer sur `main` (nom de la branche en bas à gauche → `main`).
+1. Passer sur `develop` (nom de la branche en bas à gauche → `develop`).
 2. Cliquer sur **Sync Changes** pour récupérer les nouveautés.
 3. Revenir sur sa branche.
-4. `Ctrl+Shift+P` → **Git: Merge Branch...** → choisir `main`.
-5. S'il y a un conflit, VS Code l'affiche : choisir **Accept Current**, **Accept Incoming** ou **Accept Both**, sauvegarder, puis faire un commit.
+4. `Ctrl+Shift+P` → **Git: Merge Branch...** → choisir `develop`.
+5. S'il y a un conflit, examiner les deux versions avec le propriétaire concerné, préserver les changements utiles, puis vérifier le résultat avant le commit.
 
-### Étape 5 : fusionner dans `main` (quand une fonctionnalité est terminée)
+### Étape 5 : intégrer une fonctionnalité puis préparer la livraison
 1. Sur GitHub, ouvrir l'onglet **Pull requests** → **New pull request**.
-2. Choisir : base `main`, compare `sa branche`.
+2. Choisir : base `develop`, compare `sa branche`.
 3. Écrire un titre et une courte description de ce qui a été fait.
 4. Demander à un autre membre de relire (**Reviewers**).
 5. Après validation, cliquer sur **Merge pull request**.
-6. Tous les membres récupèrent ensuite `main` (étape 4).
+6. Tous les membres récupèrent ensuite `develop` (étape 4).
+7. Après recette intégrée, ouvrir une PR de livraison de `develop` vers `main`, avec revue et vérifications.
 
 ### Ce qu'il ne faut JAMAIS faire
 - Pousser directement sur `main`.
@@ -79,6 +100,8 @@ Messages de commit :
 ---
 
 ## Ordre de démarrage
-1. Membre 1 : crée le squelette Spring Boot dans `backend/` et le squelette Flutter dans `mobile/`, puis fusionne par Pull Request.
-2. Tous : récupèrent `main`, puis commencent leurs modules sur leur branche.
-3. Tous ensemble : diagrammes UML et modèle de données dans `docs/uml`.
+La livraison actuelle porte sur l'organisation des dossiers et la répartition du travail. Aucun projet Spring Boot ou Flutter exécutable, aucune fonctionnalité métier, migration SQL ou configuration CI/CD n'est encore initialisé.
+
+1. Tous : valider les contrats communs, les diagrammes UML, le modèle de données et les décisions ouvertes de [REPARTITION.md](REPARTITION.md).
+2. Lors d'une prochaine étape autorisée, M4 coordonne le socle back-end et l'environnement ; M3 coordonne le socle mobile. Chaque membre contribue aux contrats et aux vérifications de son domaine.
+3. Après préparation de `develop`, chacun commence une fonctionnalité de son domaine sur une branche courte.
