@@ -2,7 +2,7 @@
 
 ## 1. Objet et références
 
-Cette étape crée uniquement l'arborescence du monorepo, ce document et les fichiers `.gitkeep` nécessaires au suivi des dossiers par Git. La racine du projet est le répertoire de travail `dev-mobile/` ; aucun dossier `edudrive-manager/` supplémentaire n'est créé.
+Cette étape crée uniquement l'arborescence du monorepo, ce document et les fichiers `.gitkeep` nécessaires au suivi des dossiers par Git. La racine de travail est le clone `edudrive-equipe/` du dépôt GitHub `edudrive-manager` ; aucun dossier de projet supplémentaire n'est imbriqué.
 
 Références consultées localement :
 
@@ -12,7 +12,7 @@ Références consultées localement :
 
 Le projet vise une seule application Flutter/Dart, une API REST Java/Spring Boot organisée en monolithe modulaire et une base PostgreSQL commune. Chaque domaine conserve la propriété de ses données et de ses règles. Les quatre membres développent chacun une tranche Full Stack ; le découpage ne se fait ni par profil utilisateur ni par couche technique.
 
-Les identifiants M1 à M4 désignent des responsables fonctionnels. L'équipe doit encore les associer aux noms et comptes GitHub des quatre développeurs.
+Les identifiants M1 à M4 désignent des responsables fonctionnels. Le README conserve la correspondance avec les noms déjà présents dans le dépôt ; les comptes GitHub associés restent à confirmer par l'équipe.
 
 ## 2. Propriété des modules
 
@@ -351,12 +351,12 @@ Les propositions du guide ne sont pas transformées en décisions définitives p
 - **États d'une leçon** : le cahier résume cinq états en §3.2.2 et en énumère sept au §4 ; le guide, p. 20, reprend les sept états mais laisse les transitions à valider. M2 conserve l'autorité métier.
 - **Géolocalisation** : le cahier limite le suivi à la leçon tout en prévoyant partage d'approche et urgence. Le guide, p. 39, demande de clarifier ces usages avant leur réalisation.
 - **Base de données** : le cahier permet PostgreSQL ou MySQL ; PostgreSQL est le choix explicite de l'équipe dans la demande et le guide.
-- **Arborescence du guide, p. 21** : README, CODEOWNERS, modèle de PR, fichiers Docker, environnement et gitignore sont prévus à terme. Ils sont volontairement différés conformément aux restrictions de cette étape. Aucune initialisation Spring Boot, Flutter, Git ou CI n'est effectuée.
+- **Arborescence du guide, p. 21** : le README et le `.gitignore` préexistants sont conservés ; le README renvoie à la répartition actuelle. CODEOWNERS, modèle de PR, fichiers Docker et environnement restent différés. Les anciens dossiers et la copie obsolète `docs/REPARTITION.md` ont été retirés. Aucune initialisation Spring Boot, Flutter ou CI n'est effectuée.
 - **Migrations** : seul `database/migrations/` est réservé. La future copie vers le classpath du JAR, proposée dans le guide, n'est pas configurée.
 - **Découpage interne** : les sous-dossiers détaillés de la demande sont créés dans tous les modules métier et toutes les fonctionnalités Flutter. Les dossiers techniques `common/` et `security/` restent sans structure métier artificielle.
 
 ## 8. Limite de cette livraison
 
-Seuls ce fichier et les fichiers `.gitkeep` vides accompagnent l'arborescence. Aucun fichier Java, Dart, SQL, manifeste de dépendances, configuration Docker ou workflow GitHub Actions n'est créé. Aucune fonctionnalité métier, interface graphique ou API n'est implémentée.
+L'arborescence est accompagnée de ce document et de fichiers `.gitkeep` vides. Le README et le `.gitignore` préexistants sont conservés ; le README a été aligné sur cette répartition. Aucun fichier Java, Dart, SQL, manifeste de dépendances, configuration Docker ou workflow GitHub Actions n'est créé. Aucune fonctionnalité métier, interface graphique ou API n'est implémentée.
 
 L'initialisation technique et le développement attendent les prochaines instructions.
