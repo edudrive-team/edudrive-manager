@@ -9,6 +9,8 @@ backend/target/
 
 # Secrets
 .env
+.env.*
+!.env.example
 application-local.properties
 
 # IDE
