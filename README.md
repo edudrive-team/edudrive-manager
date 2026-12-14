@@ -100,8 +100,68 @@ Messages de commit :
 ---
 
 ## Ordre de démarrage
-La livraison actuelle porte sur l'organisation des dossiers et la répartition du travail. Aucun projet Spring Boot ou Flutter exécutable, aucune fonctionnalité métier, migration SQL ou configuration CI/CD n'est encore initialisé.
+Le socle back-end commun est initialisé dans `backend/` ; son utilisation est décrite ci-dessous. Flutter, les fonctionnalités métier et la CI/CD restent à initialiser lors des étapes correspondantes.
 
 1. Tous : valider les contrats communs, les diagrammes UML, le modèle de données et les décisions ouvertes de [REPARTITION.md](REPARTITION.md).
 2. Lors d'une prochaine étape autorisée, M4 coordonne le socle back-end et l'environnement ; M3 coordonne le socle mobile. Chaque membre contribue aux contrats et aux vérifications de son domaine.
 3. Après préparation de `develop`, chacun commence une fonctionnalité de son domaine sur une branche courte.
+
+## Démarrer le socle back-end commun
+
+Versions retenues : Java 17, Spring Boot 3.5.16, Maven 3.9.16 via le Wrapper, PostgreSQL 17.12 et Springdoc 2.8.17. Maven gère les versions de JPA, du pilote PostgreSQL et de Flyway via Spring Boot. Aucun Maven système n'est requis.
+
+Depuis la racine du dépôt, dans **PowerShell**, sélectionner un JDK 17 installé et fournir les variables au processus courant. Adapter le chemin du JDK et choisir un mot de passe local :
+
+```powershell
+$env:JAVA_HOME = 'C:\Users\USER\.jdks\temurin-17.0.21.1'
+$env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+java -version
+javac -version
+.\backend\mvnw.cmd -version
+
+$env:POSTGRES_DB = 'edudrive'
+$env:POSTGRES_USER = 'edudrive'
+$env:POSTGRES_PASSWORD = 'remplacer-par-un-mot-de-passe-local'
+$env:POSTGRES_PORT = '5432'
+```
+
+Ces variables ne modifient pas la configuration système. Docker Compose et le processus Java lancé depuis ce terminal les reçoivent. `.env.example` contient seulement des exemples : un éventuel fichier `.env` doit rester local et est ignoré par Git. **Compose peut lire `.env`, mais Spring Boot ne le charge pas automatiquement** ; pour Java, fournir les mêmes identifiants dans les variables PowerShell. Un changement du mot de passe dans les variables ne modifie pas celui d'une base déjà initialisée.
+
+Si un fichier `.env` local contient déjà les identifiants utilisés pour créer la base, charger ses quatre valeurs dans le terminal au lieu de saisir d'autres identifiants :
+
+```powershell
+Get-Content .env | ForEach-Object {
+    if ($_ -match '^(POSTGRES_DB|POSTGRES_USER|POSTGRES_PASSWORD|POSTGRES_PORT)=(.*)$') {
+        [Environment]::SetEnvironmentVariable($matches[1], $matches[2], 'Process')
+    }
+}
+```
+
+Démarrer le moteur Docker Desktop, puis PostgreSQL, les tests et le back-end :
+
+```powershell
+docker compose up -d --wait postgres
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT 1;"'
+
+Set-Location backend
+.\mvnw.cmd verify
+.\mvnw.cmd spring-boot:run
+```
+
+Les tests nécessitent un PostgreSQL accessible avec les variables indiquées. Ils démarrent le contexte complet sur un port HTTP aléatoire, vérifient la connexion PostgreSQL, Flyway, OpenAPI et Swagger ; ils ne remplacent pas la base par H2. Utiliser une base dédiée aux tests dès que des données métier sont introduites : `DB_URL` peut remplacer l'URL JDBC pour viser cette base existante. Sur Linux/macOS, utiliser `sh ./mvnw` au lieu de `mvnw.cmd`, avec les mêmes variables exportées dans le terminal.
+
+Pour lancer le JAR construit par `verify`, arrêter le précédent processus avec `Ctrl+C`, puis exécuter depuis `backend/` :
+
+```powershell
+java -jar target/backend-0.0.1-SNAPSHOT.jar
+```
+
+Accès après démarrage : [Swagger UI](http://localhost:8080/swagger-ui/index.html) et [OpenAPI JSON](http://localhost:8080/v3/api-docs). Aucun endpoint métier n'est créé. Le port PostgreSQL est lié à `127.0.0.1` ; si 5432 est occupé, choisir un port libre dans `POSTGRES_PORT` avant de démarrer Compose et Java.
+
+### Ajouter une migration
+
+Écrire chaque migration **uniquement dans `database/migrations/`**, sous le nom `VYYYYMMDDHHMMSS_N__description.sql`, par exemple `V20261214143000_2__creation_lecons.sql`. Utiliser un horodatage UTC et le numéro du membre `N` (1 à 4, ou 0 pour le socle commun) : deux membres travaillant à la même seconde obtiennent ainsi des versions distinctes. Avant fusion, vérifier l'unicité et l'ordre des versions avec l'équipe. Conserver les versions déjà appliquées : toute correction passe par une nouvelle migration.
+
+Maven inclut ces fichiers sous `db/migration` dans le classpath et dans le JAR ; ne pas les copier dans `backend/src/main/resources/`. Flyway les applique au démarrage. Hibernate utilise `ddl-auto=validate` : il vérifie les futures entités sans créer ni modifier les tables. Aucune migration ni table métier n'est fournie à cette étape ; Flyway peut créer sa table technique d'historique.
+
+Pour arrêter PostgreSQL, exécuter `docker compose stop postgres` depuis la racine. Le volume conserve les données ; ne pas utiliser `docker compose down -v` pour un arrêt normal.
