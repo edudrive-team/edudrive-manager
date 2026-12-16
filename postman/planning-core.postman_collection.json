@@ -1,0 +1,1156 @@
+{
+  "info": {
+    "name": "EduDrive Manager - M2 Planning Core",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Scénarios manuels : choisir les requêtes selon l’état de la leçon. Les fournisseurs M1/M4 et l’authentification réelle doivent être intégrés. Aucun secret n’est fourni."
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "lessonTypeId",
+      "value": ""
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    },
+    {
+      "key": "instructorId",
+      "value": ""
+    },
+    {
+      "key": "vehicleId",
+      "value": ""
+    },
+    {
+      "key": "lessonId",
+      "value": ""
+    },
+    {
+      "key": "periodId",
+      "value": ""
+    },
+    {
+      "key": "leaveRequestId",
+      "value": ""
+    },
+    {
+      "key": "changeRequestId",
+      "value": ""
+    },
+    {
+      "key": "startTime",
+      "value": ""
+    },
+    {
+      "key": "periodStart",
+      "value": ""
+    },
+    {
+      "key": "periodEnd",
+      "value": ""
+    },
+    {
+      "key": "reportTime",
+      "value": ""
+    },
+    {
+      "key": "reportEnd",
+      "value": ""
+    },
+    {
+      "key": "date",
+      "value": ""
+    },
+    {
+      "key": "bookingCommandId",
+      "value": ""
+    },
+    {
+      "key": "version",
+      "value": "0"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!pm.collectionVariables.get(\"startTime\")) { const start = new Date(Date.now()+4*24*3600000); start.setUTCHours(10,0,0,0); pm.collectionVariables.set(\"startTime\",start.toISOString()); }",
+          "const start = new Date(pm.collectionVariables.get(\"startTime\"));",
+          "for (const [key, hours] of [[\"periodStart\",-2],[\"periodEnd\",8],[\"reportTime\",2],[\"reportEnd\",3]]) { if (!pm.collectionVariables.get(key)) pm.collectionVariables.set(key,new Date(start.getTime()+hours*3600000).toISOString()); }",
+          "pm.collectionVariables.set(\"date\",start.toISOString().slice(0,10));",
+          "if (!pm.collectionVariables.get(\"bookingCommandId\")) pm.collectionVariables.set(\"bookingCommandId\",pm.variables.replaceIn(\"{{$guid}}\"));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 - Documentation et préparation",
+      "item": [
+        {
+          "name": "Swagger",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/swagger-ui/index.html",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "OpenAPI",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/v3/api-docs",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un type",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lesson-types",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Conduite\",\n  \"licenseCategory\": \"B\",\n  \"durationMinutes\": 60\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { const data = pm.response.json(); pm.collectionVariables.set(\"lessonTypeId\", data.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les types",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lesson-types",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une disponibilité",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/availabilities",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instructorId\": \"{{instructorId}}\",\n  \"startTime\": \"{{periodStart}}\",\n  \"endTime\": \"{{periodEnd}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { const data = pm.response.json(); pm.collectionVariables.set(\"periodId\", data.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Déclarer une indisponibilité",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/unavailabilities",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instructorId\": \"{{instructorId}}\",\n  \"startTime\": \"{{reportTime}}\",\n  \"endTime\": \"{{reportEnd}}\",\n  \"reason\": \"Indisponibilité\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Demander un congé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/leave-requests",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instructorId\": \"{{instructorId}}\",\n  \"startTime\": \"{{periodStart}}\",\n  \"endTime\": \"{{periodEnd}}\",\n  \"reason\": \"Congé\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { const data = pm.response.json(); pm.collectionVariables.set(\"leaveRequestId\", data.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Valider le congé",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/leave-requests/{{leaveRequestId}}/decisions",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accepted\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consulter les plages",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/instructor-periods?start={{periodStart}}&end={{periodEnd}}&instructorId={{instructorId}}",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consulter les créneaux",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/slots?date={{date}}&lessonTypeId={{lessonTypeId}}&instructorId={{instructorId}}&studentId={{studentId}}&vehicleId={{vehicleId}}",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier le type du catalogue",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lesson-types/{{lessonTypeId}}",
+            "description": "À exécuter avec un compte habilité et un état compatible ; l'annulation d'une plage utilisée est refusée.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Conduite nuit\",\n  \"licenseCategory\": \"B\",\n  \"durationMinutes\": 60\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier une plage disponible",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/instructor-periods/{{periodId}}",
+            "description": "À exécuter avec un compte habilité et un état compatible ; l'annulation d'une plage utilisée est refusée.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"startTime\": \"{{periodStart}}\",\n  \"endTime\": \"{{periodEnd}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Annuler logiquement une plage",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/instructor-periods/{{periodId}}",
+            "description": "À exécuter avec un compte habilité et un état compatible ; l'annulation d'une plage utilisée est refusée."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Réservation et calendriers",
+      "item": [
+        {
+          "name": "Réserver et confirmer",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{bookingCommandId}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/bookings",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lessonTypeId\": \"{{lessonTypeId}}\",\n  \"studentId\": \"{{studentId}}\",\n  \"startTime\": \"{{startTime}}\",\n  \"instructorId\": \"{{instructorId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"confirm\": true,\n  \"allowOverdraft\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { const data = pm.response.json(); pm.collectionVariables.set(\"lessonId\", data.id); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Consulter la leçon",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les réservations",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/bookings?start={{periodStart}}&end={{periodEnd}}&studentId={{studentId}}",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Calendrier journalier",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/calendars/daily?date={{date}}&studentId={{studentId}}",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Calendrier hebdomadaire",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/calendars/weekly?date={{date}}&instructorId={{instructorId}}",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Calendrier global secrétaire",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/calendars/global?start={{periodStart}}&end={{periodEnd}}",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Actions sur une leçon compatible",
+      "item": [
+        {
+          "name": "Planifier une demande REQUESTED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}/schedule",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"startTime\": \"{{startTime}}\",\n  \"instructorId\": \"{{instructorId}}\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Confirmer une leçon SCHEDULED",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}/confirmations",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"allowOverdraft\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Démarrer pendant l'horaire prévu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}/starts",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Terminer une leçon IN_PROGRESS",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}/completions",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"allowOverdraft\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reporter hors arbitrage obligatoire",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}/reschedules",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"startTime\": \"{{reportTime}}\",\n  \"instructorId\": \"{{instructorId}}\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réaffecter",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}/assignments",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"startTime\": \"{{reportTime}}\",\n  \"instructorId\": \"{{instructorId}}\",\n  \"vehicleId\": \"{{vehicleId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Annuler à plus de 24 heures",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}/cancellations",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"reason\": \"PERSONAL\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Déclarer une absence au début prévu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}/absences",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"justified\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "if (pm.response.code === 200) { const data = pm.response.json(); pm.collectionVariables.set(\"version\", data.version); }"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - Arbitrage secrétaire",
+      "item": [
+        {
+          "name": "Demander un report",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/lessons/{{lessonId}}/change-requests",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{version}},\n  \"action\": \"RESCHEDULE\",\n  \"proposedStart\": \"{{reportTime}}\",\n  \"instructorId\": \"{{instructorId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"reason\": \"PERSONAL\",\n  \"explanation\": \"Demande de report\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () { pm.response.to.have.status(201); });",
+                  "if (pm.response.code === 201) { const data = pm.response.json(); pm.collectionVariables.set(\"changeRequestId\", data.id); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lister les demandes en attente",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/change-requests",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Accepter la demande",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/change-requests/{{changeRequestId}}/decisions",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accepted\": true,\n  \"reason\": \"Ressources vérifiées\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Refuser une autre demande",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/change-requests/{{changeRequestId}}/decisions",
+            "description": "M2 : nécessite les fournisseurs M1/M4 et un acteur authentifié habilité.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"accepted\": false,\n  \"reason\": \"Aucune ressource compatible\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

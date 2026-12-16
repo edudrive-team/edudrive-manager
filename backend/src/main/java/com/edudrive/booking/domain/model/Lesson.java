@@ -1,73 +1,184 @@
 package com.edudrive.booking.domain.model;
 
-import java.time.Duration;
-import java.time.OffsetDateTime;
-import java.util.Objects;
-import java.util.UUID;
+import java.time.*;
+import java.util.*;
 
-/** Leçon réservée, avec ses horaires et les identifiants des participants et du véhicule. */
+/** La copie du type préserve l'historique malgré une modification ultérieure du catalogue. */
 public final class Lesson {
-    private final UUID id;
-    private final LessonType lessonType;
-    private final OffsetDateTime startTime;
-    private final OffsetDateTime endTime;
-    private final LessonStatus status;
-    private final UUID studentId;
-    private final UUID instructorId;
-    private final UUID vehicleId;
+  private final UUID id;
+  private final LessonType lessonType;
+  private final OffsetDateTime startTime;
+  private final OffsetDateTime endTime;
+  private final LessonStatus status;
+  private final UUID studentId;
+  private final UUID instructorId;
+  private final UUID vehicleId;
+  private final OffsetDateTime actualStartTime;
+  private final OffsetDateTime actualEndTime;
+  private final long version;
 
-    /** Le moniteur et le véhicule peuvent rester non affectés (null) à cette étape. */
-    public Lesson(UUID id, LessonType lessonType, OffsetDateTime startTime, OffsetDateTime endTime,
-                  LessonStatus status, UUID studentId, UUID instructorId, UUID vehicleId) {
-        this.id = Objects.requireNonNull(id, "L'identifiant de la leçon est obligatoire.");
-        this.lessonType = Objects.requireNonNull(lessonType, "Le type de leçon est obligatoire.");
-        this.startTime = Objects.requireNonNull(startTime, "L'heure de début est obligatoire.");
-        this.endTime = Objects.requireNonNull(endTime, "L'heure de fin est obligatoire.");
-        this.status = Objects.requireNonNull(status, "Le statut est obligatoire.");
-        this.studentId = Objects.requireNonNull(studentId, "L'identifiant de l'élève est obligatoire.");
-        this.instructorId = instructorId;
-        this.vehicleId = vehicleId;
+  public Lesson(
+      UUID id,
+      LessonType lessonType,
+      OffsetDateTime startTime,
+      OffsetDateTime endTime,
+      LessonStatus status,
+      UUID studentId,
+      UUID instructorId,
+      UUID vehicleId) {
+    this(
+        id,
+        lessonType,
+        startTime,
+        endTime,
+        status,
+        studentId,
+        instructorId,
+        vehicleId,
+        null,
+        null,
+        -1);
+  }
 
-        if (!endTime.isAfter(startTime)) {
-            throw new IllegalArgumentException("La fin de la leçon doit être postérieure au début.");
-        }
-        // Compare la durée exacte, y compris les secondes et les décalages horaires.
-        Duration actualDuration = Duration.between(startTime, endTime);
-        Duration expectedDuration = Duration.ofMinutes(lessonType.getDurationMinutes());
-        if (!actualDuration.equals(expectedDuration)) {
-            throw new IllegalArgumentException("Les horaires doivent respecter la durée du type de leçon.");
-        }
-    }
+  public Lesson(
+      UUID id,
+      LessonType lessonType,
+      OffsetDateTime startTime,
+      OffsetDateTime endTime,
+      LessonStatus status,
+      UUID studentId,
+      UUID instructorId,
+      UUID vehicleId,
+      OffsetDateTime actualStartTime,
+      OffsetDateTime actualEndTime,
+      long version) {
+    this.id = Objects.requireNonNull(id, "id obligatoire.");
+    this.lessonType = Objects.requireNonNull(lessonType, "lessonType obligatoire.");
+    this.startTime = Objects.requireNonNull(startTime, "startTime obligatoire.");
+    this.endTime = Objects.requireNonNull(endTime, "endTime obligatoire.");
+    this.status = Objects.requireNonNull(status, "status obligatoire.");
+    this.studentId = Objects.requireNonNull(studentId, "studentId obligatoire.");
+    this.instructorId = instructorId;
+    this.vehicleId = vehicleId;
+    this.actualStartTime = actualStartTime;
+    this.actualEndTime = actualEndTime;
+    this.version = version;
+    if (!endTime.isAfter(startTime)
+        || !Duration.between(startTime, endTime)
+            .equals(Duration.ofMinutes(lessonType.getDurationMinutes())))
+      throw BookingException.invalid("Les horaires doivent respecter exactement la durée du type.");
+    if (status != LessonStatus.REQUESTED
+        && status != LessonStatus.CANCELLED
+        && (instructorId == null || vehicleId == null))
+      throw BookingException.invalid(
+          "Le moniteur et le véhicule sont obligatoires après planification.");
+    if ((status == LessonStatus.IN_PROGRESS || status == LessonStatus.COMPLETED)
+        && actualStartTime == null)
+      throw BookingException.invalid("Le début réel est obligatoire.");
+    if (status == LessonStatus.COMPLETED && actualEndTime == null)
+      throw BookingException.invalid("La fin réelle est obligatoire.");
+    if (actualEndTime != null
+        && (actualStartTime == null || !actualEndTime.isAfter(actualStartTime)))
+      throw BookingException.invalid("Horaires réels incohérents.");
+  }
 
-    public UUID getId() {
-        return id;
-    }
+  private void requireTransition(LessonStatus n) {
+    if (!LessonStates.of(status).allows(n))
+      throw BookingException.conflict(
+          "INVALID_TRANSITION", "Transition interdite : " + status + " vers " + n);
+  }
 
-    public LessonType getLessonType() {
-        return lessonType;
-    }
+  private Lesson copy(
+      OffsetDateTime start,
+      UUID instructor,
+      UUID vehicle,
+      LessonStatus next,
+      OffsetDateTime actualStart,
+      OffsetDateTime actualEnd) {
+    return new Lesson(
+        id,
+        lessonType,
+        start,
+        start.plusMinutes(lessonType.getDurationMinutes()),
+        next,
+        studentId,
+        instructor,
+        vehicle,
+        actualStart,
+        actualEnd,
+        version);
+  }
 
-    public OffsetDateTime getStartTime() {
-        return startTime;
-    }
+  public Lesson schedule(OffsetDateTime start, UUID instructor, UUID vehicle) {
+    requireTransition(LessonStatus.SCHEDULED);
+    return copy(start, instructor, vehicle, LessonStatus.SCHEDULED, null, null);
+  }
 
-    public OffsetDateTime getEndTime() {
-        return endTime;
-    }
+  public Lesson reschedule(OffsetDateTime start, UUID instructor, UUID vehicle) {
+    if (status != LessonStatus.SCHEDULED && status != LessonStatus.CONFIRMED)
+      throw BookingException.conflict(
+          "INVALID_TRANSITION", "La leçon doit être planifiée ou confirmée.");
+    return copy(start, instructor, vehicle, status, null, null);
+  }
 
-    public LessonStatus getStatus() {
-        return status;
-    }
+  public Lesson transition(LessonStatus next, OffsetDateTime now) {
+    requireTransition(next);
+    return copy(
+        startTime,
+        instructorId,
+        vehicleId,
+        next,
+        next == LessonStatus.IN_PROGRESS ? now : actualStartTime,
+        next == LessonStatus.COMPLETED ? now : actualEndTime);
+  }
 
-    public UUID getStudentId() {
-        return studentId;
-    }
+  public boolean occupiesResources() {
+    return status == LessonStatus.SCHEDULED
+        || status == LessonStatus.CONFIRMED
+        || status == LessonStatus.IN_PROGRESS;
+  }
 
-    public UUID getInstructorId() {
-        return instructorId;
-    }
+  public UUID getId() {
+    return id;
+  }
 
-    public UUID getVehicleId() {
-        return vehicleId;
-    }
+  public LessonType getLessonType() {
+    return lessonType;
+  }
+
+  public OffsetDateTime getStartTime() {
+    return startTime;
+  }
+
+  public OffsetDateTime getEndTime() {
+    return endTime;
+  }
+
+  public LessonStatus getStatus() {
+    return status;
+  }
+
+  public UUID getStudentId() {
+    return studentId;
+  }
+
+  public UUID getInstructorId() {
+    return instructorId;
+  }
+
+  public UUID getVehicleId() {
+    return vehicleId;
+  }
+
+  public OffsetDateTime getActualStartTime() {
+    return actualStartTime;
+  }
+
+  public OffsetDateTime getActualEndTime() {
+    return actualEndTime;
+  }
+
+  public long getVersion() {
+    return version;
+  }
 }

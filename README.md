@@ -165,3 +165,9 @@ Accès après démarrage : [Swagger UI](http://localhost:8080/swagger-ui/index.h
 Maven inclut ces fichiers sous `db/migration` dans le classpath et dans le JAR ; ne pas les copier dans `backend/src/main/resources/`. Flyway les applique au démarrage. Hibernate utilise `ddl-auto=validate` : il vérifie les futures entités sans créer ni modifier les tables. Aucune migration ni table métier n'est fournie à cette étape ; Flyway peut créer sa table technique d'historique.
 
 Pour arrêter PostgreSQL, exécuter `docker compose stop postgres` depuis la racine. Le volume conserve les données ; ne pas utiliser `docker compose down -v` pour un arrêt normal.
+
+## Back-end métier M2 : réservation et planification
+
+Le module M2 fournit désormais les leçons, disponibilités, congés, réservations, calendriers et arbitrages. Les contrats M1/M4, les hypothèses, les endpoints et la collection Postman sont décrits dans [la documentation planning-core](docs/api/planning-core.md).
+
+Les tests métier utilisent une base PostgreSQL distincte `edudrive_test`. Avant `mvnw.cmd verify`, définir `DB_URL` vers cette base comme indiqué dans cette documentation. Les fournisseurs métier et l’authentification M1/M4 restent à raccorder : sans eux, le serveur démarre mais refuse explicitement les opérations concernées en HTTP 503.
