@@ -8,6 +8,7 @@ import com.edudrive.booking.domain.model.*;
 import com.edudrive.booking.domain.port.*;
 import com.edudrive.planning.domain.model.InstructorPeriod;
 import com.edudrive.planning.domain.port.InstructorPeriodRepository;
+import com.edudrive.planning.domain.port.PlanningAllocations;
 import java.time.*;
 import java.util.*;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,8 @@ public class PlanningService {
   private final IntegrationGateway integrations;
   private final LessonTypeService types;
   private final BookingPolicy policy;
+  private final PlanningAllocations allocations;
+  private final PlanningFacts facts;
 
   public PlanningService(
       InstructorPeriodRepository p,
@@ -36,13 +39,17 @@ public class PlanningService {
       ResourceLocks r,
       IntegrationGateway i,
       LessonTypeService t,
-      BookingPolicy b) {
+      BookingPolicy b,
+      PlanningAllocations allocations,
+      PlanningFacts facts) {
     periods = p;
     lessons = l;
     locks = r;
     integrations = i;
     types = t;
     policy = b;
+    this.allocations = allocations;
+    this.facts = facts;
   }
 
   public InstructorPeriod create(
@@ -72,6 +79,7 @@ public class PlanningService {
             reason);
     p = periods.save(p);
     if (p.status() == APPROVED) ensureBookingsRemainCovered(instructor, start, end);
+    facts.record(p.id(), "InstructorPeriodCreated", 0, null, instructor);
     return p;
   }
 
@@ -93,6 +101,7 @@ public class PlanningService {
         old.instructorId(),
         start.isBefore(old.startTime()) ? start : old.startTime(),
         end.isAfter(old.endTime()) ? end : old.endTime());
+    facts.record(p.id(), "InstructorPeriodUpdated", 0, null, p.instructorId());
     return p;
   }
 
@@ -109,6 +118,7 @@ public class PlanningService {
     p = periods.findForUpdate(id).orElseThrow();
     var saved = periods.save(p.withStatus(CANCELLED));
     ensureBookingsRemainCovered(p.instructorId(), p.startTime(), p.endTime());
+    facts.record(saved.id(), "InstructorPeriodChanged", 0, null, saved.instructorId());
     return saved;
   }
 
@@ -125,6 +135,7 @@ public class PlanningService {
       throw BookingException.conflict("ALREADY_DECIDED", "La demande de congé a déjà été traitée.");
     var saved = periods.save(p.withStatus(target));
     if (approved) ensureBookingsRemainCovered(p.instructorId(), p.startTime(), p.endTime());
+    facts.record(saved.id(), "InstructorLeaveDecided", 0, null, saved.instructorId());
     return saved;
   }
 
@@ -173,9 +184,14 @@ public class PlanningService {
 
   private void ensureBookingsRemainCovered(
       UUID instructor, OffsetDateTime start, OffsetDateTime end) {
-    for (var l : lessons.search(start, end, null, instructor, null))
-      if (l.occupiesResources())
-        requireAvailable(instructor, l.getStartTime(), l.getEndTime(), l.getId());
+    for (var reservation : allocations.instructorReservations(instructor, start, end))
+      if (!covers(
+          periods.search(reservation.startTime(), reservation.endTime(), instructor),
+          reservation.startTime(),
+          reservation.endTime()))
+        throw BookingException.conflict(
+            "RESERVATION_UNCOVERED",
+            "Cette modification invaliderait une leçon ou une session d'examen.");
   }
 
   public void requireAvailable(
@@ -183,10 +199,9 @@ public class PlanningService {
     if (!covers(periods.search(start, end, instructor), start, end))
       throw BookingException.conflict(
           "INSTRUCTOR_UNAVAILABLE", "Le moniteur n'est pas disponible sur toute la durée.");
-    for (var l : lessons.search(start, end, null, instructor, null))
-      if (l.occupiesResources() && !l.getId().equals(excludedLesson))
-        throw BookingException.conflict(
-            "RESOURCE_BUSY", "Le moniteur a déjà une leçon sur cette période.");
+    if (allocations.busy("INSTRUCTOR", instructor, start, end, excludedLesson))
+      throw BookingException.conflict(
+          "RESOURCE_BUSY", "Le moniteur a déjà une leçon sur cette période.");
   }
 
   public boolean covers(List<InstructorPeriod> windows, OffsetDateTime start, OffsetDateTime end) {
@@ -217,6 +232,31 @@ public class PlanningService {
       Integer duration,
       UUID student,
       UUID vehicle) {
+    return calculateSlots(actor, date, instructor, typeId, duration, student, vehicle, null);
+  }
+
+  /** Réservé aux propositions d'arbitrage ; la leçon actuelle ne se bloque pas elle-même. */
+  public List<Slot> reassignmentSlots(
+      UUID actor,
+      LocalDate date,
+      UUID instructor,
+      UUID typeId,
+      UUID student,
+      UUID vehicle,
+      UUID lessonId) {
+    integrations.permit(actor, StudentAccess.Permission.ARBITRATE, student, null);
+    return calculateSlots(actor, date, instructor, typeId, null, student, vehicle, lessonId);
+  }
+
+  private List<Slot> calculateSlots(
+      UUID actor,
+      LocalDate date,
+      UUID instructor,
+      UUID typeId,
+      Integer duration,
+      UUID student,
+      UUID vehicle,
+      UUID excludedLesson) {
     integrations.permit(actor, StudentAccess.Permission.VIEW_TYPES, student, instructor);
     if (student != null)
       integrations.permit(actor, StudentAccess.Permission.VIEW_CALENDAR, student, null);
@@ -239,17 +279,22 @@ public class PlanningService {
       var local = windows.stream().filter(p -> p.instructorId().equals(id)).toList();
       for (var start = dayStart; start.isBefore(dayEnd); start = start.plusMinutes(30)) {
         var end = start.plusMinutes(type.getDurationMinutes());
-        if (!policy.meetsNotice(start) || !covers(local, start, end)) continue;
+        if ((excludedLesson == null ? !policy.meetsNotice(start) : !start.isAfter(policy.now()))
+            || !covers(local, start, end)) continue;
         final OffsetDateTime slotStart = start, slotEnd = end;
         boolean busy =
             lessons.search(start, end, null, null, null).stream()
                 .anyMatch(
                     l ->
                         l.occupiesResources()
+                            && !l.getId().equals(excludedLesson)
                             && (id.equals(l.getInstructorId())
                                 || (student != null && student.equals(l.getStudentId()))
                                 || (vehicle != null && vehicle.equals(l.getVehicleId()))));
-        if (busy) continue;
+        if (busy
+            || allocations.busy("INSTRUCTOR", id, start, end, excludedLesson)
+            || allocations.busy("STUDENT", student, start, end, excludedLesson)
+            || allocations.busy("VEHICLE", vehicle, start, end, excludedLesson)) continue;
         if (vehicle != null)
           integrations
               .fleet()
