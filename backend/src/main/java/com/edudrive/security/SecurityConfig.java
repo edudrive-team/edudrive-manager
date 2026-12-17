@@ -28,7 +28,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @EnableConfigurationProperties({
   JwtProperties.class,
   LoginProperties.class,
-  CodeProperties.class
+  CodeProperties.class,
+  TotpProperties.class
 })
 public class SecurityConfig {
 

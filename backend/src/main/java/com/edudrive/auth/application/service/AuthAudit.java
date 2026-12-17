@@ -64,6 +64,22 @@ public class AuthAudit {
     record(userId, "PASSWORD_CHANGE_FAILED", userId, null);
   }
 
+  void totpEnrolled(UUID userId) {
+    record(userId, "TOTP_ENROLLED", userId, null);
+  }
+
+  void totpFailed(UUID userId) {
+    record(null, "TOTP_FAILED", userId, null);
+  }
+
+  void recoveryCodeUsed(UUID userId, int remaining) {
+    record(userId, "RECOVERY_CODE_USED", userId, Map.of("remaining", remaining));
+  }
+
+  void totpReset(UUID actor, UUID userId) {
+    record(actor, "TOTP_RESET", userId, null);
+  }
+
   void loggedOut(UUID userId) {
     record(userId, "LOGOUT", userId, null);
   }
