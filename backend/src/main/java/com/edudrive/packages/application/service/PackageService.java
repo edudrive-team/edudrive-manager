@@ -1,5 +1,6 @@
 package com.edudrive.packages.application.service;
 
+import com.edudrive.administration.application.service.SchoolSettingsService;
 import com.edudrive.packages.application.service.PackageSettings.SchoolCalendar;
 import com.edudrive.packages.domain.model.*;
 import com.edudrive.packages.domain.port.PackageLedgerEntries;
@@ -38,7 +39,7 @@ public class PackageService {
   private final StudentProfiles profiles;
   private final PackageAudit audit;
   private final SchoolCalendar calendar;
-  private final PackageSettings.Alerts thresholds;
+  private final SchoolSettingsService settings;
   private final Clock clock;
   private final TransactionTemplate transaction;
 
@@ -50,7 +51,7 @@ public class PackageService {
       StudentProfiles profiles,
       PackageAudit audit,
       SchoolCalendar calendar,
-      PackageSettings.Alerts thresholds,
+      SchoolSettingsService settings,
       Clock clock,
       PlatformTransactionManager transactions) {
     this.packages = packages;
@@ -60,7 +61,7 @@ public class PackageService {
     this.profiles = profiles;
     this.audit = audit;
     this.calendar = calendar;
-    this.thresholds = thresholds;
+    this.settings = settings;
     this.clock = clock;
     this.transaction = new TransactionTemplate(transactions);
   }
@@ -93,8 +94,9 @@ public class PackageService {
   /** Suivi des soldes de tous les élèves, filtré par alerte (§3.3.2). */
   public OverviewPage overview(PackageAlert alert, int page, int size) {
     LocalDate today = calendar.today();
-    int low = thresholds.lowBalanceMinutes();
-    int within = thresholds.expiringWithinDays();
+    var limits = limits();
+    int low = limits.lowBalanceMinutes();
+    int within = limits.expiringWithinDays();
     List<Overview> rows = packages.overview(alert, today, low, within, page, size);
     Map<UUID, PackageOffer> offerCache = new HashMap<>();
     var items =
@@ -109,7 +111,8 @@ public class PackageService {
                             r.pkg(),
                             offerCache.computeIfAbsent(
                                 r.pkg().offerId(), id -> offers.find(id).orElseThrow()),
-                            today)))
+                            today,
+                            limits)))
             .toList();
     return new OverviewPage(items, packages.countOverview(alert, today, low, within), page, size);
   }
@@ -183,7 +186,7 @@ public class PackageService {
                           "offer", offer.name(),
                           "totalMinutes", pkg.totalMinutes(),
                           "expiresOn", pkg.expiresOn().toString()));
-                  return details(pkg, offer, today);
+                  return details(pkg, offer, today, limits());
                 }));
   }
 
@@ -261,11 +264,17 @@ public class PackageService {
   // --- Outils ---
 
   private PackageDetails details(StudentPackage pkg) {
-    return details(pkg, offers.find(pkg.offerId()).orElseThrow(), calendar.today());
+    return details(pkg, offers.find(pkg.offerId()).orElseThrow(), calendar.today(), limits());
   }
 
-  private PackageDetails details(StudentPackage pkg, PackageOffer offer, LocalDate today) {
-    var limits = new AlertThresholds(thresholds.lowBalanceMinutes(), thresholds.expiringWithinDays());
+  /** Seuils d'alerte réglés par l'admin dans la configuration de l'auto-école. */
+  private AlertThresholds limits() {
+    var s = settings.current();
+    return new AlertThresholds(s.lowBalanceMinutes(), s.expiringWithinDays());
+  }
+
+  private PackageDetails details(
+      StudentPackage pkg, PackageOffer offer, LocalDate today, AlertThresholds limits) {
     return new PackageDetails(pkg, offer, pkg.effectiveStatus(today), pkg.alerts(today, limits));
   }
 

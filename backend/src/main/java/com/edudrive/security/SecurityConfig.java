@@ -58,7 +58,10 @@ public class SecurityConfig {
                     .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
                     .requestMatchers(HttpMethod.GET, "/api/v1/admin/package-offers/**")
                     .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/settings")
+                    .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
                     .requestMatchers(
+                        "/api/v1/admin/settings",
                         "/api/v1/admin/staff/**",
                         "/api/v1/admin/accounts/**",
                         "/api/v1/admin/audit-logs/**",
