@@ -22,6 +22,7 @@ public class AuthService {
   private final JwtService jwt;
   private final JwtProperties properties;
   private final RefreshTokenService refreshTokens;
+  private final LoginAttemptService attempts;
   private final String unknownUserHash;
 
   public AuthService(
@@ -29,12 +30,14 @@ public class AuthService {
       PasswordEncoder passwords,
       JwtService jwt,
       JwtProperties properties,
-      RefreshTokenService refreshTokens) {
+      RefreshTokenService refreshTokens,
+      LoginAttemptService attempts) {
     this.users = users;
     this.passwords = passwords;
     this.jwt = jwt;
     this.properties = properties;
     this.refreshTokens = refreshTokens;
+    this.attempts = attempts;
     this.unknownUserHash = passwords.encode(UUID.randomUUID().toString());
   }
 
@@ -44,13 +47,12 @@ public class AuthService {
     // Compte inconnu : même calcul et même réponse, pour ne pas révéler quels comptes existent.
     boolean valid =
         passwords.matches(password, user.map(UserAccount::passwordHash).orElse(unknownUserHash));
-    if (user.isEmpty() || !valid)
-      throw new ApiException(
-          ApiException.Kind.UNAUTHENTICATED,
-          "INVALID_CREDENTIALS",
-          "Identifiant ou mot de passe incorrect.");
-    requireActive(user.get());
-    return open(user.get());
+    UserAccount account =
+        attempts
+            .register(user.map(UserAccount::id).orElse(null), valid)
+            .orElseThrow(AuthService::invalidCredentials);
+    requireActive(account);
+    return open(account);
   }
 
   /** Le compte est relu : un changement de rôle ou une désactivation prend effet ici. */
@@ -82,6 +84,15 @@ public class AuthService {
       case LOCKED -> throw refused("ACCOUNT_LOCKED", "Compte verrouillé.");
       case DISABLED -> throw refused("ACCOUNT_DISABLED", "Compte désactivé.");
     }
+  }
+
+  /** Réponse unique, compte bloqué compris : sinon elle confirmerait qu'un compte existe. */
+  private static ApiException invalidCredentials() {
+    return new ApiException(
+        ApiException.Kind.UNAUTHENTICATED,
+        "INVALID_CREDENTIALS",
+        "Identifiant ou mot de passe incorrect. Après plusieurs échecs, la connexion est bloquée"
+            + " temporairement.");
   }
 
   private static ApiException refused(String code, String message) {

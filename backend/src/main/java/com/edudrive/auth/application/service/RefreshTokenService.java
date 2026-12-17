@@ -19,13 +19,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RefreshTokenService {
   private final RefreshTokenRepository tokens;
+  private final AuthAudit audit;
   private final JwtProperties properties;
   private final Clock clock;
   private final SecureRandom random = new SecureRandom();
 
   public RefreshTokenService(
-      RefreshTokenRepository tokens, JwtProperties properties, Clock clock) {
+      RefreshTokenRepository tokens, AuthAudit audit, JwtProperties properties, Clock clock) {
     this.tokens = tokens;
+    this.audit = audit;
     this.properties = properties;
     this.clock = clock;
   }
@@ -56,6 +58,7 @@ public class RefreshTokenService {
     RefreshToken token = tokens.findForUpdate(hash(value)).orElseThrow(RefreshTokenService::invalid);
     if (token.isRevoked()) {
       tokens.revokeAllOfUser(token.userId(), now);
+      audit.refreshTokenReused(token.userId());
       throw invalid();
     }
     if (token.isExpired(now)) throw invalid();
@@ -66,7 +69,14 @@ public class RefreshTokenService {
   /** Sans effet si le jeton est inconnu ou déjà révoqué. */
   @Transactional
   public void revoke(String value) {
-    tokens.findForUpdate(hash(value)).ifPresent(t -> tokens.revoke(t.id(), clock.instant()));
+    tokens
+        .findForUpdate(hash(value))
+        .filter(t -> !t.isRevoked())
+        .ifPresent(
+            t -> {
+              tokens.revoke(t.id(), clock.instant());
+              audit.loggedOut(t.userId());
+            });
   }
 
   /** SHA-256 suffit ici : le jeton porte 256 bits aléatoires, contrairement à un mot de passe. */

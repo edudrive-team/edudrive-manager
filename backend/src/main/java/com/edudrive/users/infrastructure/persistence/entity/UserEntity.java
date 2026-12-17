@@ -3,6 +3,7 @@ package com.edudrive.users.infrastructure.persistence.entity;
 import com.edudrive.users.domain.model.UserRole;
 import com.edudrive.users.domain.model.UserStatus;
 import jakarta.persistence.*;
+import java.time.Instant;
 import java.util.UUID;
 
 @Entity
@@ -31,6 +32,12 @@ public class UserEntity {
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private UserStatus status;
+
+  @Column(name = "failed_login_attempts", nullable = false)
+  private int failedLoginAttempts;
+
+  @Column(name = "locked_until")
+  private Instant lockedUntil;
 
   protected UserEntity() {}
 
@@ -64,5 +71,13 @@ public class UserEntity {
 
   public UserStatus getStatus() {
     return status;
+  }
+
+  public int getFailedLoginAttempts() {
+    return failedLoginAttempts;
+  }
+
+  public Instant getLockedUntil() {
+    return lockedUntil;
   }
 }

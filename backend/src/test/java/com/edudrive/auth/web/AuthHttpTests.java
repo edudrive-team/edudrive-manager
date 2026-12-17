@@ -21,7 +21,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -33,10 +33,12 @@ import org.springframework.test.web.servlet.ResultActions;
 class AuthHttpTests extends PostgresTestSupport {
   private static final String PASSWORD = "Secret123!";
 
+  /** Coût BCrypt minimal : le compte de test est créé vite, la vérification reste réelle. */
+  private static final String PASSWORD_HASH = new BCryptPasswordEncoder(4).encode(PASSWORD);
+
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
   @Autowired JdbcTemplate jdbc;
-  @Autowired PasswordEncoder passwords;
   @Autowired JwtService jwt;
 
   private UUID id;
@@ -54,12 +56,25 @@ class AuthHttpTests extends PostgresTestSupport {
         id,
         email,
         phone,
-        passwords.encode(PASSWORD));
+        PASSWORD_HASH);
   }
 
   @AfterEach
   void deleteUser() {
+    jdbc.update("delete from audit_logs where entity_id = ?", id.toString());
     jdbc.update("delete from users where id = ?", id);
+  }
+
+  private List<String> auditActions() {
+    return jdbc.queryForList(
+        "select action from audit_logs where entity_id = ? order by occurred_at",
+        String.class,
+        id.toString());
+  }
+
+  private void failLogin(int times) throws Exception {
+    for (int i = 0; i < times; i++)
+      login(email, "Mauvais123!").andExpect(status().isUnauthorized());
   }
 
   private ResultActions call(String action, Map<String, String> body) throws Exception {
@@ -215,5 +230,111 @@ class AuthHttpTests extends PostgresTestSupport {
       call("logout", Map.of("refreshToken", token)).andExpect(status().isNoContent());
     refresh(otherDevice).andExpect(status().isOk());
     refresh(token).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void fiveFailuresBlockEvenTheRightPasswordWithTheSameAnswer() throws Exception {
+    failLogin(4);
+    var fifth = login(email, "Mauvais123!").andExpect(status().isUnauthorized());
+    var blocked = login(email, PASSWORD).andExpect(status().isUnauthorized());
+    assertThat(body(blocked)).isEqualTo(body(fifth));
+    assertThat(auditActions())
+        .containsExactlyInAnyOrder(
+            "LOGIN_FAILED",
+            "LOGIN_FAILED",
+            "LOGIN_FAILED",
+            "LOGIN_FAILED",
+            "LOGIN_FAILED",
+            "ACCOUNT_LOCKED",
+            "LOGIN_FAILED");
+    Double minutes =
+        jdbc.queryForObject(
+            "select extract(epoch from locked_until - now()) / 60 from users where id = ?",
+            Double.class,
+            id);
+    assertThat(minutes).isBetween(14.0, 15.0);
+  }
+
+  @Test
+  void loginWorksAgainAfterTheLockAndResetsTheCounter() throws Exception {
+    failLogin(5);
+    jdbc.update("update users set locked_until = now() - interval '1 second' where id = ?", id);
+    login(email, PASSWORD).andExpect(status().isOk());
+    assertThat(
+            jdbc.queryForMap(
+                "select failed_login_attempts, locked_until from users where id = ?", id))
+        .containsEntry("failed_login_attempts", 0)
+        .containsEntry("locked_until", null);
+  }
+
+  @Test
+  void aSuccessResetsTheCounter() throws Exception {
+    failLogin(4);
+    login(email, PASSWORD).andExpect(status().isOk());
+    failLogin(4);
+    login(email, PASSWORD).andExpect(status().isOk());
+  }
+
+  @Test
+  void concurrentFailuresAreAllCounted() throws Exception {
+    ExecutorService pool = Executors.newFixedThreadPool(5);
+    try {
+      Callable<Integer> attempt =
+          () -> login(email, "Mauvais123!").andReturn().getResponse().getStatus();
+      for (var result : pool.invokeAll(Collections.nCopies(5, attempt), 30, TimeUnit.SECONDS))
+        assertThat(result.get()).isEqualTo(401);
+    } finally {
+      pool.shutdownNow();
+    }
+    login(email, PASSWORD).andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void blockingLoginDoesNotCloseAnOpenSession() throws Exception {
+    String token = openSession();
+    failLogin(5);
+    refresh(token).andExpect(status().isOk());
+  }
+
+  @Test
+  void auditKeepsAuthorAndAddressButNoSecret() throws Exception {
+    String token = openSession();
+    call("logout", Map.of("refreshToken", token));
+    call("logout", Map.of("refreshToken", token));
+    refresh(token);
+    failLogin(1);
+
+    assertThat(auditActions())
+        .containsExactly("LOGIN_SUCCESS", "LOGOUT", "REFRESH_TOKEN_REUSED", "LOGIN_FAILED");
+    var rows =
+        jdbc.queryForList("select * from audit_logs where entity_id = ?", id.toString());
+    assertThat(rows).allSatisfy(row -> assertThat(row.get("actor_ip")).isEqualTo("127.0.0.1"));
+    assertThat(rows)
+        .filteredOn(row -> List.of("LOGIN_SUCCESS", "LOGOUT").contains(row.get("action")))
+        .allSatisfy(row -> assertThat(row.get("actor_id")).isEqualTo(id));
+    assertThat(rows)
+        .filteredOn(row -> "LOGIN_FAILED".equals(row.get("action")))
+        .allSatisfy(row -> assertThat(row.get("actor_id")).isNull());
+    assertThat(rows.toString()).doesNotContain(token, PASSWORD, "Mauvais123!", email);
+  }
+
+  @Test
+  void unknownAccountIsAuditedWithoutTheTypedIdentifier() throws Exception {
+    String ip = "203.0.113." + ThreadLocalRandom.current().nextInt(1, 255);
+    String typed = "inconnu-" + UUID.randomUUID() + "@example.test";
+    mvc.perform(
+            post("/api/v1/auth/login")
+                .with(
+                    request -> {
+                      request.setRemoteAddr(ip);
+                      return request;
+                    })
+                .contentType("application/json")
+                .content(json.writeValueAsString(Map.of("identifier", typed, "password", "x"))))
+        .andExpect(status().isUnauthorized());
+    var rows = jdbc.queryForList("select * from audit_logs where actor_ip = ?", ip);
+    jdbc.update("delete from audit_logs where actor_ip = ?", ip);
+    assertThat(rows).hasSize(1);
+    assertThat(rows.toString()).contains("LOGIN_FAILED", "UNKNOWN_ACCOUNT").doesNotContain(typed);
   }
 }

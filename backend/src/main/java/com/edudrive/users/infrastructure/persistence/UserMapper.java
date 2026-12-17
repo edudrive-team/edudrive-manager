@@ -1,5 +1,6 @@
 package com.edudrive.users.infrastructure.persistence;
 
+import com.edudrive.users.domain.model.LoginGuard;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.infrastructure.persistence.entity.UserEntity;
 
@@ -15,6 +16,7 @@ public final class UserMapper {
         e.getFirstName(),
         e.getLastName(),
         e.getRole(),
-        e.getStatus());
+        e.getStatus(),
+        new LoginGuard(e.getFailedLoginAttempts(), e.getLockedUntil()));
   }
 }

@@ -23,7 +23,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 
 /** API sans session : chaque requête prouve son identité par un jeton d'accès. */
 @Configuration
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, LoginProperties.class})
 public class SecurityConfig {
 
   @Bean
