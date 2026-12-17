@@ -16,7 +16,7 @@ public enum CompetencyLevel {
         this.label = label;
     }
 
-    public int getValue() {
+    public int value() {
         return value;
     }
 
