@@ -61,6 +61,7 @@ public class SecurityConfig {
                     .requestMatchers(
                         "/api/v1/admin/staff/**",
                         "/api/v1/admin/accounts/**",
+                        "/api/v1/admin/audit-logs/**",
                         "/api/v1/admin/package-offers/**")
                     .hasRole(UserRole.ADMIN.name())
                     .requestMatchers("/api/v1/admin/**")
