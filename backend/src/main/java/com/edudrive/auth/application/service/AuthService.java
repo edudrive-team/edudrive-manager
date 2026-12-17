@@ -22,6 +22,7 @@ public class AuthService {
   private final JwtProperties properties;
   private final RefreshTokenService refreshTokens;
   private final LoginAttemptService attempts;
+  private final OffHoursWatch offHours;
 
   public AuthService(
       UserAccounts users,
@@ -29,13 +30,15 @@ public class AuthService {
       JwtService jwt,
       JwtProperties properties,
       RefreshTokenService refreshTokens,
-      LoginAttemptService attempts) {
+      LoginAttemptService attempts,
+      OffHoursWatch offHours) {
     this.users = users;
     this.passwords = passwords;
     this.jwt = jwt;
     this.properties = properties;
     this.refreshTokens = refreshTokens;
     this.attempts = attempts;
+    this.offHours = offHours;
   }
 
   /** Sans transaction globale : BCrypt est lent et ne doit pas retenir une connexion SQL. */
@@ -47,7 +50,9 @@ public class AuthService {
             .register(user.map(UserAccount::id).orElse(null), valid)
             .orElseThrow(AuthService::invalidCredentials);
     requireActive(account);
-    return open(account);
+    var session = open(account);
+    offHours.loggedIn(account); // signalement seulement, jamais bloquant
+    return session;
   }
 
   /** Le compte est relu : un changement de rôle ou une désactivation prend effet ici. */
