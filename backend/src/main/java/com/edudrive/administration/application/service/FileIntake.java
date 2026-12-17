@@ -67,6 +67,29 @@ public class FileIntake {
     }
   }
 
+  /** Supprime le fichier une fois la suppression de sa ligne validée en base (pas avant). */
+  public void discardAfterCommit(String key) {
+    Runnable delete =
+        () -> {
+          try {
+            storage.delete(key);
+          } catch (IOException e) {
+            log.warn("Fichier non supprimé après validation : {}", key, e);
+          }
+        };
+    if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+      delete.run();
+      return;
+    }
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCommit() {
+            delete.run();
+          }
+        });
+  }
+
   /** Nom d'affichage seulement : jamais utilisé comme chemin. */
   static String safeName(String declared, FileType type) {
     String name = declared == null ? "" : declared;

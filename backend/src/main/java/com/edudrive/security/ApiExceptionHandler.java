@@ -8,6 +8,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -49,13 +52,22 @@ public class ApiExceptionHandler {
 
   @ExceptionHandler({
     MissingRequestHeaderException.class,
+    MissingServletRequestParameterException.class,
+    MissingServletRequestPartException.class,
     MethodArgumentTypeMismatchException.class,
     HandlerMethodValidationException.class,
     ConstraintViolationException.class
   })
   public ResponseEntity<ApiError> badParameter(Exception e) {
     return ResponseEntity.badRequest()
-        .body(ApiError.of("INVALID_REQUEST", "Paramètre ou en-tête invalide (UUID, page, taille, statut, Idempotency-Key)."));
+        .body(ApiError.of("INVALID_REQUEST", "Paramètre, fichier ou en-tête manquant ou invalide."));
+  }
+
+  /** Fichier au-delà de la limite multipart (spring.servlet.multipart.max-file-size). */
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<ApiError> tooLarge(MaxUploadSizeExceededException e) {
+    return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+        .body(ApiError.of("FILE_TOO_LARGE", "Fichier trop volumineux (5 Mo maximum)."));
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
