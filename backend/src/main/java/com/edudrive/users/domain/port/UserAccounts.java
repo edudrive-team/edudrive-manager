@@ -15,5 +15,14 @@ public interface UserAccounts {
   /** Verrouille la ligne jusqu'à la fin de la transaction. */
   Optional<UserAccount> findForUpdate(UUID id);
 
+  /** Échoue avec DataIntegrityViolationException si l'email ou le téléphone est déjà pris. */
+  void create(UserAccount account);
+
+  /** Sans effet si le compte n'est plus PENDING. */
+  void updatePending(UUID id, String passwordHash, String firstName, String lastName);
+
+  /** PENDING vers ACTIVE uniquement. */
+  void activate(UUID id);
+
   void saveLoginGuard(UUID id, LoginGuard guard);
 }

@@ -1,9 +1,11 @@
 package com.edudrive.users.infrastructure.persistence.repository;
 
+import com.edudrive.users.domain.model.ContactIdentifier;
 import com.edudrive.users.domain.model.LoginGuard;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.port.UserAccounts;
 import com.edudrive.users.infrastructure.persistence.UserMapper;
+import com.edudrive.users.infrastructure.persistence.entity.UserEntity;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -25,18 +27,47 @@ public class JpaUserAccountsAdapter implements UserAccounts {
 
   @Override
   public Optional<UserAccount> findByIdentifier(String identifier) {
-    String value = identifier.trim();
-    var found =
-        value.contains("@")
-            ? repository.findByEmail(value)
-            : repository.findByPhone(value.replaceAll("[\\s.-]", ""));
-    return found.map(UserMapper::toDomain);
+    return ContactIdentifier.parse(identifier)
+        .flatMap(
+            contact ->
+                switch (contact.type()) {
+                  case EMAIL -> repository.findByEmail(contact.value());
+                  case PHONE -> repository.findByPhone(contact.value());
+                })
+        .map(UserMapper::toDomain);
   }
 
   @Override
   @Transactional
   public Optional<UserAccount> findForUpdate(UUID id) {
     return repository.findForUpdate(id).map(UserMapper::toDomain);
+  }
+
+  @Override
+  @Transactional
+  public void create(UserAccount a) {
+    repository.saveAndFlush(
+        new UserEntity(
+            a.id(),
+            a.email(),
+            a.phone(),
+            a.passwordHash(),
+            a.firstName(),
+            a.lastName(),
+            a.role(),
+            a.status()));
+  }
+
+  @Override
+  @Transactional
+  public void updatePending(UUID id, String passwordHash, String firstName, String lastName) {
+    repository.updatePending(id, passwordHash, firstName, lastName);
+  }
+
+  @Override
+  @Transactional
+  public void activate(UUID id) {
+    repository.activate(id);
   }
 
   @Override

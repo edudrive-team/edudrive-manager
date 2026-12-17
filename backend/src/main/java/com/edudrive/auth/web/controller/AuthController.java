@@ -3,6 +3,8 @@ package com.edudrive.auth.web.controller;
 import static com.edudrive.auth.web.dto.AuthDtos.*;
 
 import com.edudrive.auth.application.service.AuthService;
+import com.edudrive.auth.application.service.RegistrationService;
+import com.edudrive.auth.application.service.RegistrationService.Registration;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -14,9 +16,37 @@ import org.springframework.web.bind.annotation.*;
 @Tag(name = "M1 - Authentification")
 public class AuthController {
   private final AuthService auth;
+  private final RegistrationService registrations;
 
-  public AuthController(AuthService auth) {
+  public AuthController(AuthService auth, RegistrationService registrations) {
     this.auth = auth;
+    this.registrations = registrations;
+  }
+
+  @PostMapping("/register")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  @Operation(summary = "Inscrire un élève ; un code d'activation lui est envoyé")
+  public MessageView register(@Valid @RequestBody RegisterInput i) {
+    registrations.register(
+        new Registration(
+            i.identifier(), i.password(), i.firstName(), i.lastName(), i.licenseCategory()));
+    return new MessageView(
+        "Si ce contact n'a pas déjà un compte, un code d'activation vient de lui être envoyé."
+            + " Sinon, se connecter ou réinitialiser le mot de passe.");
+  }
+
+  @PostMapping("/activate")
+  @Operation(summary = "Activer le compte avec le code reçu et le mot de passe, puis le connecter")
+  public SessionView activate(@Valid @RequestBody ActivateInput i) {
+    return SessionView.of(registrations.activate(i.identifier(), i.code(), i.password()));
+  }
+
+  @PostMapping("/activation-code")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  @Operation(summary = "Demander un nouveau code d'activation (un par minute)")
+  public MessageView resendActivationCode(@Valid @RequestBody ResendInput i) {
+    registrations.resendCode(i.identifier());
+    return new MessageView("Si un compte est en attente d'activation, un code vient d'être envoyé.");
   }
 
   @PostMapping("/login")

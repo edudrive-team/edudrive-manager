@@ -41,6 +41,25 @@ public class UserEntity {
 
   protected UserEntity() {}
 
+  public UserEntity(
+      UUID id,
+      String email,
+      String phone,
+      String passwordHash,
+      String firstName,
+      String lastName,
+      UserRole role,
+      UserStatus status) {
+    this.id = id;
+    this.email = email;
+    this.phone = phone;
+    this.passwordHash = passwordHash;
+    this.firstName = firstName;
+    this.lastName = lastName;
+    this.role = role;
+    this.status = status;
+  }
+
   public UUID getId() {
     return id;
   }

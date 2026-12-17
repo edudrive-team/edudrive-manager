@@ -7,7 +7,6 @@ import com.edudrive.security.JwtService;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.util.UUID;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,16 +17,15 @@ public class AuthService {
       String accessToken, String refreshToken, long expiresInSeconds, UserAccount user) {}
 
   private final UserAccounts users;
-  private final PasswordEncoder passwords;
+  private final PasswordVerifier passwords;
   private final JwtService jwt;
   private final JwtProperties properties;
   private final RefreshTokenService refreshTokens;
   private final LoginAttemptService attempts;
-  private final String unknownUserHash;
 
   public AuthService(
       UserAccounts users,
-      PasswordEncoder passwords,
+      PasswordVerifier passwords,
       JwtService jwt,
       JwtProperties properties,
       RefreshTokenService refreshTokens,
@@ -38,15 +36,12 @@ public class AuthService {
     this.properties = properties;
     this.refreshTokens = refreshTokens;
     this.attempts = attempts;
-    this.unknownUserHash = passwords.encode(UUID.randomUUID().toString());
   }
 
   /** Sans transaction globale : BCrypt est lent et ne doit pas retenir une connexion SQL. */
   public Session login(String identifier, String password) {
     var user = users.findByIdentifier(identifier);
-    // Compte inconnu : même calcul et même réponse, pour ne pas révéler quels comptes existent.
-    boolean valid =
-        passwords.matches(password, user.map(UserAccount::passwordHash).orElse(unknownUserHash));
+    boolean valid = passwords.matches(password, user);
     UserAccount account =
         attempts
             .register(user.map(UserAccount::id).orElse(null), valid)
@@ -68,7 +63,7 @@ public class AuthService {
     refreshTokens.revoke(refreshToken);
   }
 
-  private Session open(UserAccount user) {
+  Session open(UserAccount user) {
     return new Session(
         jwt.createAccessToken(new AuthenticatedUser(user.id(), user.role())),
         refreshTokens.issue(user.id()),

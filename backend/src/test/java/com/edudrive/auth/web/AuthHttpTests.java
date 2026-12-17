@@ -49,7 +49,7 @@ class AuthHttpTests extends PostgresTestSupport {
   void createUser() {
     id = UUID.randomUUID();
     email = "eleve-" + id + "@example.test";
-    phone = "06" + String.format("%08d", ThreadLocalRandom.current().nextInt(100_000_000));
+    phone = "+2126" + String.format("%08d", ThreadLocalRandom.current().nextInt(100_000_000));
     jdbc.update(
         "insert into users (id, email, phone, password_hash, first_name, last_name, role, status)"
             + " values (?, ?, ?, ?, 'Sara', 'Test', 'STUDENT', 'ACTIVE')",
@@ -117,7 +117,8 @@ class AuthHttpTests extends PostgresTestSupport {
   @Test
   void emailIgnoresCaseAndPhoneIgnoresSeparators() throws Exception {
     login(" " + email.toUpperCase(Locale.ROOT) + " ", PASSWORD).andExpect(status().isOk());
-    login(phone.substring(0, 2) + " " + phone.substring(2, 6) + "-" + phone.substring(6), PASSWORD)
+    String local = "0" + phone.substring(4);
+    login(local.substring(0, 2) + " " + local.substring(2, 6) + "-" + local.substring(6), PASSWORD)
         .andExpect(status().isOk());
   }
 
@@ -336,5 +337,24 @@ class AuthHttpTests extends PostgresTestSupport {
     jdbc.update("delete from audit_logs where actor_ip = ?", ip);
     assertThat(rows).hasSize(1);
     assertThat(rows.toString()).contains("LOGIN_FAILED", "UNKNOWN_ACCOUNT").doesNotContain(typed);
+  }
+
+  /** Sans fournisseur M4 ni mode démo : refus explicite plutôt qu'un compte impossible à activer. */
+  @Test
+  void registrationIsUnavailableWithoutCodeSender() throws Exception {
+    String other = "autre-" + id + "@example.test";
+    call(
+            "register",
+            Map.of(
+                "identifier", other,
+                "password", PASSWORD,
+                "firstName", "Ali",
+                "lastName", "Test",
+                "licenseCategory", "B"))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value("CODE_DELIVERY_UNAVAILABLE"));
+    assertThat(
+            jdbc.queryForObject("select count(*) from users where email = ?", Integer.class, other))
+        .isZero();
   }
 }

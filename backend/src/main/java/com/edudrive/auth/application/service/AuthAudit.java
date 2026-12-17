@@ -36,6 +36,18 @@ public class AuthAudit {
         Map.of("failedAttempts", attempts, "lockedUntil", until.toString()));
   }
 
+  void registered(UUID userId) {
+    record(null, "ACCOUNT_REGISTERED", userId, null);
+  }
+
+  void activated(UUID userId) {
+    record(userId, "ACCOUNT_ACTIVATED", userId, null);
+  }
+
+  void activationFailed(UUID userId) {
+    record(null, "ACTIVATION_FAILED", userId, null);
+  }
+
   void loggedOut(UUID userId) {
     record(userId, "LOGOUT", userId, null);
   }
