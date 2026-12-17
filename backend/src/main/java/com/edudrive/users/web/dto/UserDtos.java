@@ -106,7 +106,8 @@ public final class UserDtos {
       String email,
       String phone,
       long version,
-      StudentPart student) {
+      StudentPart student,
+      String photoPath) {
     public record StudentPart(
         String licenseCategory, StudentStatus status, UUID referentInstructorId) {}
   }

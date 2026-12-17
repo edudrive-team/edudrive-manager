@@ -69,7 +69,7 @@ public class SecurityConfig {
                     .hasRole(UserRole.ADMIN.name())
                     .requestMatchers("/api/v1/admin/**")
                     .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
-                    .requestMatchers("/api/v1/me/**")
+                    .requestMatchers("/api/v1/me/**", "/api/v1/users/**")
                     .authenticated()
                     // Les modules de M2 renvoient eux-mêmes 401/403 ; Swagger reste public.
                     .anyRequest()

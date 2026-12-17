@@ -51,6 +51,7 @@ public class MeController {
                 s ->
                     new MeView.StudentPart(
                         s.licenseCategory(), s.status(), s.referentInstructorId()))
-            .orElse(null));
+            .orElse(null),
+        p.hasPhoto() ? ProfilePhotoController.pathOf(a.id()) : null);
   }
 }

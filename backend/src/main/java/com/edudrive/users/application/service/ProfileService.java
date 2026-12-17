@@ -7,6 +7,7 @@ import com.edudrive.users.domain.model.StudentProfile;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.port.AccountDirectory;
 import com.edudrive.users.domain.port.StudentProfiles;
+import com.edudrive.users.domain.port.ProfilePhotos;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,28 +20,32 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ProfileService {
-  public record MyProfile(UserAccount account, Optional<StudentProfile> student) {}
+  public record MyProfile(
+      UserAccount account, Optional<StudentProfile> student, boolean hasPhoto) {}
 
   private final UserAccounts users;
   private final StudentProfiles profiles;
   private final AccountDirectory directory;
   private final AccountAudit audit;
+  private final ProfilePhotos photos;
 
   public ProfileService(
       UserAccounts users,
       StudentProfiles profiles,
       AccountDirectory directory,
-      AccountAudit audit) {
+      AccountAudit audit,
+      ProfilePhotos photos) {
     this.users = users;
     this.profiles = profiles;
     this.directory = directory;
     this.audit = audit;
+    this.photos = photos;
   }
 
   @Transactional(readOnly = true)
   public MyProfile get(UUID me) {
     var account = users.findById(me).orElseThrow(() -> notFound("Compte"));
-    return new MyProfile(account, profiles.find(me));
+    return new MyProfile(account, profiles.find(me), photos.find(me).isPresent());
   }
 
   @Transactional
