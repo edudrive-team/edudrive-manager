@@ -1,3 +1,4 @@
+
 package com.edudrive.pedagogy.domain.model;
 
 public enum CompetencyLevel {
@@ -24,13 +25,14 @@ public enum CompetencyLevel {
         return label;
     }
 
-    /** Convertit l'entier reçu du client / de la base (0 à 4) en niveau typé. */
     public static CompetencyLevel fromValue(int value) {
         for (CompetencyLevel level : values()) {
             if (level.value == value) {
                 return level;
             }
         }
-        throw new IllegalArgumentException("Niveau invalide (0 à 4) : " + value);
+        throw new IllegalArgumentException(
+                "Niveau invalide (0 à 4) : " + value
+        );
     }
 }
