@@ -125,6 +125,9 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
       jdbc.update(
           "delete from package_ledger_entries where student_package_id in"
               + " (select id from student_packages where student_id = ?)", u);
+      jdbc.update(
+          "delete from package_holds where student_package_id in"
+              + " (select id from student_packages where student_id = ?)", u);
       jdbc.update("delete from student_packages where student_id = ?", u);
     }
     for (UUID o : offerIds) jdbc.update("delete from package_offers where id = ?", o);
@@ -162,6 +165,12 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
         "select e.entry_type from package_ledger_entries e join student_packages p"
             + " on p.id = e.student_package_id where p.student_id = ? order by e.created_at, e.entry_type",
         String.class, student);
+  }
+
+  private Map<String, Object> holdOf(UUID lesson) {
+    return jdbc.queryForMap(
+        "select status, held_minutes, settled_minutes, overdraft_authorized, closed_at"
+            + " from package_holds where lesson_id = ?", lesson);
   }
 
   /** La somme des mouvements du registre vaut toujours le disponible du forfait. */
@@ -214,6 +223,12 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
     assertThat(lesson.getStatus()).isEqualTo(LessonStatus.COMPLETED);
     assertThat(balance()).containsEntry("held_minutes", 0).containsEntry("consumed_minutes", 51);
     assertThat(moves()).containsExactly("CREDIT", "HOLD", "SETTLE");
+    assertThat(holdOf(lesson.getId()))
+        .containsEntry("status", "SETTLED")
+        .containsEntry("held_minutes", 60)
+        .containsEntry("settled_minutes", 51)
+        .containsEntry("overdraft_authorized", false);
+    assertThat(holdOf(lesson.getId()).get("closed_at")).isNotNull();
     assertLedgerMatchesBalance();
   }
 
@@ -226,6 +241,9 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
         ChangeRequest.Reason.PERSONAL);
     assertThat(balance()).containsEntry("held_minutes", 0).containsEntry("consumed_minutes", 0);
     assertThat(moves()).containsExactly("CREDIT", "HOLD", "RELEASE");
+    assertThat(holdOf(lesson.getId()))
+        .containsEntry("status", "RELEASED")
+        .containsEntry("settled_minutes", null);
     assertLedgerMatchesBalance();
   }
 
@@ -263,6 +281,10 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
     // Même transaction : ni leçon, ni retenue, ni ligne de registre ne survivent.
     assertThat(balance()).containsEntry("held_minutes", 0);
     assertThat(moves()).containsExactly("CREDIT");
+    assertThat(jdbc.queryForObject(
+            "select count(*) from package_holds h join student_packages p on p.id = h.student_package_id"
+                + " where p.student_id = ?", Long.class, student))
+        .isZero();
     assertThat(jdbc.queryForObject("select count(*) from lessons where student_id = ?", Long.class, student))
         .isZero();
   }
@@ -304,7 +326,7 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
     giveMinutes(30);
     var lesson = book(secretary, START, true);
     assertThat(jdbc.queryForObject(
-            "select authorized_overdraft from package_ledger_entries where lesson_id = ? and entry_type = 'HOLD'",
+            "select overdraft_authorized from package_holds where lesson_id = ? and status = 'HELD'",
             Boolean.class, lesson.getId()))
         .isTrue();
     assertThat(ledger.availableMinutes(student)).isEqualTo(-30);
@@ -431,6 +453,15 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
                 + " lesson_id, command_id) values (?, ?, 'SETTLE', 0, ?, ?)",
             UUID.randomUUID(), pkg, lesson, UUID.randomUUID()))
         .hasMessageContaining("package_ledger_one_closure_per_lesson");
+    // Et une retenue close ne peut pas redevenir ouverte ni être close sans date.
+    assertThatThrownBy(() -> jdbc.update(
+            "update package_holds set status = 'SETTLED', settled_minutes = null where lesson_id = ?",
+            lesson))
+        .hasMessageContaining("package_holds_closure_consistent");
+    assertThatThrownBy(() -> jdbc.update(
+            "insert into package_holds (lesson_id, student_package_id, held_minutes)"
+                + " values (?, ?, 30)", lesson, pkg))
+        .hasMessageContaining("package_holds_pkey");
   }
 
   @Test

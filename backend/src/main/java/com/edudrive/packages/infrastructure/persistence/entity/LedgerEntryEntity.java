@@ -38,9 +38,6 @@ public class LedgerEntryEntity {
   @Column(name = "created_at", nullable = false)
   private Instant createdAt;
 
-  @Column(name = "authorized_overdraft", nullable = false)
-  private boolean authorizedOverdraft;
-
   protected LedgerEntryEntity() {}
 
   public LedgerEntryEntity(LedgerEntry e) {
@@ -53,12 +50,11 @@ public class LedgerEntryEntity {
     this.reason = e.reason();
     this.authorId = e.authorId();
     this.createdAt = e.createdAt();
-    this.authorizedOverdraft = e.authorizedOverdraft();
   }
 
   public LedgerEntry toDomain() {
     return new LedgerEntry(
         id, studentPackageId, type, minutesDelta, lessonId, commandId, reason, authorId,
-        createdAt, authorizedOverdraft);
+        createdAt);
   }
 }

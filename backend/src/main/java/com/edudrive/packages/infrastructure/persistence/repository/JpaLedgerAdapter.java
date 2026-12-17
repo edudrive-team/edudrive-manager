@@ -40,20 +40,6 @@ public class JpaLedgerAdapter implements PackageLedgerEntries {
   }
 
   @Override
-  public Optional<LedgerEntry> findHold(UUID lessonId) {
-    return repository
-        .findByLesson(lessonId, List.of(LedgerEntry.Type.HOLD))
-        .map(LedgerEntryEntity::toDomain);
-  }
-
-  @Override
-  public Optional<LedgerEntry> findClosure(UUID lessonId) {
-    return repository
-        .findByLesson(lessonId, List.of(LedgerEntry.Type.RELEASE, LedgerEntry.Type.SETTLE))
-        .map(LedgerEntryEntity::toDomain);
-  }
-
-  @Override
   public List<LedgerEntry> ofPackage(UUID studentPackageId, int limit) {
     return repository
         .findByStudentPackageIdOrderByCreatedAtDesc(studentPackageId, Limit.of(limit))

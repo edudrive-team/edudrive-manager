@@ -16,8 +16,7 @@ public record LedgerEntry(
     UUID commandId,
     String reason,
     UUID authorId,
-    Instant createdAt,
-    boolean authorizedOverdraft) {
+    Instant createdAt) {
 
   /** Mêmes valeurs que la contrainte CHECK de package_ledger_entries.entry_type. */
   public enum Type {
