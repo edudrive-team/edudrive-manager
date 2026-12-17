@@ -12,6 +12,9 @@ public interface UserAccounts {
   /** Email (sans tenir compte de la casse) ou numéro de téléphone. */
   Optional<UserAccount> findByIdentifier(String identifier);
 
+  /** Vrai si ce moniteur est habilité pour cette catégorie de permis. */
+  boolean teaches(UUID instructorId, String licenseCategory);
+
   /** Verrouille la ligne jusqu'à la fin de la transaction. */
   Optional<UserAccount> findForUpdate(UUID id);
 

@@ -1,9 +1,10 @@
 package com.edudrive.users.infrastructure.persistence.entity;
 
+import com.edudrive.users.domain.model.StudentStatus;
 import jakarta.persistence.*;
 import java.util.UUID;
 
-/** registration_date et status gardent la valeur par défaut de la base à la création. */
+/** registration_date garde la valeur par défaut de la base à la création. */
 @Entity
 @Table(name = "student_profiles")
 public class StudentProfileEntity {
@@ -13,6 +14,13 @@ public class StudentProfileEntity {
 
   @Column(name = "license_category", nullable = false, length = 30)
   private String licenseCategory;
+
+  @Column(name = "referent_instructor_id")
+  private UUID referentInstructorId;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 20)
+  private StudentStatus status = StudentStatus.ACTIVE;
 
   protected StudentProfileEntity() {}
 
@@ -27,5 +35,17 @@ public class StudentProfileEntity {
 
   public String getLicenseCategory() {
     return licenseCategory;
+  }
+
+  public void setLicenseCategory(String licenseCategory) {
+    this.licenseCategory = licenseCategory;
+  }
+
+  public UUID getReferentInstructorId() {
+    return referentInstructorId;
+  }
+
+  public StudentStatus getStatus() {
+    return status;
   }
 }

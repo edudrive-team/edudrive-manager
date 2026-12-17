@@ -17,6 +17,13 @@ public interface SpringDataUserRepository extends JpaRepository<UserEntity, UUID
 
   Optional<UserEntity> findByPhone(String phone);
 
+  @Query(
+      value =
+          "select exists (select 1 from instructor_categories"
+              + " where instructor_id = :id and license_category = :category)",
+      nativeQuery = true)
+  boolean teaches(UUID id, String category);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select u from UserEntity u where u.id = :id")
   Optional<UserEntity> findForUpdate(UUID id);

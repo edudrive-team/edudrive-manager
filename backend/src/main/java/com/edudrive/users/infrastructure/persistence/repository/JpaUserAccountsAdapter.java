@@ -38,6 +38,11 @@ public class JpaUserAccountsAdapter implements UserAccounts {
   }
 
   @Override
+  public boolean teaches(UUID instructorId, String licenseCategory) {
+    return repository.teaches(instructorId, licenseCategory);
+  }
+
+  @Override
   @Transactional
   public Optional<UserAccount> findForUpdate(UUID id) {
     return repository.findForUpdate(id).map(UserMapper::toDomain);

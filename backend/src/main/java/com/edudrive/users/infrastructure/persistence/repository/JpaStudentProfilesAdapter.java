@@ -1,7 +1,9 @@
 package com.edudrive.users.infrastructure.persistence.repository;
 
+import com.edudrive.users.domain.model.StudentProfile;
 import com.edudrive.users.domain.port.StudentProfiles;
 import com.edudrive.users.infrastructure.persistence.entity.StudentProfileEntity;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,7 +24,25 @@ public class JpaStudentProfilesAdapter implements StudentProfiles {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public Optional<StudentProfile> find(UUID userId) {
+    return repository
+        .findById(userId)
+        .map(
+            e ->
+                new StudentProfile(
+                    e.getUserId(),
+                    e.getLicenseCategory(),
+                    e.getReferentInstructorId(),
+                    e.getStatus()));
+  }
+
+  @Override
   public void save(UUID userId, String licenseCategory) {
-    repository.save(new StudentProfileEntity(userId, licenseCategory));
+    repository
+        .findById(userId)
+        .ifPresentOrElse(
+            existing -> existing.setLicenseCategory(licenseCategory),
+            () -> repository.save(new StudentProfileEntity(userId, licenseCategory)));
   }
 }
