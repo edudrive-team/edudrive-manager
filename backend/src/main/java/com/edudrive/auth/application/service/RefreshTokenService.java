@@ -79,6 +79,12 @@ public class RefreshTokenService {
             });
   }
 
+  /** Ferme toutes les sessions du compte, par exemple après un changement de mot de passe. */
+  @Transactional
+  public void revokeAll(UUID userId) {
+    tokens.revokeAllOfUser(userId, clock.instant());
+  }
+
   /** SHA-256 suffit ici : le jeton porte 256 bits aléatoires, contrairement à un mot de passe. */
   private static String hash(String value) {
     try {

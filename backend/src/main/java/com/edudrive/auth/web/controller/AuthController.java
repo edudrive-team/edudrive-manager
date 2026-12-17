@@ -3,6 +3,7 @@ package com.edudrive.auth.web.controller;
 import static com.edudrive.auth.web.dto.AuthDtos.*;
 
 import com.edudrive.auth.application.service.AuthService;
+import com.edudrive.auth.application.service.PasswordResetService;
 import com.edudrive.auth.application.service.RegistrationService;
 import com.edudrive.auth.application.service.RegistrationService.Registration;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,8 +18,11 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
   private final AuthService auth;
   private final RegistrationService registrations;
+  private final PasswordResetService resets;
 
-  public AuthController(AuthService auth, RegistrationService registrations) {
+  public AuthController(
+      AuthService auth, RegistrationService registrations, PasswordResetService resets) {
+    this.resets = resets;
     this.auth = auth;
     this.registrations = registrations;
   }
@@ -53,6 +57,21 @@ public class AuthController {
   @Operation(summary = "Se connecter par email ou téléphone")
   public SessionView login(@Valid @RequestBody LoginInput input) {
     return SessionView.of(auth.login(input.identifier(), input.password()));
+  }
+
+  @PostMapping("/password-reset/request")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  @Operation(summary = "Mot de passe oublié : recevoir un code (un par minute)")
+  public MessageView requestPasswordReset(@Valid @RequestBody ResendInput i) {
+    resets.request(i.identifier());
+    return new MessageView("Si un compte actif correspond, un code vient de lui être envoyé.");
+  }
+
+  @PostMapping("/password-reset/confirm")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(summary = "Choisir un nouveau mot de passe avec le code ; ferme toutes les sessions")
+  public void confirmPasswordReset(@Valid @RequestBody PasswordResetInput i) {
+    resets.confirm(i.identifier(), i.code(), i.newPassword());
   }
 
   @PostMapping("/refresh")

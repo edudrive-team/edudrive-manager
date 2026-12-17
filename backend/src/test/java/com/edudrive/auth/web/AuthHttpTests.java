@@ -357,4 +357,11 @@ class AuthHttpTests extends PostgresTestSupport {
             jdbc.queryForObject("select count(*) from users where email = ?", Integer.class, other))
         .isZero();
   }
+
+  @Test
+  void passwordResetIsUnavailableWithoutCodeSender() throws Exception {
+    call("password-reset/request", Map.of("identifier", email))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value("CODE_DELIVERY_UNAVAILABLE"));
+  }
 }

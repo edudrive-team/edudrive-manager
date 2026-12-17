@@ -24,5 +24,7 @@ public interface UserAccounts {
   /** PENDING vers ACTIVE uniquement. */
   void activate(UUID id);
 
+  void updatePassword(UUID id, String passwordHash);
+
   void saveLoginGuard(UUID id, LoginGuard guard);
 }

@@ -35,6 +35,10 @@ public interface SpringDataUserRepository extends JpaRepository<UserEntity, UUID
   void updatePending(UUID id, String passwordHash, String firstName, String lastName);
 
   @Modifying
+  @Query("update UserEntity u set u.passwordHash = :passwordHash where u.id = :id")
+  void updatePassword(UUID id, String passwordHash);
+
+  @Modifying
   @Query(
       "update UserEntity u set u.status = com.edudrive.users.domain.model.UserStatus.ACTIVE"
           + " where u.id = :id and u.status = com.edudrive.users.domain.model.UserStatus.PENDING")

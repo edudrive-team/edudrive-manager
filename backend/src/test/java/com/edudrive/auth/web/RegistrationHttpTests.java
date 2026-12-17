@@ -5,8 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.edudrive.auth.domain.model.CodePurpose;
-import com.edudrive.auth.domain.port.CodeSender;
 import com.edudrive.auth.domain.port.CodeSender.Channel;
+import com.edudrive.auth.support.FakeCodeSender;
 import com.edudrive.booking.support.PostgresTestSupport;
 import com.edudrive.booking.support.TestDatabaseGuard;
 import com.edudrive.users.application.service.StudentAccountService;
@@ -19,7 +19,6 @@ import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -29,43 +28,21 @@ import org.springframework.test.web.servlet.ResultActions;
     properties =
         "spring.datasource.url=${TEST_DB_URL:jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:5432}/edudrive_test}")
 @AutoConfigureMockMvc
-@Import({TestDatabaseGuard.class, RegistrationHttpTests.Senders.class})
+@Import({TestDatabaseGuard.class, FakeCodeSender.Config.class})
 class RegistrationHttpTests extends PostgresTestSupport {
   private static final String PASSWORD = "Secret123!";
-
-  /** Remplace M4 : garde les messages en mémoire et peut simuler une panne. */
-  static class FakeSender implements CodeSender {
-    final List<CodeMessage> sent = new CopyOnWriteArrayList<>();
-    volatile boolean broken;
-
-    @Override
-    public void send(CodeMessage message) {
-      if (broken) throw new IllegalStateException("panne simulée");
-      sent.add(message);
-    }
-  }
-
-  @TestConfiguration(proxyBeanMethods = false)
-  static class Senders {
-    @Bean
-    @Primary
-    FakeSender fakeSender() {
-      return new FakeSender();
-    }
-  }
 
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
   @Autowired JdbcTemplate jdbc;
-  @Autowired FakeSender sender;
+  @Autowired FakeCodeSender sender;
   @Autowired StudentAccountService students;
 
   private String email;
 
   @BeforeEach
   void prepare() {
-    sender.sent.clear();
-    sender.broken = false;
+    sender.reset();
     email = "inscrit-" + UUID.randomUUID() + "@example.test";
   }
 

@@ -30,6 +30,11 @@ public final class AuthDtos {
 
   public record ResendInput(@NotBlank @Size(max = 255) String identifier) {}
 
+  public record PasswordResetInput(
+      @NotBlank @Size(max = 255) String identifier,
+      @NotNull @Pattern(regexp = "\\d{6}", message = "6 chiffres attendus") String code,
+      @NotBlank @Size(max = 200) String newPassword) {}
+
   public record MessageView(String message) {}
 
   public record RefreshInput(@NotBlank @Size(max = 200) String refreshToken) {}

@@ -72,6 +72,12 @@ public class JpaUserAccountsAdapter implements UserAccounts {
 
   @Override
   @Transactional
+  public void updatePassword(UUID id, String passwordHash) {
+    repository.updatePassword(id, passwordHash);
+  }
+
+  @Override
+  @Transactional
   public void saveLoginGuard(UUID id, LoginGuard guard) {
     repository.updateLoginGuard(id, guard.failedAttempts(), guard.lockedUntil());
   }
