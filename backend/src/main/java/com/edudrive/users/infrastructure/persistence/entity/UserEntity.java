@@ -1,0 +1,68 @@
+package com.edudrive.users.infrastructure.persistence.entity;
+
+import com.edudrive.users.domain.model.UserRole;
+import com.edudrive.users.domain.model.UserStatus;
+import jakarta.persistence.*;
+import java.util.UUID;
+
+@Entity
+@Table(name = "users")
+public class UserEntity {
+  @Id private UUID id;
+
+  private String email;
+
+  @Column(length = 20)
+  private String phone;
+
+  @Column(name = "password_hash", nullable = false, length = 100)
+  private String passwordHash;
+
+  @Column(name = "first_name", nullable = false, length = 100)
+  private String firstName;
+
+  @Column(name = "last_name", nullable = false, length = 100)
+  private String lastName;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 20)
+  private UserRole role;
+
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false, length = 20)
+  private UserStatus status;
+
+  protected UserEntity() {}
+
+  public UUID getId() {
+    return id;
+  }
+
+  public String getEmail() {
+    return email;
+  }
+
+  public String getPhone() {
+    return phone;
+  }
+
+  public String getPasswordHash() {
+    return passwordHash;
+  }
+
+  public String getFirstName() {
+    return firstName;
+  }
+
+  public String getLastName() {
+    return lastName;
+  }
+
+  public UserRole getRole() {
+    return role;
+  }
+
+  public UserStatus getStatus() {
+    return status;
+  }
+}

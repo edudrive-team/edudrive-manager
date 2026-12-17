@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -89,14 +88,12 @@ public class SecurityConfig {
     };
   }
 
-  /** Même forme {code, message, fields} que les erreurs de M2 : un seul format pour le mobile. */
   private static void write(
       ObjectMapper json, HttpServletResponse response, HttpStatus status, String code, String text)
       throws IOException {
     response.setStatus(status.value());
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-    json.writeValue(
-        response.getWriter(), Map.of("code", code, "message", text, "fields", Map.of()));
+    json.writeValue(response.getWriter(), ApiError.of(code, text));
   }
 }
