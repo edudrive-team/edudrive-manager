@@ -62,7 +62,8 @@ public record StudentPackage(
   public StudentPackage adjust(int deltaMinutes) {
     if (deltaMinutes == 0) throw new PackageRuleException("ZERO_ADJUSTMENT", "Ajustement nul.");
     int total = totalMinutes + deltaMinutes;
-    if (total < heldMinutes + consumedMinutes)
+    // Un ajout est toujours permis, même pour un élève en dépassement sous dérogation.
+    if (deltaMinutes < 0 && total < heldMinutes + consumedMinutes)
       throw new PackageRuleException(
           "ADJUSTMENT_TOO_LARGE",
           "Retrait impossible : il ne reste que " + availableMinutes() + " minutes disponibles.");
@@ -81,6 +82,47 @@ public record StudentPackage(
     return new StudentPackage(
         id, studentId, offerId, status, startsOn, newExpiry, totalMinutes, heldMinutes,
         consumedMinutes, totalMockExams, usedMockExams, version);
+  }
+
+  // --- Mouvements liés aux leçons (contrat PackageLedger de M2) ---
+
+  /**
+   * Minutes utilisables : 0 hors des dates de validité ou si le forfait est clos ; négatif pendant
+   * un dépassement autorisé, pour que la dette reste visible.
+   */
+  public int usableMinutes(LocalDate today) {
+    boolean inPeriod = !today.isBefore(startsOn) && !today.isAfter(expiresOn);
+    return status == PackageStatus.ACTIVE && inPeriod ? availableMinutes() : 0;
+  }
+
+  /** Retenue d'une leçon confirmée ; une dérogation autorise un disponible négatif. */
+  public StudentPackage hold(int minutes) {
+    return withMinutes(heldMinutes + minutes, consumedMinutes);
+  }
+
+  /** Libération : la retenue de la leçon est rendue, rien n'est débité. */
+  public StudentPackage release(int heldForLesson) {
+    return withMinutes(heldMinutes - heldForLesson, consumedMinutes);
+  }
+
+  /** Règlement : la retenue de la leçon est remplacée par le débit facturé. */
+  public StudentPackage settle(int heldForLesson, int billedMinutes) {
+    return withMinutes(heldMinutes - heldForLesson, consumedMinutes + billedMinutes);
+  }
+
+  /**
+   * Un règlement jusqu'au volume retenu est toujours couvert (y compris une retenue sous
+   * dérogation). Au-delà, il faut une nouvelle dérogation ou assez de minutes utilisables.
+   */
+  public boolean canSettle(int heldForLesson, int billedMinutes, boolean newOverride, LocalDate today) {
+    int extra = billedMinutes - heldForLesson;
+    return extra <= 0 || newOverride || usableMinutes(today) >= extra;
+  }
+
+  private StudentPackage withMinutes(int held, int consumed) {
+    return new StudentPackage(
+        id, studentId, offerId, status, startsOn, expiresOn, totalMinutes, held, consumed,
+        totalMockExams, usedMockExams, version);
   }
 
   /** Clôture d'un forfait expiré ou épuisé, pour en attribuer un nouveau. */

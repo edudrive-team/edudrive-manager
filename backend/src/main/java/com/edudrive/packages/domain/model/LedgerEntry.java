@@ -3,7 +3,10 @@ package com.edudrive.packages.domain.model;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Ligne du registre des heures : chaque mouvement du solde y laisse une trace. */
+/**
+ * Ligne du registre des heures : chaque mouvement du solde y laisse une trace. minutesDelta est la
+ * variation des minutes disponibles, donc la somme des lignes d'un forfait vaut son disponible.
+ */
 public record LedgerEntry(
     UUID id,
     UUID studentPackageId,
@@ -13,7 +16,8 @@ public record LedgerEntry(
     UUID commandId,
     String reason,
     UUID authorId,
-    Instant createdAt) {
+    Instant createdAt,
+    boolean authorizedOverdraft) {
 
   /** Mêmes valeurs que la contrainte CHECK de package_ledger_entries.entry_type. */
   public enum Type {

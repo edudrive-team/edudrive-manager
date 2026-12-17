@@ -65,6 +65,33 @@ class StudentPackageTests {
   }
 
   @Test
+  void lessonMovesReplaceTheHoldByTheBilledMinutes() {
+    var p = pkg(600, 0, 0, TODAY.plusDays(30)).hold(60);
+    assertThat(p.availableMinutes()).isEqualTo(540);
+    assertThat(p.settle(60, 45).availableMinutes()).isEqualTo(555);
+    assertThat(p.settle(60, 45).consumedMinutes()).isEqualTo(45);
+    assertThat(p.release(60).availableMinutes()).isEqualTo(600);
+  }
+
+  @Test
+  void settlementBeyondTheHoldNeedsMinutesOrANewOverride() {
+    var overdrawn = pkg(30, 0, 0, TODAY.plusDays(30)).hold(60);
+    assertThat(overdrawn.usableMinutes(TODAY)).isEqualTo(-30);
+    assertThat(overdrawn.canSettle(60, 60, false, TODAY)).isTrue();
+    assertThat(overdrawn.canSettle(60, 75, false, TODAY)).isFalse();
+    assertThat(overdrawn.canSettle(60, 75, true, TODAY)).isTrue();
+    var rich = pkg(600, 0, 0, TODAY.plusDays(30)).hold(60);
+    assertThat(rich.canSettle(60, 75, false, TODAY)).isTrue();
+    assertThat(pkg(600, 0, 0, TODAY.minusDays(1)).usableMinutes(TODAY)).isZero();
+  }
+
+  @Test
+  void anOverdrawnStudentCanStillBeCredited() {
+    var overdrawn = pkg(30, 60, 0, TODAY.plusDays(30));
+    assertThat(overdrawn.adjust(60).availableMinutes()).isEqualTo(30);
+  }
+
+  @Test
   void cannotCloseAPackageWithHeldLessons() {
     assertThatThrownBy(() -> pkg(600, 60, 0, TODAY).closeAs(PackageStatus.EXPIRED))
         .isInstanceOfSatisfying(

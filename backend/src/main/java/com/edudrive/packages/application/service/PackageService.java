@@ -272,7 +272,8 @@ public class PackageService {
   private LedgerEntry entry(
       UUID packageId, LedgerEntry.Type type, int delta, UUID commandId, String reason, UUID actor) {
     return new LedgerEntry(
-        UUID.randomUUID(), packageId, type, delta, null, commandId, reason, actor, clock.instant());
+        UUID.randomUUID(), packageId, type, delta, null, commandId, reason, actor, clock.instant(),
+        false);
   }
 
   private void requireStudent(UUID studentId) {
