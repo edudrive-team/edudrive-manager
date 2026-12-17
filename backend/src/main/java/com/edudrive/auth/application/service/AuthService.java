@@ -5,6 +5,7 @@ import com.edudrive.security.AuthenticatedUser;
 import com.edudrive.security.JwtProperties;
 import com.edudrive.security.JwtService;
 import com.edudrive.users.domain.model.UserAccount;
+import com.edudrive.users.domain.model.UserRole;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -16,6 +17,9 @@ public class AuthService {
   public record Session(
       String accessToken, String refreshToken, long expiresInSeconds, UserAccount user) {}
 
+  /** Connexion : soit une session, soit (admin) un jeton d'étape pour le second facteur. */
+  public record LoginOutcome(Session session, MfaChallengeIssuer.Issued challenge) {}
+
   private final UserAccounts users;
   private final PasswordVerifier passwords;
   private final JwtService jwt;
@@ -23,6 +27,8 @@ public class AuthService {
   private final RefreshTokenService refreshTokens;
   private final LoginAttemptService attempts;
   private final OffHoursWatch offHours;
+  private final MfaChallengeIssuer mfa;
+  private final TotpService totp;
 
   public AuthService(
       UserAccounts users,
@@ -31,7 +37,11 @@ public class AuthService {
       JwtProperties properties,
       RefreshTokenService refreshTokens,
       LoginAttemptService attempts,
-      OffHoursWatch offHours) {
+      OffHoursWatch offHours,
+      MfaChallengeIssuer mfa,
+      TotpService totp) {
+    this.mfa = mfa;
+    this.totp = totp;
     this.users = users;
     this.passwords = passwords;
     this.jwt = jwt;
@@ -42,7 +52,7 @@ public class AuthService {
   }
 
   /** Sans transaction globale : BCrypt est lent et ne doit pas retenir une connexion SQL. */
-  public Session login(String identifier, String password) {
+  public LoginOutcome login(String identifier, String password) {
     var user = users.findByIdentifier(identifier);
     boolean valid = passwords.matches(password, user);
     UserAccount account =
@@ -50,9 +60,11 @@ public class AuthService {
             .register(user.map(UserAccount::id).orElse(null), valid)
             .orElseThrow(AuthService::invalidCredentials);
     requireActive(account);
+    // Admin : TOTP obligatoire (§3.4.1). Pas de session avant le second facteur.
+    if (account.role() == UserRole.ADMIN) return new LoginOutcome(null, mfa.issue(account));
     var session = open(account);
     offHours.loggedIn(account); // signalement seulement, jamais bloquant
-    return session;
+    return new LoginOutcome(session, null);
   }
 
   /** Le compte est relu : un changement de rôle ou une désactivation prend effet ici. */
@@ -68,7 +80,16 @@ public class AuthService {
     refreshTokens.revoke(refreshToken);
   }
 
+  /**
+   * Seul point d'ouverture de session (connexion, second facteur, rafraîchissement, activation).
+   * Un admin sans TOTP actif (réinitialisé, ou rôle donné depuis) n'en obtient jamais.
+   */
   Session open(UserAccount user) {
+    if (user.role() == UserRole.ADMIN && !totp.enabled(user.id()))
+      throw new ApiException(
+          ApiException.Kind.UNAUTHENTICATED,
+          "TOTP_REQUIRED",
+          "Double authentification requise : reconnectez-vous.");
     return new Session(
         jwt.createAccessToken(new AuthenticatedUser(user.id(), user.role())),
         refreshTokens.issue(user.id()),

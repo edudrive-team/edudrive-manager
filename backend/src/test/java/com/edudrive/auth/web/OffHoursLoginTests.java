@@ -123,8 +123,9 @@ class OffHoursLoginTests extends PostgresTestSupport {
   @Test
   void noTraceDuringOpeningHours() throws Exception {
     hours(alwaysOpen());
-    UUID admin = user("ADMIN");
-    login(admin).andExpect(status().isOk());
-    assertThat(actions(admin)).containsExactly("LOGIN_SUCCESS");
+    // L'admin passe par le second facteur (MfaHttpTests) : ici un moniteur.
+    UUID instructor = user("INSTRUCTOR");
+    login(instructor).andExpect(status().isOk());
+    assertThat(actions(instructor)).containsExactly("LOGIN_SUCCESS");
   }
 }

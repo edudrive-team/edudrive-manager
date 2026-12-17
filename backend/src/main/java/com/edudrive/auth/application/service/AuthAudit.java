@@ -76,6 +76,14 @@ public class AuthAudit {
     record(userId, "RECOVERY_CODE_USED", userId, Map.of("remaining", remaining));
   }
 
+  void mfaVerified(UUID userId, String method) {
+    record(userId, "MFA_VERIFIED", userId, Map.of("method", method));
+  }
+
+  void recoveryCodesRegenerated(UUID userId) {
+    record(userId, "RECOVERY_CODES_REGENERATED", userId, null);
+  }
+
   void totpReset(UUID actor, UUID userId) {
     record(actor, "TOTP_RESET", userId, null);
   }

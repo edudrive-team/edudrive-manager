@@ -2,6 +2,11 @@ package com.edudrive.auth.web.controller;
 
 import static com.edudrive.auth.web.dto.AuthDtos.*;
 
+import com.edudrive.auth.web.dto.MfaDtos.MfaChallengeView;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+
 import com.edudrive.auth.application.service.AuthService;
 import com.edudrive.auth.application.service.PasswordResetService;
 import com.edudrive.auth.application.service.RegistrationService;
@@ -54,9 +59,21 @@ public class AuthController {
   }
 
   @PostMapping("/login")
-  @Operation(summary = "Se connecter par email ou téléphone")
-  public SessionView login(@Valid @RequestBody LoginInput input) {
-    return SessionView.of(auth.login(input.identifier(), input.password()));
+  @Operation(
+      summary = "Se connecter par email ou téléphone",
+      description =
+          "Renvoie une session (SessionView). Pour un administrateur, renvoie à la place un jeton"
+              + " d'étape (MfaChallengeView, mfaRequired=true) : la session s'obtient ensuite avec"
+              + " /auth/login/totp, ou /auth/totp/enrollment puis /confirm à la première connexion.")
+  @ApiResponse(
+      responseCode = "200",
+      content =
+          @Content(schema = @Schema(oneOf = {SessionView.class, MfaChallengeView.class})))
+  public Object login(@Valid @RequestBody LoginInput input) {
+    var outcome = auth.login(input.identifier(), input.password());
+    return outcome.session() != null
+        ? SessionView.of(outcome.session())
+        : MfaChallengeView.of(outcome.challenge());
   }
 
   @PostMapping("/password-reset/request")

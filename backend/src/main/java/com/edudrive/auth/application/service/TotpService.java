@@ -7,6 +7,7 @@ import com.edudrive.security.ApiException;
 import com.edudrive.security.SecretCipher;
 import com.edudrive.security.TotpProperties;
 import com.edudrive.users.domain.model.UserAccount;
+import com.edudrive.users.domain.port.UserAccounts;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
@@ -38,10 +39,20 @@ public class TotpService {
   private final TotpProperties properties;
   private final AuthAudit audit;
   private final Clock clock;
+  private final RefreshTokenService refreshTokens;
+  private final UserAccounts users;
   private final SecureRandom random = new SecureRandom();
 
   public TotpService(
-      TotpStore store, SecretCipher cipher, TotpProperties properties, AuthAudit audit, Clock clock) {
+      TotpStore store,
+      SecretCipher cipher,
+      TotpProperties properties,
+      AuthAudit audit,
+      Clock clock,
+      RefreshTokenService refreshTokens,
+      UserAccounts users) {
+    this.refreshTokens = refreshTokens;
+    this.users = users;
     this.store = store;
     this.cipher = cipher;
     this.properties = properties;
@@ -104,8 +115,19 @@ public class TotpService {
     if (actor.equals(userId))
       throw new ApiException(ApiException.Kind.FORBIDDEN, "SELF_TOTP_RESET",
           "Un autre administrateur doit réinitialiser votre double authentification.");
+    if (users.findById(userId).isEmpty())
+      throw new ApiException(ApiException.Kind.NOT_FOUND, "USER_NOT_FOUND", "Compte introuvable.");
     store.reset(userId);
+    refreshTokens.revokeAll(userId); // il devra se reconnecter et réactiver le TOTP
     audit.totpReset(actor, userId);
+  }
+
+  /** Nouveaux codes de secours (les anciens deviennent invalides), sur présentation d'un code TOTP. */
+  public List<String> regenerateRecoveryCodes(UUID userId, String code) {
+    if (!verify(userId, code)) throw invalidCode();
+    var codes = newRecoveryCodes(userId);
+    audit.recoveryCodesRegenerated(userId);
+    return codes;
   }
 
   public int remainingRecoveryCodes(UUID userId) {
