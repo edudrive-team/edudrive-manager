@@ -56,7 +56,12 @@ public class SecurityConfig {
                     // modifie, ainsi que le statut des comptes.
                     .requestMatchers(HttpMethod.GET, "/api/v1/admin/staff/**")
                     .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
-                    .requestMatchers("/api/v1/admin/staff/**", "/api/v1/admin/accounts/**")
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/package-offers/**")
+                    .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
+                    .requestMatchers(
+                        "/api/v1/admin/staff/**",
+                        "/api/v1/admin/accounts/**",
+                        "/api/v1/admin/package-offers/**")
                     .hasRole(UserRole.ADMIN.name())
                     .requestMatchers("/api/v1/admin/**")
                     .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
