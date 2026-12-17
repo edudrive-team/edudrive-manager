@@ -6,6 +6,7 @@ import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.port.UserAccounts;
 import com.edudrive.users.infrastructure.persistence.UserMapper;
 import com.edudrive.users.infrastructure.persistence.entity.UserEntity;
+import jakarta.persistence.EntityManager;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Repository;
@@ -16,8 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class JpaUserAccountsAdapter implements UserAccounts {
   private final SpringDataUserRepository repository;
 
-  public JpaUserAccountsAdapter(SpringDataUserRepository repository) {
+  private final EntityManager entities;
+
+  public JpaUserAccountsAdapter(SpringDataUserRepository repository, EntityManager entities) {
     this.repository = repository;
+    this.entities = entities;
   }
 
   @Override
@@ -51,7 +55,8 @@ public class JpaUserAccountsAdapter implements UserAccounts {
   @Override
   @Transactional
   public void create(UserAccount a) {
-    repository.saveAndFlush(
+    // persist et non save : l'identifiant est fourni, save() tenterait une fusion.
+    entities.persist(
         new UserEntity(
             a.id(),
             a.email(),
@@ -61,6 +66,7 @@ public class JpaUserAccountsAdapter implements UserAccounts {
             a.lastName(),
             a.role(),
             a.status()));
+    entities.flush();
   }
 
   @Override

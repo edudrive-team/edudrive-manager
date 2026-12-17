@@ -56,6 +56,14 @@ public class AuthAudit {
     record(null, "PASSWORD_RESET_FAILED", userId, null);
   }
 
+  void passwordChanged(UUID userId) {
+    record(userId, "PASSWORD_CHANGED", userId, null);
+  }
+
+  void passwordChangeFailed(UUID userId) {
+    record(userId, "PASSWORD_CHANGE_FAILED", userId, null);
+  }
+
   void loggedOut(UUID userId) {
     record(userId, "LOGOUT", userId, null);
   }

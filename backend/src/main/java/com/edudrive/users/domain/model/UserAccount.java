@@ -12,7 +12,8 @@ public record UserAccount(
     String lastName,
     UserRole role,
     UserStatus status,
-    LoginGuard loginGuard) {
+    LoginGuard loginGuard,
+    long version) {
 
   /** Le hachage ne doit pas apparaître dans un journal. */
   @Override

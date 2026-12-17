@@ -5,7 +5,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import static org.mockito.Mockito.when;
+
+import com.edudrive.users.domain.model.LoginGuard;
+import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.model.UserRole;
+import com.edudrive.users.domain.model.UserStatus;
+import com.edudrive.users.domain.port.UserAccounts;
+import java.util.Optional;
 import java.security.Principal;
 import java.time.Clock;
 import java.util.UUID;
@@ -18,6 +25,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.*;
 
@@ -51,9 +59,21 @@ class SecurityConfigTests {
   @Autowired JwtService jwt;
   @Autowired PasswordEncoder passwords;
 
+  /** Le filtre relit le compte : ici sans base, la réponse est simulée. */
+  @MockitoBean UserAccounts users;
+
   private final UUID id = UUID.randomUUID();
 
+  private void stored(UserRole role, UserStatus status) {
+    when(users.findById(id))
+        .thenReturn(
+            Optional.of(
+                new UserAccount(
+                    id, "x@test", null, "h", "A", "B", role, status, LoginGuard.CLEAR, 0)));
+  }
+
   private String bearer(UserRole role) {
+    stored(role, UserStatus.ACTIVE);
     return "Bearer " + jwt.createAccessToken(new AuthenticatedUser(id, role));
   }
 
@@ -115,5 +135,27 @@ class SecurityConfigTests {
     assertThat(hash).startsWith("$2a$12$").doesNotContain("Secret123!");
     assertThat(passwords.matches("Secret123!", hash)).isTrue();
     assertThat(passwords.matches("secret123!", hash)).isFalse();
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = UserStatus.class,
+      names = {"PENDING", "DISABLED", "LOCKED"})
+  void validTokenOfAnInactiveAccountIsAnonymous(UserStatus status) throws Exception {
+    String token = bearer(UserRole.ADMIN);
+    stored(UserRole.ADMIN, status);
+    mvc.perform(get("/api/v1/me/probe").header("Authorization", token))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void roleComesFromTheDatabaseNotFromTheToken() throws Exception {
+    String token = bearer(UserRole.ADMIN);
+    stored(UserRole.STUDENT, UserStatus.ACTIVE);
+    mvc.perform(get("/api/v1/admin/probe").header("Authorization", token))
+        .andExpect(status().isForbidden());
+    when(users.findById(id)).thenReturn(Optional.empty());
+    mvc.perform(get("/api/v1/me/probe").header("Authorization", token))
+        .andExpect(status().isUnauthorized());
   }
 }

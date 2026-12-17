@@ -17,6 +17,7 @@ public final class UserMapper {
         e.getLastName(),
         e.getRole(),
         e.getStatus(),
-        new LoginGuard(e.getFailedLoginAttempts(), e.getLockedUntil()));
+        new LoginGuard(e.getFailedLoginAttempts(), e.getLockedUntil()),
+        e.getVersion());
   }
 }

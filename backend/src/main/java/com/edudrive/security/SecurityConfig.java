@@ -1,6 +1,7 @@
 package com.edudrive.security;
 
 import com.edudrive.users.domain.model.UserRole;
+import com.edudrive.users.domain.port.UserAccounts;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -9,6 +10,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -31,7 +33,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
   @Bean
-  SecurityFilterChain apiSecurity(HttpSecurity http, JwtService jwt, ObjectMapper json)
+  SecurityFilterChain apiSecurity(
+      HttpSecurity http, JwtService jwt, UserAccounts users, ObjectMapper json)
       throws Exception {
     return http
         // Pas de cookie de session, donc pas de surface CSRF.
@@ -44,11 +47,17 @@ public class SecurityConfig {
         // JwtAuthenticationFilter expose lui-même l'utilisateur authentifié.
         .servletApi(AbstractHttpConfigurer::disable)
         .addFilterBefore(
-            new JwtAuthenticationFilter(jwt), UsernamePasswordAuthenticationFilter.class)
+            new JwtAuthenticationFilter(jwt, users), UsernamePasswordAuthenticationFilter.class)
         .authorizeHttpRequests(
             a ->
                 a.requestMatchers("/api/v1/auth/**")
                     .permitAll()
+                    // Le personnel se consulte à deux (choix du référent), l'administrateur seul le
+                    // modifie, ainsi que le statut des comptes.
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/staff/**")
+                    .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
+                    .requestMatchers("/api/v1/admin/staff/**", "/api/v1/admin/accounts/**")
+                    .hasRole(UserRole.ADMIN.name())
                     .requestMatchers("/api/v1/admin/**")
                     .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
                     .requestMatchers("/api/v1/me/**")

@@ -1,6 +1,7 @@
 package com.edudrive.users.infrastructure.persistence.repository;
 
 import com.edudrive.users.domain.model.StudentProfile;
+import com.edudrive.users.domain.model.StudentStatus;
 import com.edudrive.users.domain.port.StudentProfiles;
 import com.edudrive.users.infrastructure.persistence.entity.StudentProfileEntity;
 import java.util.Optional;
@@ -35,6 +36,18 @@ public class JpaStudentProfilesAdapter implements StudentProfiles {
                     e.getLicenseCategory(),
                     e.getReferentInstructorId(),
                     e.getStatus()));
+  }
+
+  @Override
+  public void update(UUID userId, String licenseCategory, StudentStatus status) {
+    var profile = repository.findById(userId).orElseThrow();
+    profile.setLicenseCategory(licenseCategory);
+    profile.setStatus(status);
+  }
+
+  @Override
+  public void setReferent(UUID userId, UUID referentInstructorId) {
+    repository.findById(userId).orElseThrow().setReferentInstructorId(referentInstructorId);
   }
 
   @Override

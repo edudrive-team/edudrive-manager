@@ -39,6 +39,13 @@ public class UserEntity {
   @Column(name = "locked_until")
   private Instant lockedUntil;
 
+  /** Laissée à la base à la création (DEFAULT now()), mise à jour à chaque modification. */
+  @Column(name = "updated_at", insertable = false)
+  private Instant updatedAt;
+
+  /** Verrou optimiste : deux secrétaires ne s'écrasent pas sans le savoir. */
+  @Version private long version;
+
   protected UserEntity() {}
 
   public UserEntity(
@@ -98,5 +105,28 @@ public class UserEntity {
 
   public Instant getLockedUntil() {
     return lockedUntil;
+  }
+
+  public long getVersion() {
+    return version;
+  }
+
+  public void update(
+      String firstName, String lastName, String email, String phone, Instant now) {
+    this.firstName = firstName;
+    this.lastName = lastName;
+    this.email = email;
+    this.phone = phone;
+    this.updatedAt = now;
+  }
+
+  public void changeStatus(UserStatus status, Instant now) {
+    this.status = status;
+    this.updatedAt = now;
+  }
+
+  /** Force une nouvelle version quand seul le profil élève change. */
+  public void touch(Instant now) {
+    this.updatedAt = now;
   }
 }

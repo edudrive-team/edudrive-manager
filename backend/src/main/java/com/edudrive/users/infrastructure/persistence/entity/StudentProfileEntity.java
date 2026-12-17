@@ -41,6 +41,14 @@ public class StudentProfileEntity {
     this.licenseCategory = licenseCategory;
   }
 
+  public void setStatus(StudentStatus status) {
+    this.status = status;
+  }
+
+  public void setReferentInstructorId(UUID referentInstructorId) {
+    this.referentInstructorId = referentInstructorId;
+  }
+
   public UUID getReferentInstructorId() {
     return referentInstructorId;
   }

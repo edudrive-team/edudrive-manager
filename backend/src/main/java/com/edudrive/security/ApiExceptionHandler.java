@@ -1,5 +1,6 @@
 package com.edudrive.security;
 
+import jakarta.validation.ConstraintViolationException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
@@ -8,6 +9,8 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 /** Limité aux modules M1 ; M2 garde son propre gestionnaire. */
 @RestControllerAdvice(
@@ -41,6 +44,16 @@ public class ApiExceptionHandler {
         .forEach(f -> fields.put(f.getField(), f.getDefaultMessage()));
     return ResponseEntity.badRequest()
         .body(new ApiError("INVALID_REQUEST", "Données invalides.", fields));
+  }
+
+  @ExceptionHandler({
+    MethodArgumentTypeMismatchException.class,
+    HandlerMethodValidationException.class,
+    ConstraintViolationException.class
+  })
+  public ResponseEntity<ApiError> badParameter(Exception e) {
+    return ResponseEntity.badRequest()
+        .body(ApiError.of("INVALID_REQUEST", "Paramètre invalide (UUID, page, taille ou statut)."));
   }
 
   @ExceptionHandler(HttpMessageNotReadableException.class)

@@ -222,7 +222,10 @@ class StudentAccessAdapterTests extends PostgresTestSupport {
             com.jayway.jsonpath.JsonPath.read(result.getResponse().getContentAsString(), "$.id")));
   }
 
-  /** Le rôle est relu en base : un jeton ADMIN d'un compte devenu élève ne donne plus rien. */
+  /**
+   * Le rôle est relu en base : un jeton ADMIN d'un compte devenu élève ne donne plus rien, et le
+   * jeton d'un compte désactivé est écarté dès le filtre JWT, avant M2.
+   */
   @Test
   void m2RoutesFollowTheDatabaseNotTheTokenClaims() throws Exception {
     String token = bearer(admin, UserRole.ADMIN);
@@ -236,6 +239,6 @@ class StudentAccessAdapterTests extends PostgresTestSupport {
     disable(admin);
     mvc.perform(get("/api/v1/lesson-types").header("Authorization", token))
         .andExpect(status().isUnauthorized())
-        .andExpect(jsonPath("$.code").value("INVALID_PRINCIPAL"));
+        .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
   }
 }

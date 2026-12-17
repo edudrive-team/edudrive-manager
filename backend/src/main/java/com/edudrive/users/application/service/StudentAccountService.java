@@ -71,7 +71,8 @@ public class StudentAccountService {
             student.lastName().trim(),
             UserRole.STUDENT,
             status,
-            LoginGuard.CLEAR);
+            LoginGuard.CLEAR,
+            0);
     users.create(account);
     profiles.save(account.id(), student.licenseCategory());
     return account;
