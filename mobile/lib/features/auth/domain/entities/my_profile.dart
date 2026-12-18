@@ -1,0 +1,40 @@
+import 'user_role.dart';
+
+/// Profil de l'utilisateur connecté (`GET /api/v1/me`).
+class MyProfile {
+  const MyProfile({
+    required this.id,
+    required this.role,
+    required this.firstName,
+    required this.lastName,
+    required this.email,
+    required this.phone,
+    required this.version,
+    required this.student,
+    required this.photoPath,
+  });
+
+  final String id;
+  final UserRole role;
+  final String firstName;
+  final String lastName;
+  final String? email;
+  final String? phone;
+
+  /// Version pour la modification (verrou optimiste : `expectedVersion`).
+  final int version;
+
+  /// Présent seulement pour un élève.
+  final StudentInfo? student;
+
+  /// Chemin API de la photo (téléchargement authentifié), ou null.
+  final String? photoPath;
+}
+
+class StudentInfo {
+  const StudentInfo({required this.licenseCategory, required this.status, required this.referentInstructorId});
+
+  final String licenseCategory;
+  final StudentStatus status;
+  final String? referentInstructorId;
+}
