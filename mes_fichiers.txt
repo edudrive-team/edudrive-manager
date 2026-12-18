@@ -1,0 +1,357 @@
+==============================
+FICHIER : AssessmentSubmittedEvent.java
+==============================
+package com.edudrive.pedagogy.domain.event;
+
+import java.time.Instant;
+
+public record AssessmentSubmittedEvent(
+        Long assessmentId,
+        Long studentId,
+        Long lessonId,
+        Instant at
+) {
+}
+
+==============================
+FICHIER : Assessment.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+import java.time.Instant;
+import java.util.List;
+
+public record Assessment(
+        Long id,
+        Long lessonId,
+        Long studentId,
+        Long instructorId,
+        Instant createdAt,
+        String comment,
+        List<AssessmentItem> items
+) {
+}
+
+==============================
+FICHIER : AssessmentItem.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+public record AssessmentItem(
+        Long competencyId,
+        CompetencyLevel level,
+        String comment
+) {
+}
+
+==============================
+FICHIER : BadgeRule.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+/** Pattern Strategy : une règle = un badge. */
+public interface BadgeRule {
+    String code();
+    boolean isEarned(StudentStats stats);
+}
+
+==============================
+FICHIER : BadgeRules.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+import java.util.List;
+
+public final class BadgeRules {
+    private BadgeRules() { }
+
+    public static final BadgeRule FIRST_LESSON = new BadgeRule() {
+        @Override public String code() { return "FIRST_LESSON"; }
+        @Override public boolean isEarned(StudentStats s) { return s.lessonsDone() >= 1; }
+    };
+
+    public static final BadgeRule TEN_HOURS = new BadgeRule() {
+        @Override public String code() { return "TEN_HOURS"; }
+        @Override public boolean isEarned(StudentStats s) { return s.hoursDone() >= 10; }
+    };
+
+    public static final BadgeRule PERFECT_MOCK_EXAM = new BadgeRule() {
+        @Override public String code() { return "PERFECT_MOCK_EXAM"; }
+        @Override public boolean isEarned(StudentStats s) { return s.hasPerfectMockExam(); }
+    };
+
+    public static final BadgeRule REGULAR_4_WEEKS = new BadgeRule() {
+        @Override public String code() { return "REGULAR_4_WEEKS"; }
+        @Override public boolean isEarned(StudentStats s) { return s.streakWeeks() >= 4; }
+    };
+
+    /** Catalogue des règles : pour ajouter un badge, créer la règle puis l'ajouter ici. */
+    public static final List<BadgeRule> ALL =
+        List.of(FIRST_LESSON, TEN_HOURS, PERFECT_MOCK_EXAM, REGULAR_4_WEEKS);
+}
+
+==============================
+FICHIER : Competency.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+public record Competency(
+        Long id,
+        String code,
+        String label,
+        String domainCode,
+        String domainLabel
+) {
+}
+
+==============================
+FICHIER : CompetencyLevel.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+public enum CompetencyLevel {
+
+    NOT_ADDRESSED(0, "Non abordée"),
+    TO_ACQUIRE(1, "À acquérir"),
+    IN_PROGRESS(2, "En cours d'acquisition"),
+    ACQUIRED(3, "Acquise"),
+    MASTERED(4, "Maîtrisée");
+
+    private final int value;
+    private final String label;
+
+    CompetencyLevel(int value, String label) {
+        this.value = value;
+        this.label = label;
+    }
+
+    public int getValue() {
+        return value;
+    }
+
+    public String getLabel() {
+        return label;
+    }
+
+    /** Convertit l'entier reçu du client / de la base (0 à 4) en niveau typé. */
+    public static CompetencyLevel fromValue(int value) {
+        for (CompetencyLevel level : values()) {
+            if (level.value == value) {
+                return level;
+            }
+        }
+        throw new IllegalArgumentException("Niveau invalide (0 à 4) : " + value);
+    }
+}
+
+==============================
+FICHIER : GeoMath.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+import java.util.List;
+
+/** Calculs géographiques purs (distance parcourue). */
+public final class GeoMath {
+    private static final double EARTH_RADIUS_KM = 6371.0088;
+    private GeoMath() { }
+
+    /** Formule de Haversine : distance entre deux points sur une sphère. */
+    public static double haversineKm(TrackPoint a, TrackPoint b) {
+        double dLat = Math.toRadians(b.latitude() - a.latitude());
+        double dLon = Math.toRadians(b.longitude() - a.longitude());
+        double h = Math.pow(Math.sin(dLat / 2), 2)
+            + Math.cos(Math.toRadians(a.latitude())) * Math.cos(Math.toRadians(b.latitude()))
+              * Math.pow(Math.sin(dLon / 2), 2);
+        return 2 * EARTH_RADIUS_KM * Math.asin(Math.sqrt(h));
+    }
+
+    public static double totalKm(List<TrackPoint> points) {
+        double sum = 0;
+        for (int i = 1; i < points.size(); i++) {
+            sum += haversineKm(points.get(i - 1), points.get(i));
+        }
+        return sum;
+    }
+}
+
+==============================
+FICHIER : ProgressSummary.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+
+/** Synthèse de progression d'un élève (données du radar, de la courbe et des points faibles). */
+public record ProgressSummary(Long studentId, int assessmentCount, double globalAverage,
+                              Map<String, Double> domainAverages, List<String> weakCompetencies,
+                              List<TimelinePoint> timeline) {
+    public record TimelinePoint(Instant date, double average) { }
+}
+
+==============================
+FICHIER : StreakCalculator.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+public final class StreakCalculator {
+    private StreakCalculator() { }
+
+    /** Nombre de semaines consécutives (lundi-dimanche) avec au moins une leçon. */
+    public static int currentStreak(Collection<LocalDate> lessonDates, LocalDate today) {
+        Set<LocalDate> weeks = lessonDates.stream()
+            .map(d -> d.with(DayOfWeek.MONDAY))
+            .collect(Collectors.toSet());
+        LocalDate week = today.with(DayOfWeek.MONDAY);
+        if (!weeks.contains(week)) {
+            week = week.minusWeeks(1);          // la semaine en cours n'est pas encore perdue
+        }
+        int streak = 0;
+        while (weeks.contains(week)) {
+            streak++;
+            week = week.minusWeeks(1);
+        }
+        return streak;
+    }
+}
+
+==============================
+FICHIER : StudentStats.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+public record StudentStats(int lessonsDone, double hoursDone, int streakWeeks, boolean hasPerfectMockExam) { }
+
+==============================
+FICHIER : TrackPoint.java
+==============================
+package com.edudrive.pedagogy.domain.model;
+
+import java.time.Instant;
+
+public record TrackPoint(double latitude, double longitude, Instant recordedAt) { }
+
+==============================
+FICHIER : AssessmentRepositoryPort.java
+==============================
+package com.edudrive.pedagogy.domain.port;
+
+import com.edudrive.pedagogy.domain.model.Assessment;
+
+import java.util.List;
+
+public interface AssessmentRepositoryPort {
+
+    Assessment save(Assessment assessment);
+
+    boolean existsByLessonId(Long lessonId);
+
+    List<Assessment> findByStudentIdOrderByCreatedAt(Long studentId);
+}
+
+==============================
+FICHIER : CompetencyRepositoryPort.java
+==============================
+package com.edudrive.pedagogy.domain.port;
+
+import com.edudrive.pedagogy.domain.model.Competency;
+
+import java.util.Collection;
+import java.util.List;
+
+public interface CompetencyRepositoryPort {
+
+    List<Competency> findAll();
+
+    List<Competency> findAllByIds(Collection<Long> ids);
+}
+
+==============================
+FICHIER : ConsentPort.java
+==============================
+package com.edudrive.pedagogy.domain.port;
+
+public interface ConsentPort {
+    boolean hasGpsConsent(Long lessonId);      // consentement GPS de l'élève pour cette leçon
+}
+
+==============================
+FICHIER : LessonLifecyclePort.java
+==============================
+package com.edudrive.pedagogy.domain.port;
+
+import java.time.Instant;
+
+public interface LessonLifecyclePort {
+    void start(Long lessonId, Long instructorId, Instant at);   // M2 reste seul maître des transitions
+    void stop(Long lessonId, Long instructorId, Instant at);
+    void markAbsent(Long lessonId, Long instructorId, Instant at);
+}
+
+==============================
+FICHIER : LessonReadPort.java
+==============================
+package com.edudrive.pedagogy.domain.port;
+
+public interface LessonReadPort {
+    /** La leçon existe-t-elle et lie-t-elle bien ce moniteur à cet élève ? (fourni par M2) */
+    boolean lessonBelongsTo(Long lessonId, Long instructorId, Long studentId);
+
+    /** La leçon existe-t-elle et concerne-t-elle cet élève ? (utilisé pour générer le QR côté élève) */
+    boolean lessonBelongsToStudent(Long lessonId, Long studentId);
+}
+
+==============================
+FICHIER : PdfGeneratorPort.java
+==============================
+package com.edudrive.pedagogy.domain.port;
+
+import com.edudrive.pedagogy.domain.model.Assessment;
+import java.util.List;
+
+public interface PdfGeneratorPort {
+    byte[] learningBook(String studentName, List<Assessment> history);
+}
+
+==============================
+FICHIER : ProgressQuery.java
+==============================
+package com.edudrive.pedagogy.domain.port;
+
+import com.edudrive.pedagogy.domain.model.ProgressSummary;
+
+/** API publique de lecture de la progression (utilisée aussi par le module exams). */
+public interface ProgressQuery {
+    ProgressSummary summary(Long studentId);
+}
+
+==============================
+FICHIER : StudentAccessPort.java
+==============================
+package com.edudrive.pedagogy.domain.port;
+
+public interface StudentAccessPort {
+    boolean isActiveStudent(Long studentId);       // fourni par M1
+}
+
+==============================
+FICHIER : TrackRepositoryPort.java
+==============================
+package com.edudrive.pedagogy.domain.port;
+
+import com.edudrive.pedagogy.domain.model.TrackPoint;
+import java.util.List;
+
+public interface TrackRepositoryPort {
+    void saveAll(Long lessonId, List<TrackPoint> points);
+    List<TrackPoint> findByLessonId(Long lessonId);    // trié par date
+}
+
