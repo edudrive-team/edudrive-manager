@@ -15,4 +15,7 @@ public interface AuditLog {
   Optional<AuditRecord> find(UUID id);
 
   AuditQuery.Facets facets();
+
+  /** Date de la dernière trace de cette action sur cette entité, si elle existe. */
+  Optional<java.time.Instant> lastOccurrence(String action, String entityId);
 }

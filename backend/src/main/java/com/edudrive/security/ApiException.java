@@ -8,6 +8,7 @@ public class ApiException extends RuntimeException {
     FORBIDDEN,
     NOT_FOUND,
     CONFLICT,
+    TOO_MANY_REQUESTS,
     UNAVAILABLE
   }
 

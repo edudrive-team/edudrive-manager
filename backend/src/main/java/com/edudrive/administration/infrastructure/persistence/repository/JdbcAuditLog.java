@@ -27,6 +27,16 @@ public class JdbcAuditLog implements AuditLog {
 
   private final NamedParameterJdbcTemplate jdbc;
 
+  @Override
+  public Optional<java.time.Instant> lastOccurrence(String action, String entityId) {
+    Timestamp last =
+        jdbc.queryForObject(
+            "select max(occurred_at) from audit_logs where entity_id = :entity and action = :action",
+            new MapSqlParameterSource().addValue("entity", entityId).addValue("action", action),
+            Timestamp.class);
+    return Optional.ofNullable(last).map(Timestamp::toInstant);
+  }
+
   public JdbcAuditLog(NamedParameterJdbcTemplate jdbc) {
     this.jdbc = jdbc;
   }

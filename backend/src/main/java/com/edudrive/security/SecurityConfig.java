@@ -1,5 +1,6 @@
 package com.edudrive.security;
 
+import jakarta.servlet.DispatcherType;
 import com.edudrive.users.domain.model.UserRole;
 import com.edudrive.users.domain.port.UserAccounts;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -51,7 +52,11 @@ public class SecurityConfig {
             new JwtAuthenticationFilter(jwt, users), UsernamePasswordAuthenticationFilter.class)
         .authorizeHttpRequests(
             a ->
-                a.requestMatchers("/api/v1/auth/**")
+                // Suite d'une réponse en flux (export ZIP) : les droits ont été vérifiés sur la
+                // requête d'origine ; ce second passage n'a plus l'utilisateur et serait refusé.
+                a.dispatcherTypeMatchers(DispatcherType.ASYNC)
+                    .permitAll()
+                    .requestMatchers("/api/v1/auth/**")
                     .permitAll()
                     // Le personnel se consulte à deux (choix du référent), l'administrateur seul le
                     // modifie, ainsi que le statut des comptes.
