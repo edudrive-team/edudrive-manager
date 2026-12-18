@@ -1,0 +1,50 @@
+@startuml m1-07-decorator
+' Decorator : enrichir la requête servlet sans la modifier.
+title M1 — Decorator : AuthenticatedRequest expose l'utilisateur authentifié
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+interface HttpServletRequest <<composant>> {
+  +getUserPrincipal() : Principal
+  +getRemoteUser() : String
+  +isUserInRole(role : String) : boolean
+  +getHeader(name : String) : String
+}
+class "Requête du conteneur (Tomcat)" as Original <<composant concret>>
+class HttpServletRequestWrapper <<décorateur de base>> {
+  -request : HttpServletRequest
+}
+class "JwtAuthenticationFilter.AuthenticatedRequest" as AuthenticatedRequest <<décorateur concret>> {
+  -user : AuthenticatedUser
+  +getUserPrincipal() : Principal
+  +getRemoteUser() : String
+  +isUserInRole(role : String) : boolean
+}
+class AuthenticatedUser <<record, implements Principal>> {
+  id : UUID
+  role : UserRole
+  +getName() : String
+}
+class JwtAuthenticationFilter
+class "Contrôleurs (tous modules)" as Controllers
+
+Original ..|> HttpServletRequest
+HttpServletRequestWrapper ..|> HttpServletRequest
+HttpServletRequestWrapper o--> HttpServletRequest : enveloppe
+AuthenticatedRequest --|> HttpServletRequestWrapper
+AuthenticatedRequest --> AuthenticatedUser
+JwtAuthenticationFilter ..> AuthenticatedRequest : new AuthenticatedRequest(request, user)
+Controllers ..> HttpServletRequest : Principal principal
+
+note right of AuthenticatedRequest
+  Redéfinit seulement les 3 méthodes d'identité ;
+  tout le reste (en-têtes, corps…) est délégué
+  à la requête d'origine.
+end note
+note bottom of AuthenticatedUser
+  getName() renvoie l'UUID :
+  Principal.getName() = UUID de l'utilisateur
+  (contrat commun avec M2).
+end note
+@enduml

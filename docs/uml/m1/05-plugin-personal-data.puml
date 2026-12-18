@@ -1,0 +1,47 @@
+@startuml m1-05-plugin-personal-data
+' Point d'extension (plugin) : chaque domaine fournit sa part des données personnelles.
+title M1 — Point d'extension : PersonalDataContributor (RGPD)
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "administration (M1)" {
+  class PersonalDataExportService {
+    -contributors : List<PersonalDataContributor>
+    +domains() : List<String>
+    +prepare(userId : UUID) : Export
+  }
+  class ErasureService {
+    -contributors : List<PersonalDataContributor>
+    +review(id : UUID) : Review
+    +approve(admin : UUID, id : UUID, expectedVersion : long) : ErasureRequest
+  }
+  interface PersonalDataContributor <<port public>> {
+    +domain() : String
+    +export(userId : UUID) : Map<String, Object>
+    +files(userId : UUID) : List<PersonalFile>  (défaut : liste vide)
+    +erasureBlockers(userId : UUID) : List<String>  (défaut : liste vide)
+    +erase(userId : UUID, requestId : UUID)
+  }
+  class DossierDataContributor
+  class ActivityDataContributor
+}
+class AccountDataContributor <<users (M1)>>
+class PackageDataContributor <<packages (M1)>>
+class "Contributeurs M2 / M3 / M4" as Others <<à fournir>> #EEEEEE
+
+PersonalDataExportService o--> "0..*" PersonalDataContributor
+ErasureService o--> "0..*" PersonalDataContributor
+AccountDataContributor ..|> PersonalDataContributor
+DossierDataContributor ..|> PersonalDataContributor
+ActivityDataContributor ..|> PersonalDataContributor
+PackageDataContributor ..|> PersonalDataContributor
+Others ..|> PersonalDataContributor
+
+note bottom of PersonalDataContributor
+  Spring injecte toutes les implémentations (List).
+  Ajouter un domaine = ajouter une classe,
+  sans modifier les services (ouvert/fermé).
+  Aucun module ne lit les tables d'un autre.
+end note
+@enduml

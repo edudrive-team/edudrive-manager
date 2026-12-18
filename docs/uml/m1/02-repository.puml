@@ -1,0 +1,58 @@
+@startuml m1-02-repository
+' Pattern Repository : le domaine manipule des collections d'objets métier, sans SQL ni JPA.
+title M1 — Repository : persistance derrière un port du domaine
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "users.application.service" {
+  class StudentAdminService
+  class AuthService <<auth>>
+}
+
+package "users.domain" {
+  interface UserAccounts <<port / repository>> {
+    +findById(id : UUID) : Optional<UserAccount>
+    +findByIdentifier(identifier : String) : Optional<UserAccount>
+    +findForUpdate(id : UUID) : Optional<UserAccount>
+    +create(account : UserAccount)
+    +activate(id : UUID)
+    +updatePassword(id : UUID, passwordHash : String)
+    +saveLoginGuard(id : UUID, guard : LoginGuard)
+  }
+  class UserAccount <<record — modèle de domaine>>
+}
+
+package "users.infrastructure.persistence" {
+  class JpaUserAccountsAdapter <<@Repository>> {
+    -repository : SpringDataUserRepository
+    -entities : EntityManager
+  }
+  interface SpringDataUserRepository {
+  }
+  class UserEntity <<@Entity>>
+  class UserMapper {
+    +{static} toDomain(e : UserEntity) : UserAccount
+  }
+}
+
+interface "JpaRepository<UserEntity, UUID>" as JpaRepository <<Spring Data>>
+
+StudentAdminService --> UserAccounts
+AuthService --> UserAccounts
+UserAccounts ..> UserAccount : renvoie
+JpaUserAccountsAdapter ..|> UserAccounts
+JpaUserAccountsAdapter --> SpringDataUserRepository
+JpaUserAccountsAdapter ..> UserMapper
+SpringDataUserRepository --|> JpaRepository
+UserMapper ..> UserEntity
+UserMapper ..> UserAccount
+
+note right of JpaUserAccountsAdapter
+  Même schéma dans tout M1 :
+  RefreshTokenRepository → JpaRefreshTokenAdapter
+  TotpStore → JdbcTotpStore
+  StudentPackages → JpaStudentPackageAdapter
+  ErasureRequests → JdbcErasureRequests …
+end note
+@enduml

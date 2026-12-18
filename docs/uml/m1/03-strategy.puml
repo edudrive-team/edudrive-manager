@@ -1,0 +1,59 @@
+@startuml m1-03-strategy
+' Pattern Strategy : l'algorithme (envoi des codes, stockage des fichiers) est choisi par configuration.
+title M1 — Strategy : envoi des codes et stockage des fichiers
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "Envoi des codes à usage unique" {
+  class CodeDelivery <<contexte>> {
+    -senders : ObjectProvider<CodeSender>
+    ~requireAvailable()
+    +deliver(message : CodeMessage)
+  }
+  interface CodeSender <<stratégie>> {
+    +send(message : CodeMessage)
+  }
+  class LogCodeSender <<stratégie concrète>> {
+    +send(message : CodeMessage)
+  }
+  class "EmailCodeSender / SmsCodeSender" as FutureSender <<à fournir par M4>> #EEEEEE
+  note bottom of LogCodeSender
+    @ConditionalOnProperty
+    edudrive.security.code.log-delivery=true
+    (démo uniquement)
+  end note
+  note right of CodeDelivery
+    Aucune stratégie active :
+    503 CODE_DELIVERY_UNAVAILABLE
+  end note
+}
+
+package "Stockage des fichiers privés" {
+  class FileIntake <<contexte>>
+  class DossierService
+  class ProfilePhotoService
+  interface FileStorage <<stratégie>> {
+    +save(content : InputStream) : String
+    +open(key : String) : Optional<InputStream>
+    +delete(key : String)
+  }
+  class LocalFileStorage <<stratégie concrète>>
+  class "S3FileStorage …" as FutureStorage <<possible>> #EEEEEE
+  note bottom of LocalFileStorage
+    @ConditionalOnProperty
+    edudrive.storage.provider=local
+    (valeur par défaut)
+  end note
+}
+
+CodeDelivery o--> CodeSender
+LogCodeSender ..|> CodeSender
+FutureSender ..|> CodeSender
+
+FileIntake o--> FileStorage
+DossierService --> FileStorage
+ProfilePhotoService --> FileStorage
+LocalFileStorage ..|> FileStorage
+FutureStorage ..|> FileStorage
+@enduml

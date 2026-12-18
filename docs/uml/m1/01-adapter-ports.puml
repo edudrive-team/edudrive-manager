@@ -1,0 +1,68 @@
+@startuml m1-01-adapter-ports
+' Pattern Adapter (architecture hexagonale) : M1 implémente les ports définis par M2.
+title M1 — Adapter : ports de M2 implémentés par M1
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "booking (M2) — domain/port" <<Frame>> {
+  interface StudentAccess <<port>> {
+    +resolveActor(principalName : String) : UUID
+    +requirePermission(actor : UUID, permission : Permission, student : UUID, assignedInstructor : UUID)
+    +requireEligibleStudent(actor : UUID, student : UUID, licenseCategory : String)
+    +requireQualifiedInstructor(actor : UUID, instructor : UUID, licenseCategory : String)
+  }
+  interface PackageLedger <<port>> {
+    +availableMinutes(student : UUID) : int
+    +hold(lesson, student, minutes, command, authorizedOverdraft)
+    +release(lesson, student, command)
+    +settle(...)
+  }
+  class BookingService <<M2>>
+}
+
+package "users (M1)" <<Frame>> {
+  class StudentAccessAdapter <<adapter>> {
+    -users : UserAccounts
+    -profiles : StudentProfiles
+    -audit : AuditTrail
+  }
+  interface UserAccounts <<port>>
+  interface StudentProfiles <<port>>
+}
+
+package "packages (M1)" <<Frame>> {
+  class PackageLedgerAdapter <<adapter>> {
+    -packages : StudentPackages
+    -holds : PackageHolds
+    -ledger : PackageLedgerEntries
+    -calendar : SchoolCalendar
+    -clock : Clock
+  }
+  note bottom of PackageLedgerAdapter
+    @Transactional(propagation = MANDATORY) :
+    s'exécute dans la transaction de M2.
+    Idempotence par commandId.
+  end note
+}
+
+package "auth (M1)" <<Frame>> {
+  interface QrCodeRenderer <<port>> {
+    +png(text : String) : byte[]
+  }
+  class ZxingQrCodeRenderer <<adapter>>
+  class MfaService
+  class "com.google.zxing.qrcode.QRCodeWriter" as QRCodeWriter <<bibliothèque>>
+}
+
+BookingService --> StudentAccess : utilise
+BookingService --> PackageLedger : utilise
+StudentAccessAdapter ..|> StudentAccess
+PackageLedgerAdapter ..|> PackageLedger
+StudentAccessAdapter --> UserAccounts
+StudentAccessAdapter --> StudentProfiles
+
+MfaService --> QrCodeRenderer : utilise
+ZxingQrCodeRenderer ..|> QrCodeRenderer
+ZxingQrCodeRenderer --> QRCodeWriter : adapte
+@enduml

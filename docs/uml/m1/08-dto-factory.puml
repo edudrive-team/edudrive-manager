@@ -1,0 +1,49 @@
+@startuml m1-08-dto-factory
+' Data Transfer Object + méthode de fabrique statique : l'API ne renvoie jamais une entité.
+title M1 — DTO et fabrique statique : séparation API / domaine / persistance
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "packages.web" {
+  class PackageAdminController {
+    +assign(me, studentId, in : AssignInput) : PackageView
+  }
+  class AssignInput <<record — DTO entrant>> {
+    offerId : UUID
+    startsOn : LocalDate
+  }
+  class PackageView <<record — DTO sortant>> {
+    id, studentId, offerName, status,
+    availableMinutes, alerts, version …
+    +{static} of(d : PackageDetails) : PackageView
+  }
+}
+
+package "packages.application" {
+  class PackageService {
+    +assign(actor, studentId, offerId, startsOn) : PackageDetails
+  }
+  class "PackageService.PackageDetails" as PackageDetails <<record>>
+}
+
+package "packages.domain / infrastructure" {
+  class StudentPackage <<modèle de domaine>>
+  class StudentPackageEntity <<@Entity>>
+}
+
+PackageAdminController ..> AssignInput : @Valid @RequestBody
+PackageAdminController --> PackageService
+PackageAdminController ..> PackageView : PackageView.of(…)
+PackageService ..> PackageDetails : renvoie
+PackageView ..> PackageDetails : construit depuis
+PackageDetails --> StudentPackage
+StudentPackageEntity ..> StudentPackage : converti par l'adaptateur
+
+note bottom of PackageView
+  Le contrat JSON est figé dans le DTO :
+  changer une entité ne casse pas l'API.
+  Même schéma : OfferView.of, LedgerView.of,
+  SessionView, StudentView, AuditView …
+end note
+@enduml

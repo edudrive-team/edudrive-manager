@@ -1,0 +1,63 @@
+@startuml m1-04-observer
+' Pattern Observer : événements Spring ; l'émetteur ignore qui réagit.
+title M1 — Observer : événements de domaine (Spring ApplicationEvent)
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+interface ApplicationEventPublisher <<Spring — diffuseur (sujet)>> {
+  +publishEvent(event : Object)
+}
+
+package "Envoi d'un code après validation de la transaction" {
+  class OneTimeCodeService <<émetteur>> {
+    -events : ApplicationEventPublisher
+    +issue(user : UserAccount, purpose : CodePurpose)
+  }
+  class CodeMessage <<record — événement>> {
+    purpose, channel, destination, firstName, code, expiresAt
+  }
+  class CodeDelivery <<observateur>> {
+    .. @TransactionalEventListener(AFTER_COMMIT) ..
+    +deliver(message : CodeMessage)
+  }
+}
+
+package "Désactivation d'un compte (users → auth)" {
+  class AccountStatusService <<émetteur — module users>> {
+    -events : ApplicationEventPublisher
+    +change(actor : UUID, id : UUID, status : UserStatus)
+  }
+  class AccountDeactivated <<record — événement>> {
+    userId : UUID
+  }
+  class SessionTermination <<observateur — module auth>> {
+    .. @EventListener ..
+    +on(event : AccountDeactivated)
+  }
+  class RefreshTokenService {
+    +revokeAll(userId : UUID)
+  }
+}
+
+OneTimeCodeService --> ApplicationEventPublisher : publie
+OneTimeCodeService ..> CodeMessage : crée
+ApplicationEventPublisher ..> CodeDelivery : notifie
+CodeDelivery ..> CodeMessage
+
+AccountStatusService --> ApplicationEventPublisher : publie
+AccountStatusService ..> AccountDeactivated : crée
+ApplicationEventPublisher ..> SessionTermination : notifie
+SessionTermination ..> AccountDeactivated
+SessionTermination --> RefreshTokenService
+
+note bottom of CodeDelivery
+  Le code n'est envoyé que si la transaction
+  est validée : jamais de code reçu pour une
+  opération annulée.
+end note
+note bottom of SessionTermination
+  users ne dépend pas de auth :
+  aucune dépendance circulaire.
+end note
+@enduml

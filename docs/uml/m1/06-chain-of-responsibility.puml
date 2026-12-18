@@ -1,0 +1,49 @@
+@startuml m1-06-chain-of-responsibility
+' Chain of Responsibility : chaque filtre traite la requête puis la passe au suivant.
+title M1 — Chain of Responsibility : filtre JWT dans la chaîne Spring Security
+skinparam classAttributeIconSize 0
+hide empty members
+set separator none
+
+package "jakarta.servlet / Spring Security" {
+  interface Filter {
+    +doFilter(request, response, chain : FilterChain)
+  }
+  interface FilterChain {
+    +doFilter(request, response)
+  }
+  abstract class OncePerRequestFilter {
+    #doFilterInternal(request, response, chain : FilterChain)
+  }
+  class UsernamePasswordAuthenticationFilter <<maillon suivant>>
+  class AuthorizationFilter <<maillon : règles d'accès>>
+  interface SecurityFilterChain
+}
+
+package "security (M1)" {
+  class SecurityConfig {
+    +apiSecurity(http, jwt, users, json) : SecurityFilterChain
+  }
+  class JwtAuthenticationFilter <<maillon M1>> {
+    -jwt : JwtService
+    -users : UserAccounts
+    #doFilterInternal(request, response, chain)
+  }
+}
+
+OncePerRequestFilter ..|> Filter
+UsernamePasswordAuthenticationFilter ..|> Filter
+AuthorizationFilter ..|> Filter
+JwtAuthenticationFilter --|> OncePerRequestFilter
+SecurityConfig ..> SecurityFilterChain : construit
+SecurityConfig ..> JwtAuthenticationFilter : addFilterBefore(jwtFilter,\nUsernamePasswordAuthenticationFilter)
+SecurityFilterChain o--> "1..*" Filter : maillons ordonnés
+JwtAuthenticationFilter --> FilterChain : chain.doFilter(…)
+
+note bottom of JwtAuthenticationFilter
+  Jeton valide et compte ACTIVE : place l'utilisateur
+  dans le SecurityContext, puis passe la main.
+  Jeton absent ou invalide : passe la main sans rien
+  ajouter ; AuthorizationFilter répondra 401 ou 403.
+end note
+@enduml
