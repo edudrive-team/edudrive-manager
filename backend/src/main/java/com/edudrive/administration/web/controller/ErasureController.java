@@ -6,6 +6,7 @@ import com.edudrive.administration.application.service.ErasureService;
 import com.edudrive.administration.domain.model.ErasureRequest;
 import com.edudrive.security.AuthenticatedUser;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/v1")
 @Validated
 @Tag(name = "M1 - Données personnelles")
+@SecurityRequirement(name = "bearerAuth")
 public class ErasureController {
   private final ErasureService erasure;
 

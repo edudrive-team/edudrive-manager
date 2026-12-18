@@ -7,6 +7,7 @@ import com.edudrive.security.AuthenticatedUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,6 +31,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 @RestController
 @RequestMapping("/api/v1/me")
 @Tag(name = "M1 - Données personnelles")
+@SecurityRequirement(name = "bearerAuth")
 public class PersonalDataController {
   private static final Logger log = LoggerFactory.getLogger(PersonalDataController.class);
 
