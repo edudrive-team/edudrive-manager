@@ -32,6 +32,12 @@ public class DossierDataContributor implements PersonalDataContributor {
     return docs.isEmpty() ? Map.of() : Map.of("documents", JdbcRows.clean(docs));
   }
 
+  /** Pièces supprimées (lignes ici, fichiers par M1 après le commit). */
+  @Override
+  public void erase(UUID userId, UUID requestId) {
+    jdbc.update("delete from student_documents where student_id = ?", userId);
+  }
+
   @Override
   public List<PersonalFile> files(UUID userId) {
     return jdbc.query(

@@ -61,6 +61,8 @@ class PersonalDataHttpTests extends PostgresTestSupport {
           if (FAILING.contains(userId)) throw new IllegalStateException("panne simulée");
           return Map.of("lessons", List.of(Map.of("startsAt", "2030-01-01T09:00:00Z")));
         }
+
+        public void erase(UUID userId, UUID requestId) {}
       };
     }
   }

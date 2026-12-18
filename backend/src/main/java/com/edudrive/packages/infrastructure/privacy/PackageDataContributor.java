@@ -3,6 +3,7 @@ package com.edudrive.packages.infrastructure.privacy;
 import com.edudrive.administration.domain.port.PersonalDataContributor;
 import com.edudrive.administration.infrastructure.privacy.JdbcRows;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -21,6 +22,26 @@ public class PackageDataContributor implements PersonalDataContributor {
   public String domain() {
     return "PACKAGES";
   }
+
+  /** Des minutes retenues pour des leçons à venir : M2 doit d'abord les annuler ou les clôturer. */
+  @Override
+  public List<String> erasureBlockers(UUID userId) {
+    Integer held =
+        jdbc.queryForObject(
+            "select coalesce(sum(held_minutes), 0) from student_packages where student_id = ?",
+            Integer.class, userId);
+    return held == null || held == 0
+        ? List.of()
+        : List.of(held + " min retenues pour des leçons à venir : à annuler ou clôturer d'abord.");
+  }
+
+  /**
+   * Rien à effacer : forfaits et registre sont la preuve comptable des heures payées et
+   * consommées. Ils ne contiennent que des chiffres et des dates ; une fois le compte anonymisé,
+   * ils ne désignent plus personne.
+   */
+  @Override
+  public void erase(UUID userId, UUID requestId) {}
 
   @Override
   public Map<String, Object> export(UUID userId) {

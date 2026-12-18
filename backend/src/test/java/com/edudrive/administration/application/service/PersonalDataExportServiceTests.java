@@ -26,6 +26,7 @@ class PersonalDataExportServiceTests {
     return new PersonalDataContributor() {
       public String domain() { return domain; }
       public Map<String, Object> export(UUID userId) { return Map.of(); }
+      public void erase(UUID userId, UUID requestId) {}
     };
   }
 

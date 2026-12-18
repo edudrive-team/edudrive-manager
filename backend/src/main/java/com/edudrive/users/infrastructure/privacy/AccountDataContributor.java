@@ -60,6 +60,27 @@ public class AccountDataContributor implements PersonalDataContributor {
     return out;
   }
 
+  /**
+   * Anonymisation : la ligne users reste (le registre des heures et le journal la référencent),
+   * mais plus rien ne permet de retrouver la personne ni de se connecter.
+   */
+  @Override
+  public void erase(UUID userId, UUID requestId) {
+    jdbc.update(
+        "update users set email = ?, phone = null, first_name = 'Élève', last_name = 'anonymisé',"
+            + " password_hash = '!', status = 'DISABLED', failed_login_attempts = 0, locked_until = null,"
+            + " totp_secret = null, totp_enabled = false, totp_last_step = null,"
+            + " photo_key = null, photo_content_type = null, photo_updated_at = null,"
+            + " updated_at = now(), version = version + 1"
+            + " where id = ?",
+        "anonyme-" + userId + "@invalid", userId);
+    jdbc.update(
+        "update student_profiles set referent_instructor_id = null, status = 'ARCHIVED' where user_id = ?",
+        userId);
+    for (String table : List.of("refresh_tokens", "one_time_codes", "mfa_challenges", "totp_recovery_codes"))
+      jdbc.update("delete from " + table + " where user_id = ?", userId);
+  }
+
   @Override
   public List<PersonalFile> files(UUID userId) {
     return jdbc.query(
