@@ -8,6 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException; import java.nio.file.*; import java.util.UUID;
 
+/**
+ * Application service for the fleet module. It coordinates the module's use cases and business rules.
+ */
 @Service
 public class FleetPhotoService {
     private final VehicleJpaRepository vehicles; private final VehicleIncidentJpaRepository incidents; private final VehiclePhotoJpaRepository photos;

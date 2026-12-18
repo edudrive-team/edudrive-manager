@@ -7,6 +7,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant; import java.time.LocalDate; import java.util.List; import java.util.UUID;
 
+/**
+ * Application service for the fleet module. It coordinates the module's use cases and business rules.
+ */
 @Service
 public class FleetRecordsService {
     private final VehicleJpaRepository vehicles; private final MaintenanceJpaRepository maintenance;

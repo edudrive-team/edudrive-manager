@@ -5,6 +5,9 @@ import com.edudrive.notifications.domain.model.NotificationChannel;
 import com.edudrive.notifications.infrastructure.persistence.entity.NotificationEntity;
 import org.slf4j.Logger;import org.slf4j.LoggerFactory;import org.springframework.stereotype.Component;
 
+/**
+ * Infrastructure adapter that supplies a replaceable external capability for the notifications module.
+ */
 @Component
 public class SimulatedPushProvider implements NotificationChannelProvider {
     private static final Logger log=LoggerFactory.getLogger(SimulatedPushProvider.class);

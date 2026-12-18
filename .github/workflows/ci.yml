@@ -1,3 +1,4 @@
+# Continuous integration checks run for pull requests and main branch updates.
 name: M4 continuous integration
 
 on:

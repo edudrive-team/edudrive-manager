@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.dao.DataIntegrityViolationException;
 import java.util.stream.Collectors;
 
+/**
+ * Component of the common module. This type keeps its responsibility within the package layer indicated by its location.
+ */
 @RestControllerAdvice
 public class ApiExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)

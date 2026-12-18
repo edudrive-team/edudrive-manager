@@ -6,9 +6,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 
+/**
+ * Application service for the dashboard module. It coordinates the module's use cases and business rules.
+ */
 @Service
 public class ReportingService {
     private final VehicleJpaRepository vehicles;public ReportingService(VehicleJpaRepository vehicles){this.vehicles=vehicles;}
+    /** Exports the current fleet as UTF-8 CSV and protects text cells from spreadsheet formula execution. */
     @Transactional(readOnly=true)
     public byte[] fleetCsv(){
         StringBuilder csv=new StringBuilder("registration,make,model,year,odometer_km,status,insurance_valid_from,insurance_valid_until,inspection_valid_until\r\n");

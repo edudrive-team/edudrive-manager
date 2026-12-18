@@ -4,7 +4,13 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * JPA persistence model for the notifications module. Its fields map to stored database data.
+ */
 @Entity @Table(name="lesson_reminder",uniqueConstraints=@UniqueConstraint(name="uk_reminder_generation",columnNames={"lesson_id","offset_hours","generation"}))
+/**
+ * JPA persistence model for the notifications module. Its fields map to stored database data.
+ */
 public class ReminderEntity {
     @Id @GeneratedValue(strategy=GenerationType.UUID) private UUID id;
     @Column(name="lesson_id",nullable=false) private UUID lessonId;

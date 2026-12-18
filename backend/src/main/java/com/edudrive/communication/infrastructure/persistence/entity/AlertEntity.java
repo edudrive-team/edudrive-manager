@@ -2,6 +2,9 @@ package com.edudrive.communication.infrastructure.persistence.entity;
 
 import jakarta.persistence.*;import java.time.Instant;import java.util.UUID;
 
+/**
+ * JPA persistence model for the communication module. Its fields map to stored database data.
+ */
 @Entity @Table(name="communication_alert")
 public class AlertEntity {
     @Id @GeneratedValue(strategy=GenerationType.UUID) private UUID id;

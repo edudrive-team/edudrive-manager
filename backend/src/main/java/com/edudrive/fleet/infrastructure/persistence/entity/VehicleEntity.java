@@ -7,6 +7,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * JPA persistence model for the fleet module. Its fields map to stored database data.
+ */
 @Entity
 @Table(name = "fleet_vehicle")
 public class VehicleEntity {

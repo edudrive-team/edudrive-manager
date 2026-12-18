@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/api_client.dart';
 
+/// Flutter NotificationsPage screen or component. It owns this part of the interface and uses the shared API client for server communication.
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key, required this.api});
   final EduDriveApi api;
@@ -13,6 +14,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<List<dynamic>>? items;
   bool push = true;
   bool email = true;
+
+  /// Loads the inbox and saved channel preferences for the selected user.
 
   Future<void> _load() async {
     if (userId.text.trim().isEmpty) return;
@@ -32,6 +35,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
       if (mounted) setState(() => items = Future.error(error));
     }
   }
+
+  /// Persists the selected push or email preference.
 
   Future<void> _savePreference(String channel, bool enabled) async {
     if (userId.text.trim().isEmpty) return;

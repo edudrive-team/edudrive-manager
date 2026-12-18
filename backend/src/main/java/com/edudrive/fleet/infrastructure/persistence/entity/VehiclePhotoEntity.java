@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * JPA persistence model for the fleet module. Its fields map to stored database data.
+ */
 @Entity @Table(name = "fleet_vehicle_photo")
 public class VehiclePhotoEntity {
     @Id @GeneratedValue(strategy = GenerationType.UUID) private UUID id;

@@ -7,6 +7,9 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Business policy that centralizes the fleet module's decision rules.
+ */
 @Component
 public class MaintenancePolicy {
     public List<String> eligibilityReasons(VehicleEntity vehicle, LocalDate onDate, boolean hasOpenIncident, boolean hasOpenRepair, boolean explicitMaintenanceDue) {

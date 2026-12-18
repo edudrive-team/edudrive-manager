@@ -5,7 +5,13 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * JPA persistence model for the notifications module. Its fields map to stored database data.
+ */
 @Entity @Table(name="notification_delivery_attempt", uniqueConstraints=@UniqueConstraint(name="uk_delivery_notification_channel",columnNames={"notification_id","channel"}))
+/**
+ * JPA persistence model for the notifications module. Its fields map to stored database data.
+ */
 public class DeliveryAttemptEntity {
     @Id @GeneratedValue(strategy=GenerationType.UUID) private UUID id;
     @ManyToOne(fetch=FetchType.LAZY,optional=false) @JoinColumn(name="notification_id") private NotificationEntity notification;

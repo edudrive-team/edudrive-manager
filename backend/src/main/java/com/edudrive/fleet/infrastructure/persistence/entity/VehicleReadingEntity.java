@@ -6,6 +6,9 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * JPA persistence model for the fleet module. Its fields map to stored database data.
+ */
 @Entity
 @Table(name = "fleet_vehicle_reading")
 public class VehicleReadingEntity {

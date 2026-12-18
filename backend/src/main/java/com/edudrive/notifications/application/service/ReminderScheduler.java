@@ -8,6 +8,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * REST adapter for the notifications module. It translates HTTP input into application calls and serializes responses.
+ */
 @Service
 public class ReminderScheduler {
     private final ReminderJpaRepository reminders;
@@ -15,6 +18,7 @@ public class ReminderScheduler {
     public ReminderScheduler(ReminderJpaRepository reminders,NotificationDispatcher dispatcher){this.reminders=reminders;this.dispatcher=dispatcher;}
 
     /** Called by M2 after a lesson creation or reschedule; version makes replay idempotent. */
+    /** Cancels pending reminders from the prior schedule generation and creates future H-8/H-1 reminders. */
     @Transactional
     public void rescheduleLesson(UUID lessonId,UUID recipientId,Instant newStart,long generation){
         if(generation<1)throw new IllegalArgumentException("La version de planning doit être positive");
@@ -27,6 +31,7 @@ public class ReminderScheduler {
     }
 
     @Scheduled(fixedDelayString="${edudrive.reminders.dispatch-delay-ms:30000}")
+    /** Turns due reminders into idempotent notifications and marks the reminders as sent. */
     @Transactional
     public void dispatchDue(){
         for(ReminderEntity reminder:reminders.findDue(Instant.now())){

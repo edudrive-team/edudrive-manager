@@ -8,6 +8,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Spring Data repository for persistence queries used by the notifications module.
+ */
 public interface ReminderJpaRepository extends JpaRepository<ReminderEntity,UUID>{
     boolean existsByLessonIdAndGeneration(UUID lessonId,long generation);
     List<ReminderEntity> findByLessonIdAndStatus(UUID lessonId,String status);

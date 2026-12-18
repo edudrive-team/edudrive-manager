@@ -5,6 +5,9 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+/**
+ * Validated request data accepted by the fleet module's API.
+ */
 public record VehicleRequest(
         @NotBlank @Size(max = 20) String registration,
         @NotBlank @Size(max = 80) String make,

@@ -8,6 +8,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Spring Data repository for persistence queries used by the notifications module.
+ */
 public interface DeliveryAttemptJpaRepository extends JpaRepository<DeliveryAttemptEntity,UUID>{
     boolean existsByNotification_IdAndChannel(UUID notificationId, com.edudrive.notifications.domain.model.NotificationChannel channel);
     @Query(value="select * from notification_delivery_attempt where status='PENDING' and next_attempt_at <= :now order by next_attempt_at limit 100 for update skip locked",nativeQuery=true)

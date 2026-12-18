@@ -4,6 +4,9 @@ import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
 
+/**
+ * JPA persistence model for the notifications module. Its fields map to stored database data.
+ */
 @Entity @Table(name="notification", uniqueConstraints=@UniqueConstraint(name="uk_notification_idempotency", columnNames="idempotency_key"))
 public class NotificationEntity {
     @Id @GeneratedValue(strategy=GenerationType.UUID) private UUID id;

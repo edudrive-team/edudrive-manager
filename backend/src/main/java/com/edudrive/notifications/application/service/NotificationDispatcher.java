@@ -14,6 +14,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Component of the notifications module. This type keeps its responsibility within the package layer indicated by its location.
+ */
 @Service
 public class NotificationDispatcher {
     private final NotificationJpaRepository notifications;
@@ -24,6 +27,7 @@ public class NotificationDispatcher {
     public NotificationDispatcher(NotificationJpaRepository notifications,DeliveryAttemptJpaRepository attempts,
                                   NotificationPreferenceJpaRepository preferences,List<NotificationChannelProvider> providers){this.notifications=notifications;this.attempts=attempts;this.preferences=preferences;this.providers=providers;}
 
+    /** Creates or reuses an idempotent inbox notification and adds delivery attempts for enabled channels. */
     @Transactional
     public NotificationEntity enqueue(UUID recipient,String eventType,String title,String body,String idempotencyKey){
         if(recipient==null) throw new IllegalArgumentException("Le destinataire est obligatoire");
@@ -40,6 +44,7 @@ public class NotificationDispatcher {
     }
 
     @Scheduled(fixedDelayString="${edudrive.notifications.dispatch-delay-ms:5000}")
+    /** Claims due channel attempts and records delivery or a bounded retry/failure state. */
     @Transactional
     public void dispatchDue(){
         List<DeliveryAttemptEntity> due=attempts.findDue(Instant.now());

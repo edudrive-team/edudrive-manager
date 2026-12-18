@@ -8,6 +8,9 @@ import com.edudrive.notifications.application.service.NotificationDispatcher;
 import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
 import java.util.List;import java.util.UUID;
 
+/**
+ * Application service for the communication module. It coordinates the module's use cases and business rules.
+ */
 @Service
 public class CommunicationService {
     private final MessageJpaRepository messages;private final FeedbackJpaRepository feedback;private final AlertJpaRepository alerts;
@@ -15,6 +18,7 @@ public class CommunicationService {
     public CommunicationService(MessageJpaRepository messages,FeedbackJpaRepository feedback,AlertJpaRepository alerts,
                                 NotificationDispatcher notifications,WeatherPort weather){this.messages=messages;this.feedback=feedback;this.alerts=alerts;this.notifications=notifications;this.weather=weather;}
 
+    /** Validates the conversation context, stores an idempotent message, and notifies its recipient. */
     @Transactional
     public MessageEntity sendMessage(String contextType,UUID contextId,MessageRequest request,String key){
         String type=contextType.toUpperCase(java.util.Locale.ROOT);
@@ -27,6 +31,7 @@ public class CommunicationService {
         return message;
     }
 
+    /** Loads recent context messages and returns only the messages visible to the requested participant. */
     @Transactional(readOnly=true)
     public List<MessageEntity> conversation(String contextType,UUID contextId,UUID userId){
         String type=contextType.toUpperCase(java.util.Locale.ROOT);
@@ -54,6 +59,7 @@ public class CommunicationService {
     @Transactional(readOnly=true) public List<AlertEntity> alertsByCreator(UUID userId){return alerts.findTop100ByCreatorIdOrderByCreatedAtDesc(userId);}
     @Transactional public AlertEntity acknowledge(UUID id){AlertEntity alert=requireAlert(id);alert.acknowledge();return alert;}
     @Transactional public AlertEntity resolve(UUID id){AlertEntity alert=requireAlert(id);alert.resolve();return alert;}
+    /** Returns the current snapshot supplied by the configured weather port. */
     public WeatherPort.WeatherSnapshot weather(String area){return weather.current(area).orElseThrow(()->new IllegalStateException("Météo indisponible"));}
     private AlertEntity requireAlert(UUID id){return alerts.findById(id).orElseThrow(()->new IllegalArgumentException("Alerte introuvable"));}
 }

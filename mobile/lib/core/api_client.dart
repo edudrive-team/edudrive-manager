@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 
+/// Shared HTTP client used by Flutter features to call the EduDrive API and decode responses.
 class EduDriveApi {
   EduDriveApi({required String baseUrl}) : baseUrl = Uri.parse(baseUrl);
   final Uri baseUrl;
   final HttpClient _client = HttpClient();
+
+  /// Sends a JSON GET request and decodes the API response.
 
   Future<dynamic> get(String path, {Map<String, String>? query}) async {
     final uri = baseUrl.replace(path: '${baseUrl.path}$path', queryParameters: query);
@@ -13,6 +16,8 @@ class EduDriveApi {
     request.headers.set(HttpHeaders.acceptHeader, 'application/json');
     return _decode(await request.close());
   }
+
+  /// Sends a JSON POST request with optional query parameters and headers.
 
   Future<dynamic> post(String path, Map<String, dynamic> body,
       {Map<String, String>? headers, Map<String, String>? query}) async {
@@ -23,6 +28,8 @@ class EduDriveApi {
     request.write(jsonEncode(body));
     return _decode(await request.close());
   }
+
+  /// Sends a JSON PUT request with optional query parameters.
 
   Future<dynamic> put(String path, Map<String, dynamic> body,
       {Map<String, String>? query}) async {

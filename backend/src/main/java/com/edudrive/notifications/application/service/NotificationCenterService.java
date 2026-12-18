@@ -10,6 +10,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Application service for the notifications module. It coordinates the module's use cases and business rules.
+ */
 @Service
 public class NotificationCenterService {
     private final NotificationJpaRepository notifications;

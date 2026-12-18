@@ -13,11 +13,15 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.util.List;
 
+/**
+ * Application service for the dashboard module. It coordinates the module's use cases and business rules.
+ */
 @Service
 public class DashboardService {
     private final VehicleJpaRepository vehicles;private final VehicleIncidentJpaRepository incidents;
     private final ActivityProjectionJpaRepository projections;private final ObjectMapper json;
     public DashboardService(VehicleJpaRepository vehicles,VehicleIncidentJpaRepository incidents,ActivityProjectionJpaRepository projections,ObjectMapper json){this.vehicles=vehicles;this.incidents=incidents;this.projections=projections;this.json=json;}
+    /** Calculates current fleet counts and document/maintenance indicators for the dashboard. */
     @Transactional(readOnly=true)
     public FleetOverview fleetOverview(){
         List<VehicleEntity> all=vehicles.findAll();LocalDate today=LocalDate.now();
@@ -30,11 +34,13 @@ public class DashboardService {
     }
     private int count(List<VehicleEntity> list,VehicleStatus status){return (int)list.stream().filter(v->v.getStatus()==status).count();}
     @Scheduled(fixedDelayString="${edudrive.dashboard.projection-delay-ms:300000}")
+    /** Refreshes the persisted snapshot used as a lightweight activity projection. */
     @Transactional
     public void refreshFleetProjection(){
         FleetOverview projection=fleetOverview();
         projections.save(new ActivityProjectionEntity("fleet:current",java.time.Instant.now(),json.valueToTree(projection)));
     }
+    /** Calculates current fleet counts and document/maintenance indicators for the dashboard. */
     public record FleetOverview(int total,int available,int inMaintenance,int outOfService,int retired,
                                 int expiredInsurance,int expiredInspection,int maintenanceDue,int vehiclesWithOpenIncident){}
 }

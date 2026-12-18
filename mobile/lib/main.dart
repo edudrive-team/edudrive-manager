@@ -5,6 +5,8 @@ import 'features/dashboard/presentation/pages/dashboard_page.dart';
 import 'features/fleet/presentation/pages/fleet_page.dart';
 import 'features/notifications/presentation/pages/notifications_page.dart';
 
+/// Starts the Flutter application and builds the shared app shell.
+
 void main() {
   const baseUrl = String.fromEnvironment(
     'EDUDRIVE_API_URL',
@@ -13,6 +15,7 @@ void main() {
   runApp(EduDriveApp(api: EduDriveApi(baseUrl: baseUrl)));
 }
 
+/// Flutter EduDriveApp screen or component. It owns this part of the interface and uses the shared API client for server communication.
 class EduDriveApp extends StatelessWidget {
   const EduDriveApp({super.key, required this.api});
   final EduDriveApi api;

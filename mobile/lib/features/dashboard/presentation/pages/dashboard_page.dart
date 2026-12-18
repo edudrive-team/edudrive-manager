@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/api_client.dart';
 
+/// Flutter DashboardPage screen or component. It owns this part of the interface and uses the shared API client for server communication.
 class DashboardPage extends StatefulWidget {
   const DashboardPage({super.key, required this.api});
   final EduDriveApi api;
@@ -10,6 +11,7 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   late Future<Map<String, dynamic>> data = _load();
+  /// Fetches the fleet overview used to render the dashboard cards.
   Future<Map<String, dynamic>> _load() async => Map<String, dynamic>.from(await widget.api.get('/api/dashboard/fleet') as Map);
   @override
   Widget build(BuildContext context) => RefreshIndicator(

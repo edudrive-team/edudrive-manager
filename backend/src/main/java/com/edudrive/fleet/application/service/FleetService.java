@@ -26,6 +26,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+/**
+ * Application service for the fleet module. It coordinates the module's use cases and business rules.
+ */
 @Service
 public class FleetService {
     private final VehicleJpaRepository vehicles;
@@ -47,6 +50,7 @@ public class FleetService {
         this.repairs = repairs;
     }
 
+    /** Creates a vehicle and derives its initial availability from its documents and maintenance odometer. */
     @Transactional
     public VehicleEntity register(VehicleRequest request) {
         LocalDate today=LocalDate.now();
@@ -79,6 +83,7 @@ public class FleetService {
         vehicle.setStatus(requested);return vehicle;
     }
 
+    /** Validates a new reading, advances the odometer, and blocks the vehicle when scheduled maintenance becomes due. */
     @Transactional
     public VehicleReadingEntity recordReading(UUID vehicleId, Instant recordedAt, int odometerKm,
                                                BigDecimal fuelLiters, ReadingSource source, String note) {
@@ -95,6 +100,7 @@ public class FleetService {
         return readings.save(new VehicleReadingEntity(vehicle, recordedAt, odometerKm, fuelLiters, source, note));
     }
 
+    /** Stores the incident, blocks the vehicle, and writes the integration event in the same transaction. */
     @Transactional
     public VehicleIncidentEntity reportIncident(UUID vehicleId, String description, UUID reportedBy,
                                                 UUID lessonReference, String idempotencyKey) {
@@ -124,6 +130,7 @@ public class FleetService {
         return incident;
     }
 
+    /** Closes an incident and recomputes availability from all remaining mechanical and document restrictions. */
     @Transactional
     public VehicleIncidentEntity resolveIncident(UUID vehicleId, UUID incidentId) {
         VehicleEntity vehicle = requireVehicle(vehicleId);
@@ -155,6 +162,7 @@ public class FleetService {
         return readings.findTop100ByVehicleIdOrderByRecordedAtDesc(vehicleId);
     }
 
+    /** Returns mechanical and document reasons why the vehicle cannot be assigned on the requested date. */
     @Transactional(readOnly = true)
     public List<String> eligibility(UUID vehicleId, LocalDate onDate) {
         VehicleEntity vehicle = requireVehicle(vehicleId);
@@ -165,6 +173,7 @@ public class FleetService {
     }
 
     @Scheduled(fixedDelayString="${edudrive.fleet.block-refresh-ms:60000}")
+    /** Periodically applies automatic restrictions for open incidents, expired documents, repairs, and due maintenance. */
     @Transactional
     public void refreshAutomaticBlocks() {
         LocalDate today = LocalDate.now();

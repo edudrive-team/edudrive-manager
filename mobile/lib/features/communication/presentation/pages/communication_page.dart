@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../../../../core/api_client.dart';
 
+/// Flutter CommunicationPage screen or component. It owns this part of the interface and uses the shared API client for server communication.
 class CommunicationPage extends StatefulWidget {
   const CommunicationPage({super.key, required this.api});
   final EduDriveApi api;
@@ -29,6 +30,8 @@ class _CommunicationPageState extends State<CommunicationPage> with SingleTicker
 
   String get _contextPath => '/api/communication/conversations/$contextType/${contextId.text.trim()}';
 
+  /// Loads messages for the selected context and user.
+
   Future<void> _loadConversation() async {
     if (contextId.text.trim().isEmpty || userId.text.trim().isEmpty) return;
     setState(() => loadingMessages = true);
@@ -40,6 +43,8 @@ class _CommunicationPageState extends State<CommunicationPage> with SingleTicker
       _snack('Conversation indisponible : $error');
     }
   }
+
+  /// Validates the form, creates an idempotency key, and sends the message.
 
   Future<void> _sendMessage() async {
     if ([userId.text, otherId.text, contextId.text, messageText.text].any((value) => value.trim().isEmpty)) {
@@ -54,6 +59,8 @@ class _CommunicationPageState extends State<CommunicationPage> with SingleTicker
     } catch (error) { _snack('Message non envoyé : $error'); }
   }
 
+  /// Marks an incoming message as read for the current user.
+
   Future<void> _markRead(Map<String, dynamic> message) async {
     if (message['readAt'] != null || message['recipientId'] != userId.text.trim()) return;
     try {
@@ -61,6 +68,8 @@ class _CommunicationPageState extends State<CommunicationPage> with SingleTicker
       await _loadConversation();
     } catch (error) { _snack('Message non mis à jour : $error'); }
   }
+
+  /// Submits the selected lesson rating and optional comment.
 
   Future<void> _submitFeedback() async {
     if (userId.text.trim().isEmpty || otherId.text.trim().isEmpty) { _snack('Renseignez votre identifiant et celui du destinataire.'); return; }
@@ -82,6 +91,8 @@ class _CommunicationPageState extends State<CommunicationPage> with SingleTicker
     }catch(error){_snack('Feedbacks indisponibles : $error');}
   }
 
+  /// Creates an alert from the current form and refreshes the open-alert list.
+
   Future<void> _createAlert() async {
     if (userId.text.trim().isEmpty || alertDetails.text.trim().isEmpty) { _snack('Renseignez votre identifiant et le détail de l’alerte.'); return; }
     try {
@@ -100,6 +111,8 @@ class _CommunicationPageState extends State<CommunicationPage> with SingleTicker
       if (mounted) setState(() => alerts = result);
     } catch (error) { _snack('Alertes indisponibles : $error'); }
   }
+
+  /// Requests the simulated forecast for the entered area.
 
   Future<void> _weather() async {
     if (area.text.trim().isEmpty) return;

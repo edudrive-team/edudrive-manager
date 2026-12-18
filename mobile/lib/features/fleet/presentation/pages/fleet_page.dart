@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../../../core/api_client.dart';
 
+/// Flutter FleetPage screen or component. It owns this part of the interface and uses the shared API client for server communication.
 class FleetPage extends StatefulWidget {
   const FleetPage({super.key, required this.api});
   final EduDriveApi api;
@@ -12,8 +13,12 @@ class FleetPage extends StatefulWidget {
 
 class _FleetPageState extends State<FleetPage> {
   late Future<List<dynamic>> vehicles = _load();
+  /// Fetches the vehicle list displayed by the fleet page.
   Future<List<dynamic>> _load() async => (await widget.api.get('/api/fleet/vehicles') as List<dynamic>);
+  /// Fetches the vehicle list displayed by the fleet page.
   void _refresh() => setState(() => vehicles = _load());
+
+  /// Collects the required fields and submits a new vehicle.
 
   Future<void> _registerVehicle() async {
     final registration = TextEditingController();
@@ -49,6 +54,8 @@ class _FleetPageState extends State<FleetPage> {
     }
   }
 
+  /// Submits a timestamped odometer and fuel reading.
+
   Future<void> _recordReading(Map<String, dynamic> vehicle) async {
     final odometer = TextEditingController(text: '${vehicle['odometerKm']}');
     final fuel = TextEditingController(text: '0');
@@ -75,6 +82,8 @@ class _FleetPageState extends State<FleetPage> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Relevé non enregistré : $error')));
     }
   }
+
+  /// Creates an idempotent incident and optionally uploads a photo for it.
 
   Future<void> _report(Map<String, dynamic> vehicle) async {
     final controller = TextEditingController();

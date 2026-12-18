@@ -1,3 +1,4 @@
+# Flutter package metadata and runtime dependencies.
 name: edudrive_mobile
 description: Client Flutter pour la gestion de flotte et les notifications EduDrive.
 publish_to: none

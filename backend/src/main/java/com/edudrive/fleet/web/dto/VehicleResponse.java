@@ -6,6 +6,9 @@ import com.edudrive.fleet.infrastructure.persistence.entity.VehicleEntity;
 import java.time.LocalDate;
 import java.util.UUID;
 
+/**
+ * Response data returned by the fleet module's API.
+ */
 public record VehicleResponse(UUID id, String registration, String make, String model, int year,
                               FuelType fuelType, int odometerKm, int nextMaintenanceAtKm,
                               VehicleStatus status, LocalDate insuranceValidFrom, LocalDate insuranceValidUntil, LocalDate inspectionValidUntil) {

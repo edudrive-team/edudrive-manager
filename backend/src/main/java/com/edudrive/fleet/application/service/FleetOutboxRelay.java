@@ -12,11 +12,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+/**
+ * Component of the fleet module. This type keeps its responsibility within the package layer indicated by its location.
+ */
 @Component
 public class FleetOutboxRelay {
     private final FleetOutboxJpaRepository outbox;private final ObjectMapper json;private final ApplicationEventPublisher events;
     public FleetOutboxRelay(FleetOutboxJpaRepository outbox,ObjectMapper json,ApplicationEventPublisher events){this.outbox=outbox;this.json=json;this.events=events;}
     @Scheduled(fixedDelayString="${edudrive.fleet.outbox-delay-ms:2000}")
+    /** Claims due outbox rows, publishes supported fleet events, and schedules a retry if publication fails. */
     @Transactional
     public void relay(){
         List<FleetOutboxEntity> due=outbox.findDue(Instant.now());
