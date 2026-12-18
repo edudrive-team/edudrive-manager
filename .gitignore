@@ -9,6 +9,8 @@ backend/target/
 
 # Secrets
 .env
+.env.*
+!.env.example
 application-local.properties
 
 # IDE
@@ -18,6 +20,7 @@ application-local.properties
 # Systeme
 .DS_Store
 Thumbs.db
+<<<<<<< HEAD
 .env
 .env.*
 !.env.example
@@ -27,3 +30,5 @@ mobile/.dart_tool/
 mobile/build/
 mobile/.flutter-plugins*
 data/
+=======
+>>>>>>> origin/main
