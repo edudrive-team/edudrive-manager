@@ -20,3 +20,15 @@ application-local.properties
 # Systeme
 .DS_Store
 Thumbs.db
+<<<<<<< HEAD
+.env
+.env.*
+!.env.example
+backend/target/
+backend/data/
+mobile/.dart_tool/
+mobile/build/
+mobile/.flutter-plugins*
+data/
+=======
+>>>>>>> origin/main
