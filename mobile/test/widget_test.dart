@@ -1,30 +1,59 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:edudrive_mobile/planning_app.dart';
+import 'package:edudrive_mobile/core/config/session_bridge.dart';
 
-import 'package:edudrive_mobile/main.dart';
+import 'support/planning_fixtures.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('Sans session M1, aucun acteur ni écran privé n’est créé', (
+    tester,
+  ) async {
+    final bridge = SessionBridge();
+    await tester.pumpWidget(
+      EduDrivePlanningApp(
+        sessions: bridge,
+        compose: (_) => throw StateError('Aucune composition sans session'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Votre planning vous attend'), findsOneWidget);
+    expect(find.text('Réserver une leçon'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    bridge.dispose();
+  });
+  testWidgets('La page de connexion accepte la langue arabe et le RTL', (
+    tester,
+  ) async {
+    final bridge = SessionBridge();
+    await tester.pumpWidget(
+      EduDrivePlanningApp(
+        sessions: bridge,
+        initialLocale: const Locale('ar'),
+        compose: (_) => throw StateError('Pas de session'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('جدولك في انتظارك'), findsOneWidget);
+    final context = tester.element(find.text('جدولك في انتظارك'));
+    expect(Directionality.of(context), TextDirection.rtl);
+    await tester.pumpWidget(const SizedBox.shrink());
+    bridge.dispose();
+  });
+  testWidgets('Le thème sombre suit les préférences du système', (
+    tester,
+  ) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final fixture = PlanningFixture();
+    await tester.pumpWidget(fixture.app());
+    await tester.pumpAndSettle();
+    expect(
+      Theme.of(tester.element(find.text('Bonjour Salma'))).brightness,
+      Brightness.dark,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pumpAndSettle();
+    fixture.bridge.dispose();
   });
 }
