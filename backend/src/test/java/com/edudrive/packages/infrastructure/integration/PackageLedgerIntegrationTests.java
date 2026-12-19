@@ -233,6 +233,19 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
   }
 
   @Test
+  void replayedCancellationReleasesMinutesOnlyOnce() {
+    giveMinutes(120);
+    var lesson = book(student, START, false);
+    UUID command = UUID.randomUUID();
+    for (int attempt = 0; attempt < 2; attempt++) {
+      bookings.cancel(student, command, lesson.getId(), lesson.getVersion(), ChangeRequest.Reason.PERSONAL);
+    }
+    assertThat(ledger.availableMinutes(student)).isEqualTo(120);
+    assertThat(moves()).containsExactly("CREDIT", "HOLD", "RELEASE");
+    assertLedgerMatchesBalance();
+  }
+
+  @Test
   void freeCancellationReleasesTheHold() {
     giveMinutes(600);
     var lesson = book(student, START, false);

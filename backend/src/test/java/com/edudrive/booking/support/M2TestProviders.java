@@ -50,6 +50,10 @@ public class M2TestProviders {
       return id;
     }
 
+    public void revoke(UUID id) {
+      users.remove(id);
+    }
+
     public UUID resolveActor(String name) {
       var id = UUID.fromString(name);
       if (!users.containsKey(id)) deny();

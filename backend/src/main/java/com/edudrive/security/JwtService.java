@@ -51,6 +51,17 @@ public class JwtService {
   }
 
   /** Vide si le jeton est falsifié, expiré, mal formé ou incomplet : jamais d'accord partiel. */
+  public Optional<Instant> verifiedExpiry(String token, UUID actor) {
+    try {
+      Claims claims = parser.parseSignedClaims(token).getPayload();
+      if (!actor.toString().equals(claims.getSubject()) || claims.getExpiration() == null)
+        return Optional.empty();
+      return Optional.of(claims.getExpiration().toInstant());
+    } catch (JwtException | IllegalArgumentException invalid) {
+      return Optional.empty();
+    }
+  }
+
   public Optional<AuthenticatedUser> authenticate(String token) {
     try {
       Claims claims = parser.parseSignedClaims(token).getPayload();
