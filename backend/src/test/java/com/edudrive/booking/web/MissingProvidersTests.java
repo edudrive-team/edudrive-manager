@@ -19,10 +19,10 @@ class MissingProvidersTests extends PostgresTestSupport {
   @Autowired MockMvc mvc;
 
   @Test
-  void startsButRefusesBusinessCallsWithoutIdentityProvider() throws Exception {
+  void rejectsAnonymousCallWithM1Installed() throws Exception {
     mvc.perform(get("/api/v1/lesson-types"))
-        .andExpect(status().isServiceUnavailable())
-        .andExpect(jsonPath("$.code").value("PROVIDER_UNAVAILABLE"));
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
   }
 
   @Test

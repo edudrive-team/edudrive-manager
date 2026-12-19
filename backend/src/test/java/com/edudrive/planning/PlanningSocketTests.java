@@ -83,6 +83,7 @@ class PlanningSocketTests extends PostgresTestSupport {
   }
 
   @LocalServerPort int port;
+  @Autowired com.edudrive.security.JwtService jwt;
   @Autowired Identity identity;
   @Autowired MutableClock clock;
   @Autowired PlanningFacts facts;
@@ -97,6 +98,7 @@ class PlanningSocketTests extends PostgresTestSupport {
     return HttpClient.newHttpClient()
         .newWebSocketBuilder()
         .header("X-Test-Principal", actor.toString())
+        .header("Authorization", "Bearer " + jwt.createAccessToken(new com.edudrive.security.AuthenticatedUser(actor, com.edudrive.users.domain.model.UserRole.STUDENT)))
         .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws/planning"), inbox)
         .get(5, TimeUnit.SECONDS);
   }
@@ -176,6 +178,18 @@ class PlanningSocketTests extends PostgresTestSupport {
   }
 
   @Test
+  void expirationClosesIdleChannelAndAllowsFreshToken() throws Exception {
+    UUID student = identity.register(Role.STUDENT);
+    var inbox = new Inbox();
+    var first = connect(student, inbox);
+    try {
+      clock.set(clock.instant().plusSeconds(901));
+      assertThat(inbox.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4001);
+      connect(student, new Inbox()).abort();
+    } finally { first.abort(); }
+  }
+
+  @Test
   void anonymousHandshakeIsRejected() throws Exception {
     var client = HttpClient.newHttpClient();
     var request =
@@ -199,6 +213,7 @@ class PlanningSocketTests extends PostgresTestSupport {
         HttpClient.newHttpClient()
             .newWebSocketBuilder()
             .header("X-Test-Principal", actor.toString())
+        .header("Authorization", "Bearer " + jwt.createAccessToken(new com.edudrive.security.AuthenticatedUser(actor, com.edudrive.users.domain.model.UserRole.STUDENT)))
             .header("Origin", "https://foreign.invalid")
             .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws/planning"), new Inbox());
     try {
@@ -218,6 +233,7 @@ class PlanningSocketTests extends PostgresTestSupport {
         HttpClient.newHttpClient()
             .newWebSocketBuilder()
             .header("X-Test-Principal", actor.toString())
+        .header("Authorization", "Bearer " + jwt.createAccessToken(new com.edudrive.security.AuthenticatedUser(actor, com.edudrive.users.domain.model.UserRole.STUDENT)))
             .buildAsync(
                 URI.create("ws://127.0.0.1:" + port + "/ws/planning?token=forbidden"), new Inbox());
     try {

@@ -20,12 +20,16 @@ import org.springframework.web.socket.server.HandshakeInterceptor;
 /** Signal privé de rafraîchissement. La lecture détaillée passe toujours par une API autorisée. */
 @Component
 public class PlanningSocket extends TextWebSocketHandler implements HandshakeInterceptor {
+  private final java.time.Clock clock;
+  private final com.edudrive.security.JwtService jwt;
   private final ActorResolver actors;
   private final IntegrationGateway integrations;
   private final ObjectMapper json;
   private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
 
-  public PlanningSocket(ActorResolver a, IntegrationGateway i, ObjectMapper j) {
+  public PlanningSocket(ActorResolver a, IntegrationGateway i, ObjectMapper j, java.time.Clock clock, com.edudrive.security.JwtService jwt) {
+    this.clock = clock;
+    this.jwt = jwt;
     actors = a;
     integrations = i;
     json = j;
@@ -43,6 +47,14 @@ public class PlanningSocket extends TextWebSocketHandler implements HandshakeInt
     try {
       var actor = actors.require(request.getPrincipal());
       integrations.permit(actor, Permission.VIEW_TYPES, null, null);
+      String header = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
+      var expiry = header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)
+          ? jwt.verifiedExpiry(header.substring(7).trim(), actor) : Optional.<java.time.Instant>empty();
+      if (expiry.isEmpty()) {
+        response.setStatusCode(HttpStatus.UNAUTHORIZED);
+        return false;
+      }
+      attributes.put("expires", expiry.get());
       attributes.put("actor", actor);
       return true;
     } catch (BookingException error) {
@@ -93,6 +105,7 @@ public class PlanningSocket extends TextWebSocketHandler implements HandshakeInt
   public void committed(Event event) {
     for (var session : sessions.values()) {
       try {
+        if (closeIfExpired(session)) continue;
         UUID actor;
         try {
           actor = actors.require(session.getPrincipal());
@@ -133,6 +146,21 @@ public class PlanningSocket extends TextWebSocketHandler implements HandshakeInt
         close(session);
       }
     }
+  }
+
+  @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 1000)
+  public void expireIdleSessions() {
+    sessions.values().forEach(this::closeIfExpired);
+  }
+
+  private boolean closeIfExpired(WebSocketSession session) {
+    var expires = (java.time.Instant) session.getAttributes().get("expires");
+    if (expires != null && clock.instant().isBefore(expires)) return false;
+    sessions.remove(session.getId());
+    try {
+      session.close(new CloseStatus(4001, "Session expirée"));
+    } catch (IOException ignored) { /* Canal déjà fermé. */ }
+    return true;
   }
 
   private void close(WebSocketSession session) {
