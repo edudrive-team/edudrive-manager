@@ -1,0 +1,25 @@
+name: edudrive_mobile
+description: Application commune EduDrive Manager, modules M2 et socle M4.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: '>=3.14.0 <4.0.0'
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+  cupertino_icons: ^1.0.8
+  image_picker: ^1.2.4
+  intl: ^0.20.2
+  timezone: ^0.11.2
+  path_provider: ^2.1.5
+  share_plus: ^13.3.1
+  open_filex: ^5.0.0
+dev_dependencies:
+  integration_test:
+    sdk: flutter
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
