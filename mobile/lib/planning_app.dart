@@ -16,9 +16,15 @@ class EduDrivePlanningApp extends StatefulWidget {
     super.key,
     required this.sessions,
     required this.compose,
+    this.login,
+    this.staffPage,
+    this.logout,
     this.onSignIn,
     this.initialLocale,
   });
+  final Widget? login;
+  final WidgetBuilder? staffPage;
+  final VoidCallback? logout;
   final SessionBridge sessions;
   final PlanningComposition compose;
   final VoidCallback? onSignIn;
@@ -119,12 +125,15 @@ class _EduDrivePlanningAppState extends State<EduDrivePlanningApp>
     },
     onGenerateRoute: (settings) => planningRoute(settings, dependencies),
     home: dependencies == null
-        ? _Landing(
-            onSignIn: widget.onSignIn,
-            onLocale: (v) => setState(() => locale = v),
-            locale: locale,
-          )
+        ? widget.login ??
+              _Landing(
+                onSignIn: widget.onSignIn,
+                onLocale: (v) => setState(() => locale = v),
+                locale: locale,
+              )
         : _PlanningShell(
+            staffPage: widget.staffPage,
+            logout: widget.logout,
             locale: locale,
             onLocale: (v) => setState(() => locale = v),
           ),
@@ -203,7 +212,14 @@ class _Landing extends StatelessWidget {
 }
 
 class _PlanningShell extends StatefulWidget {
-  const _PlanningShell({required this.locale, required this.onLocale});
+  final WidgetBuilder? staffPage;
+  final VoidCallback? logout;
+  const _PlanningShell({
+    this.staffPage,
+    this.logout,
+    required this.locale,
+    required this.onLocale,
+  });
   final Locale locale;
   final ValueChanged<Locale> onLocale;
   @override
@@ -233,6 +249,20 @@ class _PlanningShellState extends State<_PlanningShell> {
       appBar: AppBar(
         title: Text(context.t('appName')),
         actions: [
+          if (widget.staffPage != null && d.session.can('MANAGE_TYPES'))
+            IconButton(
+              tooltip: 'Espace équipe',
+              icon: const Icon(Icons.groups),
+              onPressed: () =>
+                  Navigator.of(context)
+                      .push(MaterialPageRoute(builder: widget.staffPage!)),
+            ),
+          if (widget.logout != null)
+            IconButton(
+              tooltip: 'Déconnexion',
+              icon: const Icon(Icons.logout),
+              onPressed: widget.logout,
+            ),
           _LanguageMenu(locale: widget.locale, onChanged: widget.onLocale),
         ],
       ),

@@ -1,0 +1,176 @@
+--- a/backend/src/main/java/com/edudrive/security/JwtService.java
++++ b/backend/src/main/java/com/edudrive/security/JwtService.java
+@@ -51,6 +51,17 @@
+   }
+ 
+   /** Vide si le jeton est falsifié, expiré, mal formé ou incomplet : jamais d'accord partiel. */
++  public Optional<Instant> verifiedExpiry(String token, UUID actor) {
++    try {
++      Claims claims = parser.parseSignedClaims(token).getPayload();
++      if (!actor.toString().equals(claims.getSubject()) || claims.getExpiration() == null)
++        return Optional.empty();
++      return Optional.of(claims.getExpiration().toInstant());
++    } catch (JwtException | IllegalArgumentException invalid) {
++      return Optional.empty();
++    }
++  }
++
+   public Optional<AuthenticatedUser> authenticate(String token) {
+     try {
+       Claims claims = parser.parseSignedClaims(token).getPayload();
+--- a/backend/src/main/java/com/edudrive/planning/infrastructure/realtime/PlanningSocket.java
++++ b/backend/src/main/java/com/edudrive/planning/infrastructure/realtime/PlanningSocket.java
+@@ -20,12 +20,16 @@
+ /** Signal privé de rafraîchissement. La lecture détaillée passe toujours par une API autorisée. */
+ @Component
+ public class PlanningSocket extends TextWebSocketHandler implements HandshakeInterceptor {
++  private final java.time.Clock clock;
++  private final com.edudrive.security.JwtService jwt;
+   private final ActorResolver actors;
+   private final IntegrationGateway integrations;
+   private final ObjectMapper json;
+   private final Map<String, WebSocketSession> sessions = new ConcurrentHashMap<>();
+ 
+-  public PlanningSocket(ActorResolver a, IntegrationGateway i, ObjectMapper j) {
++  public PlanningSocket(ActorResolver a, IntegrationGateway i, ObjectMapper j, java.time.Clock clock, com.edudrive.security.JwtService jwt) {
++    this.clock = clock;
++    this.jwt = jwt;
+     actors = a;
+     integrations = i;
+     json = j;
+@@ -43,6 +47,14 @@
+     try {
+       var actor = actors.require(request.getPrincipal());
+       integrations.permit(actor, Permission.VIEW_TYPES, null, null);
++      String header = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
++      var expiry = header != null && header.regionMatches(true, 0, "Bearer ", 0, 7)
++          ? jwt.verifiedExpiry(header.substring(7).trim(), actor) : Optional.<java.time.Instant>empty();
++      if (expiry.isEmpty()) {
++        response.setStatusCode(HttpStatus.UNAUTHORIZED);
++        return false;
++      }
++      attributes.put("expires", expiry.get());
+       attributes.put("actor", actor);
+       return true;
+     } catch (BookingException error) {
+@@ -93,6 +105,7 @@
+   public void committed(Event event) {
+     for (var session : sessions.values()) {
+       try {
++        if (closeIfExpired(session)) continue;
+         UUID actor;
+         try {
+           actor = actors.require(session.getPrincipal());
+@@ -135,6 +148,21 @@
+     }
+   }
+ 
++  @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 1000)
++  public void expireIdleSessions() {
++    sessions.values().forEach(this::closeIfExpired);
++  }
++
++  private boolean closeIfExpired(WebSocketSession session) {
++    var expires = (java.time.Instant) session.getAttributes().get("expires");
++    if (expires != null && clock.instant().isBefore(expires)) return false;
++    sessions.remove(session.getId());
++    try {
++      session.close(new CloseStatus(4001, "Session expirée"));
++    } catch (IOException ignored) { /* Canal déjà fermé. */ }
++    return true;
++  }
++
+   private void close(WebSocketSession session) {
+     sessions.remove(session.getId());
+     try {
+--- a/backend/src/test/java/com/edudrive/planning/PlanningSocketTests.java
++++ b/backend/src/test/java/com/edudrive/planning/PlanningSocketTests.java
+@@ -83,6 +83,7 @@
+   }
+ 
+   @LocalServerPort int port;
++  @Autowired com.edudrive.security.JwtService jwt;
+   @Autowired Identity identity;
+   @Autowired MutableClock clock;
+   @Autowired PlanningFacts facts;
+@@ -97,6 +98,7 @@
+     return HttpClient.newHttpClient()
+         .newWebSocketBuilder()
+         .header("X-Test-Principal", actor.toString())
++        .header("Authorization", "Bearer " + jwt.createAccessToken(new com.edudrive.security.AuthenticatedUser(actor, com.edudrive.users.domain.model.UserRole.STUDENT)))
+         .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws/planning"), inbox)
+         .get(5, TimeUnit.SECONDS);
+   }
+@@ -176,6 +178,18 @@
+   }
+ 
+   @Test
++  void expirationClosesIdleChannelAndAllowsFreshToken() throws Exception {
++    UUID student = identity.register(Role.STUDENT);
++    var inbox = new Inbox();
++    var first = connect(student, inbox);
++    try {
++      clock.set(clock.instant().plusSeconds(901));
++      assertThat(inbox.closed.get(5, TimeUnit.SECONDS)).isEqualTo(4001);
++      connect(student, new Inbox()).abort();
++    } finally { first.abort(); }
++  }
++
++  @Test
+   void anonymousHandshakeIsRejected() throws Exception {
+     var client = HttpClient.newHttpClient();
+     var request =
+@@ -199,6 +213,7 @@
+         HttpClient.newHttpClient()
+             .newWebSocketBuilder()
+             .header("X-Test-Principal", actor.toString())
++        .header("Authorization", "Bearer " + jwt.createAccessToken(new com.edudrive.security.AuthenticatedUser(actor, com.edudrive.users.domain.model.UserRole.STUDENT)))
+             .header("Origin", "https://foreign.invalid")
+             .buildAsync(URI.create("ws://127.0.0.1:" + port + "/ws/planning"), new Inbox());
+     try {
+@@ -218,6 +233,7 @@
+         HttpClient.newHttpClient()
+             .newWebSocketBuilder()
+             .header("X-Test-Principal", actor.toString())
++        .header("Authorization", "Bearer " + jwt.createAccessToken(new com.edudrive.security.AuthenticatedUser(actor, com.edudrive.users.domain.model.UserRole.STUDENT)))
+             .buildAsync(
+                 URI.create("ws://127.0.0.1:" + port + "/ws/planning?token=forbidden"), new Inbox());
+     try {
+--- a/backend/src/test/java/com/edudrive/booking/web/MissingProvidersTests.java
++++ b/backend/src/test/java/com/edudrive/booking/web/MissingProvidersTests.java
+@@ -19,10 +19,10 @@
+   @Autowired MockMvc mvc;
+ 
+   @Test
+-  void startsButRefusesBusinessCallsWithoutIdentityProvider() throws Exception {
++  void rejectsAnonymousCallWithM1Installed() throws Exception {
+     mvc.perform(get("/api/v1/lesson-types"))
+-        .andExpect(status().isServiceUnavailable())
+-        .andExpect(jsonPath("$.code").value("PROVIDER_UNAVAILABLE"));
++        .andExpect(status().isUnauthorized())
++        .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+   }
+ 
+   @Test
+--- a/backend/src/test/java/com/edudrive/packages/infrastructure/integration/PackageLedgerIntegrationTests.java
++++ b/backend/src/test/java/com/edudrive/packages/infrastructure/integration/PackageLedgerIntegrationTests.java
+@@ -233,6 +233,19 @@
+   }
+ 
+   @Test
++  void replayedCancellationReleasesMinutesOnlyOnce() {
++    giveMinutes(120);
++    var lesson = book(student, START, false);
++    UUID command = UUID.randomUUID();
++    for (int attempt = 0; attempt < 2; attempt++) {
++      bookings.cancel(student, command, lesson.getId(), lesson.getVersion(), ChangeRequest.Reason.PERSONAL);
++    }
++    assertThat(ledger.availableMinutes(student)).isEqualTo(120);
++    assertThat(moves()).containsExactly("CREDIT", "HOLD", "RELEASE");
++    assertLedgerMatchesBalance();
++  }
++
++  @Test
+   void freeCancellationReleasesTheHold() {
+     giveMinutes(600);
+     var lesson = book(student, START, false);

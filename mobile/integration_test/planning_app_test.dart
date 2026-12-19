@@ -1,5 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:edudrive_mobile/main.dart' as app;
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +12,12 @@ import 'package:edudrive_mobile/core/api_client.dart';
 import 'package:edudrive_mobile/core/errors/api_failure.dart';
 import 'package:edudrive_mobile/features/planning/data/datasources/native_calendar_files.dart';
 
+import 'package:edudrive_mobile/core/config/m2_dependencies.dart';
+import 'package:edudrive_mobile/core/network/logical_command.dart';
+import 'package:edudrive_mobile/features/booking/domain/entities/booking_drafts.dart';
+import 'package:edudrive_mobile/features/planning/domain/entities/planning_drafts.dart';
+import 'package:edudrive_mobile/features/planning/presentation/widgets/planning_home.dart';
+import 'package:edudrive_mobile/features/planning/data/datasources/planning_socket.dart';
 import '../test/support/planning_fixtures.dart';
 import '../test/features/booking/booking_widgets_test.dart'
     show openRoute, selectResource, tapVisible, disposeApp;
@@ -108,7 +117,7 @@ void main() {
     },
   );
   testWidgets(
-    'Android · Spring Boot réel refuse les opérations sans fournisseur M1',
+    'Android · Spring Boot réel refuse les opérations sans session M1',
     (tester) async {
       const base = String.fromEnvironment(
         'EDUDRIVE_BACKEND_TEST_URL',
@@ -125,8 +134,8 @@ void main() {
           api.get('/api/v1/planning/waitlist'),
           throwsA(
             isA<ApiFailure>()
-                .having((e) => e.status, 'status', 503)
-                .having((e) => e.code, 'code', 'PROVIDER_UNAVAILABLE'),
+                .having((e) => e.status, 'status', 401)
+                .having((e) => e.code, 'code', 'AUTHENTICATION_REQUIRED'),
           ),
         );
       } finally {
@@ -134,4 +143,60 @@ void main() {
       }
     },
   );
+  testWidgets('Android · connexion M1, planning privé et déconnexion', (
+    tester,
+  ) async {
+    const email = String.fromEnvironment('EDUDRIVE_TEST_ACCOUNT');
+    const password = String.fromEnvironment('EDUDRIVE_TEST_PASSWORD');
+    // Le jeu de données est fourni uniquement par le lanceur de recette isolée.
+    expect(email, isNotEmpty);
+    expect(password, isNotEmpty);
+    app.main();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, email);
+    await tester.enterText(find.byType(TextField).last, password);
+    await tester.tap(find.text('Se connecter'));
+    final logout = find.byTooltip('Déconnexion');
+    for (
+      var attempt = 0;
+      attempt < 60 && logout.evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(logout, findsOneWidget);
+    final dependencies=M2Scope.of(tester.element(find.byType(PlanningHome)));
+      final student = dependencies.session.studentId!;
+      final pack = await dependencies.directory.packageFor(student);
+      expect(pack, isNotNull);
+      final start = DateTime.now().toUtc().add(const Duration(days:3));
+      final window = CalendarQuery(studentId:student,start:start,end:start.add(const Duration(days:1)));
+      await dependencies.booking.lessons(window);
+      final ics=await dependencies.planning.exportIcs(window);
+      expect(utf8.decode(ics), contains('BEGIN:VCALENDAR'));
+      final type=(await dependencies.booking.types()).firstWhere((t)=>t.name=='Recette Android');
+      for(var n=0;n<40 && dependencies.realtime.state!=PlanningConnectionState.connected;n++){
+        await tester.pump(const Duration(milliseconds:250));
+      }
+      expect(dependencies.realtime.state,PlanningConnectionState.connected);
+      final revision=dependencies.realtime.revision;
+      final entry=await dependencies.planning.join(WaitDraft(studentId:student,typeId:type.id,from:start,to:window.end),newCommandId());
+      try{
+        expect((await dependencies.planning.waitlist(student)).any((w)=>w.id==entry.id),isTrue);
+        for(var n=0;n<40 && dependencies.realtime.revision==revision;n++){
+          await tester.pump(const Duration(milliseconds:250));
+        }
+        expect(dependencies.realtime.revision,greaterThan(revision));
+      }finally{await dependencies.planning.cancelWait(entry.id,newCommandId());}
+      await tester.tap(logout);
+    for (
+      var attempt = 0;
+      attempt < 60 && find.text('Se connecter').evaluate().isEmpty;
+      attempt++
+    ) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(find.text('Se connecter'), findsOneWidget);
+    expect(logout, findsNothing);
+  });
 }

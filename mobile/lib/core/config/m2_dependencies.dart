@@ -20,6 +20,7 @@ class M2Dependencies {
     required this.api,
     required this.realtime,
     required this.files,
+    this.onDispose,
     this.onLessonSession,
     this.testLabel = false,
   });
@@ -32,6 +33,7 @@ class M2Dependencies {
   final PlanningRealtime realtime;
   final CalendarFiles files;
   final void Function(BuildContext, String lessonId)? onLessonSession;
+  final VoidCallback? onDispose;
   final bool testLabel;
   final PlanningState state = PlanningState();
   final Map<String, ResourceOption> names = {};
@@ -69,6 +71,8 @@ class M2Dependencies {
   void dispose() {
     state.dispose();
     realtime.dispose();
+    names.clear();
+    onDispose?.call();
   }
 }
 
