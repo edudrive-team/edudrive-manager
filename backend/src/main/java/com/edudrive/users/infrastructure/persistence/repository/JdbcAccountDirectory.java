@@ -111,6 +111,24 @@ public class JdbcAccountDirectory implements AccountDirectory {
   }
 
   @Override
+  @Transactional(readOnly = true)
+  public List<StaffRecord> activeInstructors(String licenseCategory) {
+    var params = new MapSqlParameterSource();
+    var where = new StringBuilder(" where u.role = 'INSTRUCTOR' and u.status = 'ACTIVE'");
+    if (licenseCategory != null) {
+      where.append(
+          " and exists (select 1 from instructor_categories c"
+              + " where c.instructor_id = u.id and c.license_category = :category)");
+      params.addValue("category", licenseCategory);
+    }
+    return jdbc.query(
+        "select " + ACCOUNT_COLUMNS + ", " + CATEGORIES + " from users u" + where
+            + " order by u.last_name, u.first_name, u.id",
+        params,
+        (rs, i) -> staff(rs));
+  }
+
+  @Override
   public boolean updateContact(UUID id, long expectedVersion, ContactChange c) {
     return lockedAt(id, expectedVersion)
         .map(

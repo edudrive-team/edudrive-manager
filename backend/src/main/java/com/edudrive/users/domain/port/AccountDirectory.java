@@ -7,6 +7,7 @@ import com.edudrive.users.domain.model.StudentRecord;
 import com.edudrive.users.domain.model.StudentStatus;
 import com.edudrive.users.domain.model.UserRole;
 import com.edudrive.users.domain.model.UserStatus;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -27,6 +28,12 @@ public interface AccountDirectory {
   PageResult<StaffRecord> searchStaff(UserRole role, String text, int page, int size);
 
   Optional<StaffRecord> findStaff(UUID id);
+
+  /**
+   * Moniteurs au compte actif, triés par nom ; licenseCategory non null : seulement ceux habilités
+   * pour cette catégorie.
+   */
+  List<StaffRecord> activeInstructors(String licenseCategory);
 
   /** Faux si la version ne correspond plus. Doit être appelé dans une transaction. */
   boolean updateContact(UUID id, long expectedVersion, ContactChange change);
