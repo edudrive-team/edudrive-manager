@@ -28,6 +28,13 @@ class AuthorizedTransport implements ApiTransport {
   /// Renouvellement en cours, partagé par toutes les requêtes qui l'attendent.
   Future<Session?>? _refreshing;
 
+  /// Le canal WebSocket et le transport M2 partagent le renouvellement de M1.
+  Future<Session?> currentValidSession() async {
+    final session = await _store.read();
+    if (session == null || !session.expiresSoon(_clock())) return session;
+    return _renew(session);
+  }
+
   @override
   Future<ApiResponse> send(ApiRequest request) async {
     var session = await _store.read();
@@ -37,7 +44,8 @@ class AuthorizedTransport implements ApiTransport {
 
     // 401 : si une autre requête a déjà renouvelé la session, on réessaie avec le nouveau jeton.
     final current = await _store.read();
-    final fresh = current != null && current.accessToken != session.accessToken ? current : await _renew(session);
+    if (current == null || current.user.id != session.user.id) return response;
+    final fresh = current.accessToken != session.accessToken ? current : await _renew(session);
     if (fresh == null) return response;
     response = await _inner.send(_authorize(request, fresh));
     return response;
@@ -49,11 +57,13 @@ class AuthorizedTransport implements ApiTransport {
   Future<Session?> _doRenew(Session stale) async {
     try {
       final session = await _refresh(stale.refreshToken);
+      if ((await _store.read())?.refreshToken != stale.refreshToken) return null;
       await _store.write(session);
       _onSessionChanged?.call(session);
       return session;
     } on DomainFailure catch (e) {
       if (e.isNetwork) rethrow; // hors ligne : la session reste, on réessaiera
+      if ((await _store.read())?.refreshToken != stale.refreshToken) return null;
       await _store.clear(); // refresh refusé (expiré, révoqué, réutilisé) : reconnexion
       _onSessionChanged?.call(null);
       return null;

@@ -8,11 +8,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_transport.dart';
 
-Session session(String access, {DateTime? expiresAt}) => Session(
+Session session(String access, {DateTime? expiresAt, String userId = 'u-1'}) => Session(
       accessToken: access,
       refreshToken: 'refresh-$access',
       expiresAt: expiresAt ?? DateTime(2030),
-      user: const AuthUser(id: 'u-1', firstName: 'S', lastName: 'B', role: UserRole.student),
+      user: AuthUser(id: userId, firstName: 'S', lastName: 'B', role: UserRole.student),
     );
 
 void main() {
@@ -95,5 +95,78 @@ void main() {
     await transport(inner).send(const ApiRequest.get('/api/v1/school'));
     expect(inner.requests.single.headers.containsKey('Authorization'), isFalse);
     expect(refreshCalls, isEmpty);
+  });
+
+  group('améliorations reprises de M2', () {
+    test('currentValidSession : session valide rendue telle quelle, sans refresh', () async {
+      await store.write(session('old'));
+      final t = transport(api());
+
+      expect((await t.currentValidSession())!.accessToken, 'old');
+      expect(refreshCalls, isEmpty);
+    });
+
+    test('currentValidSession : bientôt expirée, renouvelée une seule fois avec les requêtes', () async {
+      await store.write(session('old', expiresAt: DateTime(2026, 12, 18, 10, 0, 10)));
+      final t = transport(api());
+
+      final results = await Future.wait([
+        t.currentValidSession(),
+        t.currentValidSession(),
+        t.send(const ApiRequest.get('/api/v1/me')).then((_) => null),
+      ]);
+
+      expect(results[0]!.accessToken, 'new');
+      expect(results[1]!.accessToken, 'new');
+      expect(refreshCalls, hasLength(1), reason: 'WebSocket et HTTP partagent le même refresh');
+    });
+
+    test('currentValidSession : null sans session', () async {
+      expect(await transport(api()).currentValidSession(), isNull);
+    });
+
+    test('401 après changement d\'utilisateur : pas de nouvel essai avec le jeton d\'un autre', () async {
+      await store.write(session('old'));
+      final inner = FakeTransport((r) async {
+        // Pendant la requête, un autre utilisateur se connecte sur l'appareil.
+        await store.write(session('other', userId: 'u-2'));
+        return apiError(401, 'UNAUTHENTICATED');
+      });
+
+      final response = await transport(inner).send(const ApiRequest.get('/api/v1/me'));
+
+      expect(response.statusCode, 401);
+      expect(inner.requests, hasLength(1));
+      expect(refreshCalls, isEmpty);
+      expect((await store.read())!.user.id, 'u-2');
+    });
+
+    test('déconnexion pendant un refresh : la session renouvelée n\'est pas réécrite', () async {
+      await store.write(session('old'));
+      final t = transport(api(), refresh: (token) async {
+        refreshCalls.add(token);
+        await store.clear(); // l'utilisateur se déconnecte pendant l'appel
+        return session('new');
+      });
+
+      final response = await t.send(const ApiRequest.get('/api/v1/me'));
+
+      expect(response.statusCode, 401);
+      expect(await store.read(), isNull);
+      expect(changes, isEmpty);
+    });
+
+    test('refresh refusé après une nouvelle connexion : la nouvelle session est conservée', () async {
+      await store.write(session('old'));
+      final t = transport(api(), refresh: (token) async {
+        await store.write(session('fresh-login'));
+        throw const DomainFailure(code: 'INVALID_REFRESH_TOKEN', message: 'x', statusCode: 401);
+      });
+
+      await t.send(const ApiRequest.get('/api/v1/me'));
+
+      expect((await store.read())!.accessToken, 'fresh-login');
+      expect(changes, isEmpty, reason: 'pas de déconnexion annoncée à tort');
+    });
   });
 }
