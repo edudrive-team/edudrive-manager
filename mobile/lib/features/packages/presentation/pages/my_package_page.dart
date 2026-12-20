@@ -28,6 +28,12 @@ class MyPackagePage extends StatelessWidget {
             else ...[
               PackageAlerts(package: package),
               PackageSummary(package: package, today: clock()),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pushNamed(context, '/packages/mine/ledger'),
+                icon: const Icon(Icons.receipt_long_outlined),
+                label: const Text('Historique des mouvements'),
+              ),
             ],
           ],
         ),

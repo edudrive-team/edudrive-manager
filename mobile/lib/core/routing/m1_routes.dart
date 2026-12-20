@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../config/m1_dependencies.dart';
 import '../../features/auth/domain/entities/user_role.dart';
+import '../../features/packages/presentation/pages/my_ledger_page.dart';
 import '../../features/packages/presentation/pages/my_package_page.dart';
 
 /// Routes nommées des écrans de M1, même principe que [planningPaths] : chaque chemin
@@ -9,6 +10,7 @@ import '../../features/packages/presentation/pages/my_package_page.dart';
 /// par rôle, comme les règles du serveur (`SecurityConfig`).
 const m1Paths = <String, Set<UserRole>>{
   '/packages/mine': {UserRole.student},
+  '/packages/mine/ledger': {UserRole.student},
 };
 
 bool isM1Path(String path) => m1Paths.containsKey(path);
@@ -18,19 +20,24 @@ bool m1RouteAllowed(UserRole? role, String path) {
   return m1Paths[path]?.contains(role) ?? false;
 }
 
+/// Écrans de premier niveau, proposés dans le menu ; les autres s'ouvrent depuis eux.
+const _menu = ['/packages/mine'];
+
 /// Chemins à proposer dans le menu, pour le rôle connecté uniquement.
 List<String> m1MenuPaths(UserRole? role) => [
-      for (final path in m1Paths.keys)
+      for (final path in _menu)
         if (m1RouteAllowed(role, path)) path,
     ];
 
 String m1RouteTitle(String path) => switch (path) {
       '/packages/mine' => 'Mon forfait',
+      '/packages/mine/ledger' => 'Historique du forfait',
       _ => 'EduDrive Manager',
     };
 
 Widget m1RoutePage(String path, Object? arguments) => switch (path) {
       '/packages/mine' => const MyPackagePage(),
+      '/packages/mine/ledger' => const MyLedgerPage(),
       _ => const SizedBox.shrink(),
     };
 
