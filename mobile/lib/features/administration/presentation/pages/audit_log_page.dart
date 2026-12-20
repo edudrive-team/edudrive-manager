@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
+import '../../../../core/localization/app_strings.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/audit.dart';
 import '../state/audit_log_controller.dart';
@@ -65,13 +66,13 @@ class _AuditLogPageState extends State<AuditLogPage> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   _FacetMenu(
-                    label: 'Module',
+                    label: context.t('m1.audit.module'),
                     value: f.module,
                     values: facets?.modules ?? const [],
                     onChanged: (v) => c.apply(changeFilter(f, module: v, clearModule: v == null)),
                   ),
                   _FacetMenu(
-                    label: 'Action',
+                    label: context.t('m1.audit.action'),
                     value: f.action,
                     values: facets?.actions ?? const [],
                     onChanged: (v) => c.apply(changeFilter(f, action: v, clearAction: v == null)),
@@ -79,21 +80,21 @@ class _AuditLogPageState extends State<AuditLogPage> {
                   ActionChip(
                     avatar: const Icon(Icons.date_range, size: 18),
                     label: Text(f.from == null || f.to == null
-                        ? 'Période'
+                        ? context.t('m1.audit.period')
                         : '${formatDate(f.from!)} → ${formatDate(f.to!)}'),
                     onPressed: _pickDates,
                   ),
                   if (f.from != null)
                     IconButton(
-                      tooltip: 'Toutes les dates',
+                      tooltip: context.t('m1.audit.allDates'),
                       icon: const Icon(Icons.close),
                       onPressed: () => c.apply(changeFilter(f, clearDates: true)),
                     ),
                   if (f.entityId != null)
                     InputChip(
-                      label: Text('Entité ${f.entityType ?? ''} ${f.entityId}'.replaceAll('  ', ' ')),
+                      label: Text(context.t('m1.audit.entity', {'value': [f.entityType, f.entityId].whereType<String>().join(' ')})),
                       onDeleted: () => c.apply(changeFilter(f, clearEntity: true)),
-                      deleteButtonTooltipMessage: 'Retirer ce filtre',
+                      deleteButtonTooltipMessage: context.t('m1.audit.removeFilter'),
                     ),
                 ],
               ),
@@ -101,7 +102,7 @@ class _AuditLogPageState extends State<AuditLogPage> {
             if (!c.loading && c.error == null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                child: Text(c.total <= 1 ? '${c.total} trace' : '${c.total} traces',
+                child: Text(context.t(c.total <= 1 ? 'm1.audit.countOne' : 'm1.audit.countMany', {'value': '${c.total}'}),
                     style: Theme.of(context).textTheme.labelLarge),
               ),
             Expanded(child: _results(c)),
@@ -112,10 +113,10 @@ class _AuditLogPageState extends State<AuditLogPage> {
   }
 
   Widget _results(AuditLogController c) {
-    if (c.loading) return const Center(child: CircularProgressIndicator(semanticsLabel: 'Chargement'));
+    if (c.loading) return Center(child: CircularProgressIndicator(semanticsLabel: context.t('m1.loading')));
     if (c.error != null && c.items.isEmpty) return FailureView(error: c.error!, onRetry: c.reload);
     if (c.items.isEmpty) {
-      return EmptyView(c.filtered ? 'Aucune trace pour ces filtres.' : 'Journal vide.', icon: Icons.manage_search);
+      return EmptyView(context.t(c.filtered ? 'm1.audit.emptyFiltered' : 'm1.audit.empty'), icon: Icons.manage_search);
     }
     return RefreshIndicator(
       onRefresh: c.reload,
@@ -129,7 +130,7 @@ class _AuditLogPageState extends State<AuditLogPage> {
           itemBuilder: (context, i) {
             if (i == c.items.length) {
               return c.error != null
-                  ? Center(child: TextButton(onPressed: c.loadMore, child: Text(failureMessage(c.error))))
+                  ? Center(child: TextButton(onPressed: c.loadMore, child: Text(failureMessage(context, c.error))))
                   : const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
             }
             return _AuditTile(record: c.items[i]);
@@ -156,7 +157,7 @@ class _FacetMenu extends StatelessWidget {
         width: 220,
         onSelected: onChanged,
         dropdownMenuEntries: [
-          const DropdownMenuEntry<String?>(value: null, label: 'Tous'),
+          DropdownMenuEntry<String?>(value: null, label: context.t('m1.audit.all')),
           for (final v in values) DropdownMenuEntry<String?>(value: v, label: v),
         ],
       );
@@ -173,7 +174,7 @@ class _AuditTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final r = record, theme = Theme.of(context);
     final actor = r.actor == null
-        ? 'Système ou visiteur'
+        ? context.t('m1.audit.system')
         : [r.actor!.name ?? r.actor!.email ?? r.actor!.id, if (r.actor!.role != null) '(${r.actor!.role})'].join(' ');
     return ExpansionTile(
       key: ValueKey('audit-${r.id}'),
@@ -183,8 +184,9 @@ class _AuditTile extends StatelessWidget {
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       children: [
-        if (r.entityType != null || r.entityId != null) Text('Entité : ${r.entityType ?? ''} ${r.entityId ?? ''}'.trim()),
-        for (final (label, value) in [('Avant', r.oldValues), ('Après', r.newValues)])
+        if (r.entityType != null || r.entityId != null)
+          Text(context.t('m1.audit.entityLine', {'value': [r.entityType, r.entityId].whereType<String>().join(' ')})),
+        for (final (label, value) in [(context.t('m1.audit.before'), r.oldValues), (context.t('m1.audit.after'), r.newValues)])
           if (value != null) ...[
             const SizedBox(height: 8),
             Text(label, style: theme.textTheme.labelLarge),

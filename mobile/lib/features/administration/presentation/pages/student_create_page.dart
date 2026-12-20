@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
+import '../../../../core/localization/app_strings.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../domain/entities/accounts.dart';
 import '../state/student_registration_controller.dart';
@@ -61,7 +62,7 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
     ));
     if (created == null || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('${created.fullName} est inscrit(e) : compte actif.')),
+      SnackBar(content: Text(context.t('m1.create.done', {'name': created.fullName}))),
     );
     Navigator.pushReplacementNamed(context, '/admin/students/${created.id}');
   }
@@ -72,28 +73,29 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
-        InputDecoration field(String label, String apiField, {String? helper, Widget? suffix}) => InputDecoration(
-              labelText: label,
+        String tr(String v) => StudentRegistrationController.isTranslationKey(v) ? context.t(v) : v;
+        InputDecoration field(String labelKey, String apiField, {String? helper, Widget? suffix}) => InputDecoration(
+              labelText: context.t(labelKey),
               helperText: helper,
-              errorText: c.fieldErrors[apiField],
+              errorText: c.fieldErrors[apiField] == null ? null : tr(c.fieldErrors[apiField]!),
               errorMaxLines: 3,
               suffixIcon: suffix,
             );
-        String? required(String? v) => (v ?? '').trim().isEmpty ? 'Champ obligatoire.' : null;
+        String? required(String? v) => (v ?? '').trim().isEmpty ? context.t('m1.create.required') : null;
         return Form(
           key: form,
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              Text('Inscription au guichet', style: Theme.of(context).textTheme.headlineSmall),
+              Text(context.t('m1.create.title'), style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 8),
-              const Text('Email ou téléphone obligatoire. Le compte est actif dès l’enregistrement.'),
+              Text(context.t('m1.create.intro')),
               const SizedBox(height: 16),
               TextFormField(
                 controller: firstName,
                 readOnly: c.busy,
                 textCapitalization: TextCapitalization.words,
-                decoration: field('Prénom', 'firstName'),
+                decoration: field('m1.create.firstName', 'firstName'),
                 validator: required,
                 maxLength: 80,
               ),
@@ -101,7 +103,7 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                 controller: lastName,
                 readOnly: c.busy,
                 textCapitalization: TextCapitalization.words,
-                decoration: field('Nom', 'lastName'),
+                decoration: field('m1.create.lastName', 'lastName'),
                 validator: required,
                 maxLength: 80,
               ),
@@ -109,9 +111,9 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                 controller: email,
                 readOnly: c.busy,
                 keyboardType: TextInputType.emailAddress,
-                decoration: field('Email', 'email'),
+                decoration: field('m1.create.email', 'email'),
                 validator: (v) => (v ?? '').trim().isNotEmpty && !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(v!.trim())
-                    ? 'Adresse email invalide.'
+                    ? context.t('m1.create.invalidEmail')
                     : null,
               ),
               const SizedBox(height: 12),
@@ -119,14 +121,14 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                 controller: phone,
                 readOnly: c.busy,
                 keyboardType: TextInputType.phone,
-                decoration: field('Téléphone', 'phone'),
+                decoration: field('m1.create.phone', 'phone'),
               ),
               const SizedBox(height: 12),
               TextFormField(
                 controller: category,
                 readOnly: c.busy,
                 textCapitalization: TextCapitalization.characters,
-                decoration: field('Catégorie de permis', 'licenseCategory'),
+                decoration: field('m1.create.category', 'licenseCategory'),
                 validator: required,
                 maxLength: 5,
               ),
@@ -135,12 +137,12 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                 builder: (context, snapshot) => DropdownButtonFormField<String?>(
                   initialValue: referentId,
                   decoration: field(
-                    'Moniteur référent (facultatif)',
+                    'm1.create.referent',
                     'referentInstructorId',
-                    helper: snapshot.hasError ? 'Liste des moniteurs indisponible : à choisir plus tard.' : null,
+                    helper: snapshot.hasError ? context.t('m1.create.referentUnavailable') : null,
                   ),
                   items: [
-                    const DropdownMenuItem<String?>(value: null, child: Text('Aucun pour l’instant')),
+                    DropdownMenuItem<String?>(value: null, child: Text(context.t('m1.create.noReferent'))),
                     for (final m in snapshot.data ?? const <StaffMember>[])
                       DropdownMenuItem<String?>(value: m.id, child: Text(m.fullName)),
                   ],
@@ -155,11 +157,11 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                 autocorrect: false,
                 enableSuggestions: false,
                 decoration: field(
-                  'Mot de passe initial',
+                  'm1.create.password',
                   'initialPassword',
-                  helper: '8 caractères minimum, une majuscule, un chiffre et un caractère spécial.',
+                  helper: context.t('m1.create.passwordHint'),
                   suffix: IconButton(
-                    tooltip: showPassword ? 'Masquer' : 'Afficher',
+                    tooltip: context.t(showPassword ? 'm1.create.hide' : 'm1.create.show'),
                     icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility),
                     onPressed: () => setState(() => showPassword = !showPassword),
                   ),
@@ -169,7 +171,7 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
               if (c.error != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 16),
-                  child: Text(c.error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  child: Text(tr(c.error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ),
               const SizedBox(height: 24),
               FilledButton.icon(
@@ -177,7 +179,7 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                 icon: c.busy
                     ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.person_add_alt_1),
-                label: const Text('Inscrire l’élève'),
+                label: Text(context.t('m1.create.submit')),
               ),
             ],
           ),

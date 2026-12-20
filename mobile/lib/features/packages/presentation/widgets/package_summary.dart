@@ -1,14 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/localization/app_strings.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/package_entities.dart';
 
-String packageStatusLabel(PackageStatus status) => switch (status) {
-      PackageStatus.active => 'Actif',
-      PackageStatus.exhausted => 'Épuisé',
-      PackageStatus.expired => 'Expiré',
-      PackageStatus.cancelled => 'Annulé',
-    };
+String packageStatusLabel(BuildContext context, PackageStatus status) => context.t('m1.packageStatus.${status.name}');
 
 /// Jours restants avant l'expiration (0 le jour même, négatif une fois passée).
 int daysUntil(DateTime expiresOn, DateTime today) =>
@@ -25,20 +21,11 @@ class PackageAlerts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = package;
-    String text(PackageAlert a) => switch (a) {
-          PackageAlert.expired => forStudent
-              ? 'Votre forfait a expiré le ${formatDate(p.expiresOn)}. Adressez-vous au secrétariat.'
-              : 'Forfait expiré le ${formatDate(p.expiresOn)}.',
-          PackageAlert.exhausted => forStudent
-              ? 'Votre forfait est épuisé : plus aucune minute disponible pour réserver.'
-              : 'Forfait épuisé : aucune minute disponible.',
-          PackageAlert.lowBalance => forStudent
-              ? 'Solde faible : il vous reste ${formatMinutes(p.availableMinutes)} de conduite.'
-              : 'Solde faible : ${formatMinutes(p.availableMinutes)} disponibles.',
-          PackageAlert.expiringSoon => forStudent
-              ? 'Votre forfait expire bientôt, le ${formatDate(p.expiresOn)}.'
-              : 'Expiration proche : le ${formatDate(p.expiresOn)}.',
-        };
+    final audience = forStudent ? 'student' : 'staff';
+    String text(PackageAlert a) => context.t('m1.alert.$audience.${a.name}', {
+          'date': formatDate(p.expiresOn),
+          'value': context.minutes(p.availableMinutes),
+        });
     final ordered = [PackageAlert.expired, PackageAlert.exhausted, PackageAlert.lowBalance, PackageAlert.expiringSoon]
         .where(p.alerts.contains);
     final scheme = Theme.of(context).colorScheme;
@@ -73,6 +60,13 @@ class PackageSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = package, theme = Theme.of(context);
     final days = daysUntil(p.expiresOn, today);
+    final remaining = days > 1
+        ? context.t('m1.package.daysLeft', {'value': '$days'})
+        : context.t(days == 1
+            ? 'm1.package.expiresTomorrow'
+            : days == 0
+                ? 'm1.package.expiresToday'
+                : 'm1.package.expiredShort');
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(20),
@@ -82,24 +76,30 @@ class PackageSummary extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(p.offerName, style: theme.textTheme.titleLarge)),
-                Chip(label: Text('Permis ${p.licenseCategory} · ${packageStatusLabel(p.status)}')),
+                Chip(
+                  label: Text(context.t('m1.package.licenseStatus', {
+                    'category': p.licenseCategory,
+                    'status': packageStatusLabel(context, p.status),
+                  })),
+                ),
               ],
             ),
             const SizedBox(height: 16),
-            Text('Minutes restantes', style: theme.textTheme.labelLarge),
+            Text(context.t('m1.package.remaining'), style: theme.textTheme.labelLarge),
             Text(
-              formatMinutes(p.availableMinutes),
+              context.minutes(p.availableMinutes),
               key: const Key('available-minutes'),
               style: theme.textTheme.displaySmall?.copyWith(color: theme.colorScheme.primary),
             ),
-            Text('sur ${formatMinutes(p.totalMinutes)} achetées', style: theme.textTheme.bodySmall),
+            Text(context.t('m1.package.outOf', {'value': context.minutes(p.totalMinutes)}),
+                style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
                 value: p.usedRatio,
                 minHeight: 10,
-                semanticsLabel: 'Part du forfait utilisée',
+                semanticsLabel: context.t('m1.package.usedRatio'),
               ),
             ),
             const SizedBox(height: 16),
@@ -107,16 +107,24 @@ class PackageSummary extends StatelessWidget {
               spacing: 12,
               runSpacing: 12,
               children: [
-                _Figure(label: 'Disponibles', value: formatMinutes(p.availableMinutes), icon: Icons.timer_outlined),
                 _Figure(
-                  label: 'Retenues',
-                  hint: 'Leçons confirmées à venir',
-                  value: formatMinutes(p.heldMinutes),
+                  label: context.t('m1.package.available'),
+                  value: context.minutes(p.availableMinutes),
+                  icon: Icons.timer_outlined,
+                ),
+                _Figure(
+                  label: context.t('m1.package.held'),
+                  hint: context.t('m1.package.heldHint'),
+                  value: context.minutes(p.heldMinutes),
                   icon: Icons.lock_clock_outlined,
                 ),
-                _Figure(label: 'Consommées', value: formatMinutes(p.consumedMinutes), icon: Icons.check_circle_outline),
                 _Figure(
-                  label: 'Examens blancs',
+                  label: context.t('m1.package.consumed'),
+                  value: context.minutes(p.consumedMinutes),
+                  icon: Icons.check_circle_outline,
+                ),
+                _Figure(
+                  label: context.t('m1.package.mockExams'),
                   value: '${p.remainingMockExams} / ${p.totalMockExams}',
                   icon: Icons.quiz_outlined,
                 ),
@@ -126,10 +134,8 @@ class PackageSummary extends StatelessWidget {
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.event_outlined),
-              title: Text('Expire le ${formatDate(p.expiresOn)}'),
-              subtitle: Text(
-                'Débuté le ${formatDate(p.startsOn)} · ${days > 1 ? 'encore $days jours' : days == 1 ? 'expire demain' : days == 0 ? 'expire aujourd’hui' : 'expiré'}',
-              ),
+              title: Text(context.t('m1.package.expiresOn', {'date': formatDate(p.expiresOn)})),
+              subtitle: Text('${context.t('m1.package.startedOn', {'date': formatDate(p.startsOn)})} · $remaining'),
             ),
           ],
         ),

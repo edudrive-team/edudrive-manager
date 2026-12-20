@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
+import '../../../../core/localization/app_strings.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/package_entities.dart';
 import '../state/student_package_controller.dart';
@@ -49,7 +50,7 @@ class _StudentPackagePageState extends State<StudentPackagePage> {
       builder: (_) => _AssignDialog(controller: c, offers: d.offers.call, category: c.student?.licenseCategory, today: widget.clock()),
     );
     if (done == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Forfait attribué.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('m1.sp.assigned'))));
     }
   }
 
@@ -60,7 +61,7 @@ class _StudentPackagePageState extends State<StudentPackagePage> {
       builder: (_) => _ExtendDialog(controller: c, today: widget.clock()),
     );
     if (done == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Forfait prolongé.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('m1.sp.extended'))));
     }
   }
 
@@ -68,7 +69,7 @@ class _StudentPackagePageState extends State<StudentPackagePage> {
     final c = controller!;
     final done = await showDialog<bool>(context: context, builder: (_) => _AdjustDialog(controller: c));
     if (done == true) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ajustement enregistré.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('m1.sp.adjusted'))));
     } else {
       c.cancelAdjustment();
     }
@@ -80,7 +81,7 @@ class _StudentPackagePageState extends State<StudentPackagePage> {
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
-        if (c.loading && c.student == null) return const Center(child: CircularProgressIndicator(semanticsLabel: 'Chargement'));
+        if (c.loading && c.student == null) return Center(child: CircularProgressIndicator(semanticsLabel: context.t('m1.loading')));
         if (c.error != null && !c.loading) return FailureView(error: c.error!, onRetry: c.load);
         final latest = c.latest, theme = Theme.of(context);
         return RefreshIndicator(
@@ -89,10 +90,11 @@ class _StudentPackagePageState extends State<StudentPackagePage> {
             padding: const EdgeInsets.all(16),
             children: [
               if (c.student != null)
-                Text('${c.student!.fullName} · permis ${c.student!.licenseCategory}', style: theme.textTheme.titleLarge),
+                Text(context.t('m1.sp.header', {'name': c.student!.fullName, 'category': c.student!.licenseCategory}),
+                    style: theme.textTheme.titleLarge),
               const SizedBox(height: 12),
               if (latest == null)
-                const EmptyView('Aucun forfait attribué à cet élève.', icon: Icons.card_membership_outlined)
+                EmptyView(context.t('m1.sp.none'), icon: Icons.card_membership_outlined)
               else ...[
                 PackageAlerts(package: latest, forStudent: false),
                 PackageSummary(package: latest, today: widget.clock()),
@@ -106,39 +108,41 @@ class _StudentPackagePageState extends State<StudentPackagePage> {
                     FilledButton.icon(
                       onPressed: c.busy ? null : _assign,
                       icon: const Icon(Icons.add_card_outlined),
-                      label: const Text('Attribuer un forfait'),
+                      label: Text(context.t('m1.sp.assign')),
                     ),
                   if (c.canAdjust)
                     OutlinedButton.icon(
                       onPressed: c.busy ? null : _adjust,
                       icon: const Icon(Icons.tune),
-                      label: const Text('Ajuster le solde'),
+                      label: Text(context.t('m1.sp.adjust')),
                     ),
                   if (c.canExtend)
                     OutlinedButton.icon(
                       onPressed: c.busy ? null : _extend,
                       icon: const Icon(Icons.event_repeat),
-                      label: const Text('Prolonger'),
+                      label: Text(context.t('m1.sp.extend')),
                     ),
                 ],
               ),
               if (latest != null) ...[
                 const SizedBox(height: 24),
-                Text('Registre du forfait', style: theme.textTheme.titleMedium),
+                Text(context.t('m1.sp.ledger'), style: theme.textTheme.titleMedium),
                 LedgerList(entries: c.ledger),
               ],
               if (c.previous.isNotEmpty) ...[
                 const SizedBox(height: 24),
-                Text('Forfaits précédents', style: theme.textTheme.titleMedium),
+                Text(context.t('m1.sp.previous'), style: theme.textTheme.titleMedium),
                 for (final p in c.previous)
                   ListTile(
                     leading: const Icon(Icons.history),
                     title: Text(p.offerName),
-                    subtitle: Text(
-                      '${formatDate(p.startsOn)} → ${formatDate(p.expiresOn)} · '
-                      '${formatMinutes(p.consumedMinutes)} consommées sur ${formatMinutes(p.totalMinutes)}',
-                    ),
-                    trailing: Text(packageStatusLabel(p.status)),
+                    subtitle: Text(context.t('m1.sp.previousLine', {
+                      'start': formatDate(p.startsOn),
+                      'end': formatDate(p.expiresOn),
+                      'consumed': context.minutes(p.consumedMinutes),
+                      'total': context.minutes(p.totalMinutes),
+                    })),
+                    trailing: Text(packageStatusLabel(context, p.status)),
                   ),
               ],
             ],
@@ -170,12 +174,12 @@ class _AssignDialogState extends State<_AssignDialog> {
   String? error;
 
   Future<void> submit() async {
-    if (offerId == null) return setState(() => error = 'Choisissez une offre.');
+    if (offerId == null) return setState(() => error = context.t('m1.sp.chooseOffer'));
     setState(() => error = null);
     try {
       if (await widget.controller.assign(offerId: offerId!, startsOn: startsOn) && mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) setState(() => error = failureMessage(e));
+      if (mounted) setState(() => error = failureMessage(context, e));
     }
   }
 
@@ -185,13 +189,13 @@ class _AssignDialogState extends State<_AssignDialog> {
         builder: (context, _) {
           final busy = widget.controller.busy;
           return AlertDialog(
-            title: const Text('Attribuer un forfait'),
+            title: Text(context.t('m1.sp.assign')),
             content: FutureBuilder<List<PackageOffer>>(
               future: offers,
               builder: (context, snapshot) {
-                if (snapshot.hasError) return Text(failureMessage(snapshot.error));
+                if (snapshot.hasError) return Text(failureMessage(context, snapshot.error));
                 if (!snapshot.hasData) return const SizedBox(height: 80, child: Center(child: CircularProgressIndicator()));
-                if (snapshot.data!.isEmpty) return const Text('Aucune offre active au catalogue.');
+                if (snapshot.data!.isEmpty) return Text(context.t('m1.sp.noOffer'));
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -199,13 +203,18 @@ class _AssignDialogState extends State<_AssignDialog> {
                     DropdownButtonFormField<String>(
                       initialValue: offerId,
                       isExpanded: true,
-                      decoration: const InputDecoration(labelText: 'Offre'),
+                      decoration: InputDecoration(labelText: context.t('m1.sp.offer')),
                       items: [
                         for (final o in snapshot.data!)
                           DropdownMenuItem(
                             value: o.id,
                             child: Text(
-                              '${o.name} · permis ${o.licenseCategory} · ${formatMinutes(o.drivingMinutes)} · ${o.validityDays} j',
+                              context.t('m1.sp.offerLine', {
+                                'name': o.name,
+                                'category': o.licenseCategory,
+                                'minutes': context.minutes(o.drivingMinutes),
+                                'days': '${o.validityDays}',
+                              }),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -216,7 +225,7 @@ class _AssignDialogState extends State<_AssignDialog> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       leading: const Icon(Icons.event_outlined),
-                      title: Text('Début le ${formatDate(startsOn)}'),
+                      title: Text(context.t('m1.sp.startsOn', {'date': formatDate(startsOn)})),
                       trailing: TextButton(
                         onPressed: busy
                             ? null
@@ -229,7 +238,7 @@ class _AssignDialogState extends State<_AssignDialog> {
                                 );
                                 if (picked != null) setState(() => startsOn = picked);
                               },
-                        child: const Text('Changer'),
+                        child: Text(context.t('m1.change')),
                       ),
                     ),
                     if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -238,8 +247,8 @@ class _AssignDialogState extends State<_AssignDialog> {
               },
             ),
             actions: [
-              TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: const Text('Annuler')),
-              FilledButton(onPressed: busy ? null : submit, child: const Text('Attribuer')),
+              TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: Text(context.t('m1.cancel'))),
+              FilledButton(onPressed: busy ? null : submit, child: Text(context.t('m1.sp.assignAction'))),
             ],
           );
         },
@@ -283,7 +292,7 @@ class _ExtendDialogState extends State<_ExtendDialog> {
         Navigator.pop(context, true);
       }
     } catch (e) {
-      if (mounted) setState(() => error = failureMessage(e));
+      if (mounted) setState(() => error = failureMessage(context, e));
     }
   }
 
@@ -293,18 +302,18 @@ class _ExtendDialogState extends State<_ExtendDialog> {
         builder: (context, _) {
           final busy = widget.controller.busy;
           return AlertDialog(
-            title: const Text('Prolonger le forfait'),
+            title: Text(context.t('m1.sp.extendTitle')),
             content: Form(
               key: form,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Expiration actuelle : ${formatDate(current)}'),
+                  Text(context.t('m1.sp.currentExpiry', {'date': formatDate(current)})),
                   ListTile(
                     contentPadding: EdgeInsets.zero,
                     leading: const Icon(Icons.event_available_outlined),
-                    title: Text('Nouvelle expiration : ${formatDate(newExpiresOn)}', key: const Key('new-expiry')),
+                    title: Text(context.t('m1.sp.newExpiry', {'date': formatDate(newExpiresOn)}), key: const Key('new-expiry')),
                     trailing: TextButton(
                       onPressed: busy
                           ? null
@@ -317,7 +326,7 @@ class _ExtendDialogState extends State<_ExtendDialog> {
                               );
                               if (picked != null) setState(() => newExpiresOn = picked);
                             },
-                      child: const Text('Changer'),
+                      child: Text(context.t('m1.change')),
                     ),
                   ),
                   TextFormField(
@@ -325,16 +334,16 @@ class _ExtendDialogState extends State<_ExtendDialog> {
                     readOnly: busy,
                     maxLength: 500,
                     maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Motif (tracé dans le journal d’audit)'),
-                    validator: (v) => (v ?? '').trim().length < 3 ? 'Motif obligatoire (3 caractères minimum).' : null,
+                    decoration: InputDecoration(labelText: context.t('m1.sp.reasonAudit')),
+                    validator: (v) => (v ?? '').trim().length < 3 ? context.t('m1.error.reasonMin') : null,
                   ),
                   if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: const Text('Annuler')),
-              FilledButton(onPressed: busy ? null : submit, child: const Text('Prolonger')),
+              TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: Text(context.t('m1.cancel'))),
+              FilledButton(onPressed: busy ? null : submit, child: Text(context.t('m1.sp.extend'))),
             ],
           );
         },
@@ -370,7 +379,7 @@ class _AdjustDialogState extends State<_AdjustDialog> {
       if (await widget.controller.adjust(minutes: value, reason: reason.text) && mounted) Navigator.pop(context, true);
     } catch (e) {
       // Saisie conservée : un nouvel essai identique reprend la même clé d'idempotence.
-      if (mounted) setState(() => error = failureMessage(e));
+      if (mounted) setState(() => error = failureMessage(context, e));
     }
   }
 
@@ -381,19 +390,19 @@ class _AdjustDialogState extends State<_AdjustDialog> {
           final busy = widget.controller.busy;
           final available = widget.controller.latest?.availableMinutes ?? 0;
           return AlertDialog(
-            title: const Text('Ajuster le solde'),
+            title: Text(context.t('m1.sp.adjust')),
             content: Form(
               key: form,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Disponible : ${formatMinutes(available)}'),
+                  Text(context.t('m1.sp.availableLine', {'value': context.minutes(available)})),
                   const SizedBox(height: 12),
                   SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: true, label: Text('Créditer'), icon: Icon(Icons.add)),
-                      ButtonSegment(value: false, label: Text('Retirer'), icon: Icon(Icons.remove)),
+                    segments: [
+                      ButtonSegment(value: true, label: Text(context.t('m1.sp.credit')), icon: const Icon(Icons.add)),
+                      ButtonSegment(value: false, label: Text(context.t('m1.sp.debit')), icon: const Icon(Icons.remove)),
                     ],
                     selected: {credit},
                     onSelectionChanged: busy ? null : (v) => setState(() => credit = v.first),
@@ -403,28 +412,28 @@ class _AdjustDialogState extends State<_AdjustDialog> {
                     readOnly: busy,
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: const InputDecoration(labelText: 'Minutes', suffixText: 'min'),
-                    validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0 ? 'Nombre de minutes positif.' : null,
+                    decoration: InputDecoration(labelText: context.t('m1.sp.minutes'), suffixText: context.t('m1.unit.min')),
+                    validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0 ? context.t('m1.sp.minutesPositive') : null,
                   ),
                   TextFormField(
                     controller: reason,
                     readOnly: busy,
                     maxLength: 500,
                     maxLines: 2,
-                    decoration: const InputDecoration(labelText: 'Motif (tracé dans le journal d’audit)'),
-                    validator: (v) => (v ?? '').trim().length < 3 ? 'Motif obligatoire (3 caractères minimum).' : null,
+                    decoration: InputDecoration(labelText: context.t('m1.sp.reasonAudit')),
+                    validator: (v) => (v ?? '').trim().length < 3 ? context.t('m1.error.reasonMin') : null,
                   ),
                   if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: const Text('Annuler')),
+              TextButton(onPressed: busy ? null : () => Navigator.pop(context, false), child: Text(context.t('m1.cancel'))),
               FilledButton(
                 onPressed: busy ? null : submit,
                 child: busy
                     ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(error == null ? 'Enregistrer' : 'Réessayer'),
+                    : Text(context.t(error == null ? 'm1.save' : 'm1.retry')),
               ),
             ],
           );

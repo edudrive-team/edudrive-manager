@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
+import '../../../../core/localization/app_strings.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/package_entities.dart';
 import '../widgets/package_summary.dart';
@@ -21,10 +22,7 @@ class MyPackagePage extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           children: [
             if (package == null)
-              const EmptyView(
-                'Vous n’avez pas encore de forfait. Adressez-vous au secrétariat de l’auto-école.',
-                icon: Icons.card_membership_outlined,
-              )
+              EmptyView(context.t('m1.package.none'), icon: Icons.card_membership_outlined)
             else ...[
               PackageAlerts(package: package),
               PackageSummary(package: package, today: clock()),
@@ -32,7 +30,7 @@ class MyPackagePage extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () => Navigator.pushNamed(context, '/packages/mine/ledger'),
                 icon: const Icon(Icons.receipt_long_outlined),
-                label: const Text('Historique des mouvements'),
+                label: Text(context.t('m1.package.history')),
               ),
             ],
           ],

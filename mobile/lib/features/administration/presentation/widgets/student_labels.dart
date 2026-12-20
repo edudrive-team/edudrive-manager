@@ -1,20 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/localization/app_strings.dart';
 import '../../../auth/domain/entities/user_role.dart';
 
-String studentStatusLabel(StudentStatus status) => switch (status) {
-      StudentStatus.active => 'En formation',
-      StudentStatus.suspended => 'Suspendu',
-      StudentStatus.completed => 'Formation terminée',
-      StudentStatus.archived => 'Archivé',
-    };
+String studentStatusLabel(BuildContext context, StudentStatus status) => context.t('m1.studentStatus.${status.name}');
 
-String accountStatusLabel(AccountStatus status) => switch (status) {
-      AccountStatus.pending => 'Compte à activer',
-      AccountStatus.active => 'Compte actif',
-      AccountStatus.disabled => 'Compte désactivé',
-      AccountStatus.locked => 'Compte verrouillé',
-    };
+String accountStatusLabel(BuildContext context, AccountStatus status) => context.t('m1.accountStatus.${status.name}');
 
 class StudentStatusChip extends StatelessWidget {
   const StudentStatusChip(this.status, {super.key});
@@ -25,7 +16,7 @@ class StudentStatusChip extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Chip(
       visualDensity: VisualDensity.compact,
-      label: Text(studentStatusLabel(status)),
+      label: Text(studentStatusLabel(context, status)),
       backgroundColor: switch (status) {
         StudentStatus.active => scheme.primaryContainer,
         StudentStatus.suspended => scheme.errorContainer,

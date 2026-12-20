@@ -1,4 +1,5 @@
 import 'package:edudrive_mobile/core/config/m1_dependencies.dart';
+import 'package:edudrive_mobile/core/localization/app_strings.dart';
 import 'package:edudrive_mobile/core/routing/m1_routes.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/accounts.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/audit.dart';
@@ -423,8 +424,12 @@ class M1Fixture {
   );
 
   /// Application minimale : portée M1 et routes nommées gardées, comme l'app commune.
-  Widget app(String initialRoute) => MaterialApp(
+  /// Traductions de l'application commune (AppStrings), en français par défaut.
+  Widget app(String initialRoute, {Locale locale = const Locale('fr')}) => MaterialApp(
         initialRoute: initialRoute,
+        locale: locale,
+        supportedLocales: AppStrings.supported,
+        localizationsDelegates: const [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
         builder: (context, child) => M1Scope(dependencies: dependencies, child: child!),
         onGenerateRoute: (settings) =>
             m1Route(settings, dependencies) ??

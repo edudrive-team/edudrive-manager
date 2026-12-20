@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'm1_strings.dart';
+
 class AppStrings {
   const AppStrings(this.language);
   final String language;
@@ -175,6 +177,7 @@ class AppStrings {
       "lessonActionLink": "Ouvrir l’espace séance",
       "actualTimes": "Horaires réels",
       "reviewChange": "Le serveur déterminera les conditions et éventuelles pénalités de cette modification.",
+      ...m1StringsFr,
     },
     "en": {
       "uncertainUnkeyed": "The result is unknown. Close and refresh the list before starting another operation.",
@@ -345,6 +348,7 @@ class AppStrings {
       "lessonActionLink": "Open lesson session",
       "actualTimes": "Actual times",
       "reviewChange": "The server will determine the conditions and any penalties for this change.",
+      ...m1StringsEn,
     },
     "ar": {
       "uncertainUnkeyed":
@@ -512,6 +516,7 @@ class AppStrings {
       "lessonActionLink": "فتح مساحة الحصة",
       "actualTimes": "الأوقات الفعلية",
       "reviewChange": "سيحدد الخادم شروط هذا التعديل وأي غرامات.",
+      ...m1StringsAr,
     },
   };
   String text(String key, [Map<String, String> arguments = const {}]) {

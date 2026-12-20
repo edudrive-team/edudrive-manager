@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../config/m1_dependencies.dart';
+import '../localization/app_strings.dart';
 import '../../features/administration/domain/entities/audit.dart';
 import '../../features/administration/presentation/pages/audit_log_page.dart';
 import '../../features/administration/presentation/pages/student_create_page.dart';
@@ -48,15 +49,16 @@ List<String> m1MenuPaths(UserRole? role) => [
         if (m1RouteAllowed(role, path)) path,
     ];
 
+/// Clé de traduction du titre (lue avec `context.t`).
 String m1RouteTitle(String path) => switch (path) {
-      '/packages/mine' => 'Mon forfait',
-      '/packages/mine/ledger' => 'Historique du forfait',
-      '/admin/students' => 'Élèves',
-      '/admin/students/new' => 'Nouvel élève',
-      '/admin/audit' => 'Journal d’audit',
-      _ when _studentPath.hasMatch(path) => 'Fiche élève',
-      _ when _studentPackagePath.hasMatch(path) => 'Forfait de l’élève',
-      _ => 'EduDrive Manager',
+      '/packages/mine' => 'm1.route.myPackage',
+      '/packages/mine/ledger' => 'm1.route.myLedger',
+      '/admin/students' => 'm1.route.students',
+      '/admin/students/new' => 'm1.route.newStudent',
+      '/admin/audit' => 'm1.route.audit',
+      _ when _studentPath.hasMatch(path) => 'm1.route.student',
+      _ when _studentPackagePath.hasMatch(path) => 'm1.route.studentPackage',
+      _ => 'appName',
     };
 
 Widget m1RoutePage(String path, Object? arguments) => switch (path) {
@@ -79,11 +81,11 @@ Route<void>? m1Route(RouteSettings settings, M1Dependencies? dependencies) {
     return MaterialPageRoute<void>(
       settings: settings,
       builder: (context) => Scaffold(
-        appBar: AppBar(title: const Text('Accès refusé')),
-        body: const Center(
+        appBar: AppBar(title: Text(context.t('m1.route.denied'))),
+        body: Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('Cet écran n’est pas disponible pour votre rôle.', textAlign: TextAlign.center),
+            padding: const EdgeInsets.all(24),
+            child: Text(context.t('m1.route.deniedMessage'), textAlign: TextAlign.center),
           ),
         ),
       ),
@@ -92,7 +94,7 @@ Route<void>? m1Route(RouteSettings settings, M1Dependencies? dependencies) {
   return MaterialPageRoute<void>(
     settings: settings,
     builder: (context) => Scaffold(
-      appBar: AppBar(title: Text(m1RouteTitle(path))),
+      appBar: AppBar(title: Text(context.t(m1RouteTitle(path)))),
       body: SafeArea(child: m1RoutePage(path, settings.arguments)),
     ),
   );

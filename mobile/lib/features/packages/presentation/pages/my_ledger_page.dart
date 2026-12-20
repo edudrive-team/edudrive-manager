@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
+import '../../../../core/localization/app_strings.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/package_entities.dart';
 import '../widgets/ledger_list.dart';
@@ -19,12 +20,9 @@ class MyLedgerPage extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.symmetric(vertical: 12),
           children: [
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Text(
-                'Chaque leçon confirmée retient ses minutes ; elles sont décomptées une fois la leçon passée, '
-                'ou libérées si elle est annulée à temps.',
-              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Text(context.t('m1.ledger.explain')),
             ),
             LedgerList(entries: entries),
           ],

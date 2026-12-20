@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/localization/app_strings.dart';
 import '../../../../core/config/m1_dependencies.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
@@ -61,11 +62,11 @@ class _StudentListPageState extends State<StudentListPage> {
               textInputAction: TextInputAction.search,
               onChanged: _typed,
               onSubmitted: _submitted,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                labelText: 'Rechercher un élève',
-                hintText: 'Nom, email ou téléphone',
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                labelText: context.t('m1.list.search'),
+                hintText: context.t('m1.list.searchHint'),
+                border: const OutlineInputBorder(),
               ),
             ),
           ),
@@ -79,7 +80,7 @@ class _StudentListPageState extends State<StudentListPage> {
                   c.search();
                 },
                 icon: const Icon(Icons.person_add_alt_1),
-                label: const Text('Inscrire un élève'),
+                label: Text(context.t('m1.list.register')),
               ),
             ),
           ),
@@ -92,7 +93,7 @@ class _StudentListPageState extends State<StudentListPage> {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: ChoiceChip(
-                      label: Text(s == null ? 'Tous' : studentStatusLabel(s)),
+                      label: Text(s == null ? context.t('m1.list.all') : studentStatusLabel(context, s)),
                       selected: c.status == s,
                       onSelected: (_) => c.search(status: s, clearStatus: s == null),
                     ),
@@ -104,7 +105,7 @@ class _StudentListPageState extends State<StudentListPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
-                c.total <= 1 ? '${c.total} élève' : '${c.total} élèves',
+                context.t(c.total <= 1 ? 'm1.list.countOne' : 'm1.list.countMany', {'value': '${c.total}'}),
                 style: Theme.of(context).textTheme.labelLarge,
               ),
             ),
@@ -115,11 +116,11 @@ class _StudentListPageState extends State<StudentListPage> {
   }
 
   Widget _results(StudentSearchController c) {
-    if (c.loading) return const Center(child: CircularProgressIndicator(semanticsLabel: 'Chargement'));
+    if (c.loading) return Center(child: CircularProgressIndicator(semanticsLabel: context.t('m1.loading')));
     if (c.error != null && c.items.isEmpty) return FailureView(error: c.error!, onRetry: c.search);
     if (c.items.isEmpty) {
       return EmptyView(
-        c.text.isEmpty && c.status == null ? 'Aucun élève inscrit.' : 'Aucun élève ne correspond à cette recherche.',
+        context.t(c.text.isEmpty && c.status == null ? 'm1.list.emptyAll' : 'm1.list.emptySearch'),
         icon: Icons.person_search_outlined,
       );
     }
@@ -136,7 +137,7 @@ class _StudentListPageState extends State<StudentListPage> {
           itemBuilder: (context, i) {
             if (i == c.items.length) {
               return c.error != null
-                  ? Center(child: TextButton(onPressed: c.loadMore, child: Text(failureMessage(c.error))))
+                  ? Center(child: TextButton(onPressed: c.loadMore, child: Text(failureMessage(context, c.error))))
                   : const Padding(
                       padding: EdgeInsets.all(16),
                       child: Center(child: CircularProgressIndicator()),
@@ -147,7 +148,7 @@ class _StudentListPageState extends State<StudentListPage> {
               key: ValueKey('student-${s.id}'),
               leading: CircleAvatar(child: Text(_initials(s))),
               title: Text(s.fullName),
-              subtitle: Text(['Permis ${s.licenseCategory}', s.email ?? s.phone ?? ''].where((v) => v.isNotEmpty).join(' · ')),
+              subtitle: Text([context.t('m1.list.license', {'value': s.licenseCategory}), s.email ?? s.phone ?? ''].where((v) => v.isNotEmpty).join(' · ')),
               trailing: StudentStatusChip(s.studentStatus),
               onTap: () => Navigator.pushNamed(context, '/admin/students/${s.id}'),
             );

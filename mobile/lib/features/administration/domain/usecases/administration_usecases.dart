@@ -93,7 +93,10 @@ class BrowseAuditLog {
 
   Future<Paged<AuditRecord>> call(AuditFilter filter) {
     if (filter.from != null && filter.to != null && filter.to!.isBefore(filter.from!)) {
-      throw const DomainFailure(code: 'VALIDATION_FAILED', message: 'La date de fin précède la date de début.');
+      throw const DomainFailure(
+          code: 'VALIDATION_FAILED',
+          message: 'La date de fin précède la date de début.',
+          fields: {'to': 'La date de fin précède la date de début.'});
     }
     return _repository.search(filter);
   }

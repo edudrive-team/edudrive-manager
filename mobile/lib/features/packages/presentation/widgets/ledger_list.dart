@@ -1,16 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/localization/app_strings.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/package_entities.dart';
 
-String ledgerTypeLabel(LedgerEntryType type) => switch (type) {
-      LedgerEntryType.credit => 'Crédit du forfait',
-      LedgerEntryType.hold => 'Retenue pour une leçon',
-      LedgerEntryType.release => 'Retenue libérée',
-      LedgerEntryType.settle => 'Leçon décomptée',
-      LedgerEntryType.adjust => 'Ajustement',
-      LedgerEntryType.mockExam => 'Examen blanc',
-    };
+String ledgerTypeLabel(BuildContext context, LedgerEntryType type) => context.t('m1.ledger.${type.name}');
 
 IconData _icon(LedgerEntryType type) => switch (type) {
       LedgerEntryType.credit => Icons.add_card_outlined,
@@ -28,7 +22,7 @@ class LedgerList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (entries.isEmpty) return const EmptyView('Aucun mouvement pour ce forfait.', icon: Icons.receipt_long_outlined);
+    if (entries.isEmpty) return EmptyView(context.t('m1.ledger.empty'), icon: Icons.receipt_long_outlined);
     final sorted = [...entries]..sort((a, b) => b.createdAt.compareTo(a.createdAt));
     final theme = Theme.of(context);
     return Column(
@@ -37,16 +31,16 @@ class LedgerList extends StatelessWidget {
           ListTile(
             key: ValueKey('ledger-${e.id}'),
             leading: CircleAvatar(child: Icon(_icon(e.type), size: 20)),
-            title: Text(ledgerTypeLabel(e.type)),
+            title: Text(ledgerTypeLabel(context, e.type)),
             subtitle: Text([
               formatDateTime(e.createdAt),
-              if (e.reason != null && e.reason!.isNotEmpty) 'Motif : ${e.reason}',
+              if (e.reason != null && e.reason!.isNotEmpty) context.t('m1.ledger.reason', {'value': e.reason!}),
             ].join('\n')),
             isThreeLine: e.reason != null && e.reason!.isNotEmpty,
             trailing: e.type == LedgerEntryType.mockExam && e.minutesDelta == 0
                 ? null
                 : Text(
-                    formatDelta(e.minutesDelta),
+                    context.minutesDelta(e.minutesDelta),
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: e.minutesDelta < 0 ? theme.colorScheme.error : theme.colorScheme.primary,
                     ),

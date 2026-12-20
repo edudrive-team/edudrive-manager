@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:edudrive_mobile/core/localization/app_strings.dart';
 import 'package:edudrive_mobile/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:edudrive_mobile/features/auth/data/datasources/session_store.dart';
 import 'package:edudrive_mobile/features/auth/data/repositories/auth_repository_impl.dart';
@@ -108,6 +109,9 @@ void main() {
   testWidgets('parcours complet à l\'écran', (tester) async {
     var cancelled = false;
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: const [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
+      supportedLocales: AppStrings.supported,
+      locale: const Locale('fr'),
       home: TotpEnrollmentPage(
         challenge: challenge,
         enrollTotp: EnrollTotp(repository),
@@ -152,6 +156,9 @@ void main() {
   testWidgets('Annuler ramène à la connexion', (tester) async {
     var cancelled = false;
     await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: const [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],
+      supportedLocales: AppStrings.supported,
+      locale: const Locale('fr'),
       home: TotpEnrollmentPage(
           challenge: challenge, enrollTotp: EnrollTotp(repository), onCancel: () => cancelled = true, clock: () => now),
     ));

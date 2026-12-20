@@ -71,7 +71,7 @@ void main() {
     await tester.enterText(field('Email'), 'nadia@exemple.ma');
     await tester.enterText(field('Mot de passe initial'), 'faible');
     await send(tester);
-    expect(find.textContaining('Mot de passe : 8 caractères minimum'), findsOneWidget);
+    expect(find.textContaining('Mot de passe trop faible : 8 caractères minimum'), findsOneWidget);
     expect(f.accounts.created, isEmpty);
   });
 

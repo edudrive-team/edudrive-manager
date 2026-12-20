@@ -1,9 +1,15 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/localization/app_strings.dart';
 import '../../domain/entities/login_outcome.dart';
 import '../../domain/usecases/auth_usecases.dart';
 import '../state/totp_enrollment_controller.dart';
+import '../widgets/m1_widgets.dart';
+
+/// Message du refus en cours, dans la langue de l'écran ; null s'il n'y en a pas.
+String? _errorText(BuildContext context, TotpEnrollmentController c) =>
+    c.failure != null ? failureMessage(context, c.failure) : c.error;
 
 /// Première connexion d'un administrateur : activer la double authentification.
 ///
@@ -63,11 +69,11 @@ class _TotpEnrollmentPageState extends State<TotpEnrollmentPage> {
             canPop: !locked,
             child: Scaffold(
               appBar: AppBar(
-                title: const Text('Double authentification'),
+                title: Text(context.t('m1.totp.title')),
                 automaticallyImplyLeading: false,
                 actions: [
                   if (!locked)
-                    TextButton(onPressed: widget.onCancel, child: const Text('Annuler')),
+                    TextButton(onPressed: widget.onCancel, child: Text(context.t('m1.cancel'))),
                 ],
               ),
               body: SafeArea(
@@ -82,14 +88,14 @@ class _TotpEnrollmentPageState extends State<TotpEnrollmentPage> {
                         EnrollmentPhase.recoveryCodes || EnrollmentPhase.done => _CodesStep(controller: controller),
                         EnrollmentPhase.expired => _Message(
                             icon: Icons.timer_off_outlined,
-                            text: controller.error ?? 'Session expirée : reconnectez-vous.',
-                            action: 'Retour à la connexion',
+                            text: _errorText(context, controller) ?? context.t('m1.error.session'),
+                            action: context.t('m1.totp.backToLogin'),
                             onPressed: widget.onCancel,
                           ),
                         EnrollmentPhase.failed => _Message(
                             icon: Icons.cloud_off_outlined,
-                            text: controller.error ?? 'QR code indisponible.',
-                            action: 'Réessayer',
+                            text: _errorText(context, controller) ?? context.t('m1.totp.qrUnavailable'),
+                            action: context.t('m1.retry'),
                             onPressed: controller.start,
                           ),
                       },
@@ -107,11 +113,11 @@ class _Loading extends StatelessWidget {
   const _Loading();
 
   @override
-  Widget build(BuildContext context) => const Column(
+  Widget build(BuildContext context) => Column(
         children: [
-          CircularProgressIndicator(),
-          SizedBox(height: 16),
-          Text('Préparation du QR code…'),
+          const CircularProgressIndicator(),
+          const SizedBox(height: 16),
+          Text(context.t('m1.totp.preparing')),
         ],
       );
 }
@@ -129,12 +135,9 @@ class _ScanStep extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Étape 1 sur 2 : scanner le QR code', style: theme.textTheme.titleLarge),
+        Text(context.t('m1.totp.step1'), style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
-        const Text(
-          'Le compte administrateur exige une double authentification. Ouvrez une application '
-          'd\'authentification (Google Authenticator, Microsoft Authenticator…) et scannez ce code.',
-        ),
+        Text(context.t('m1.totp.step1Text')),
         const SizedBox(height: 16),
         Center(
           child: Container(
@@ -146,12 +149,12 @@ class _ScanStep extends StatelessWidget {
               width: 220,
               height: 220,
               filterQuality: FilterQuality.none,
-              semanticLabel: 'QR code d\'activation',
+              semanticLabel: context.t('m1.totp.qrLabel'),
             ),
           ),
         ),
         const SizedBox(height: 16),
-        Text('Impossible de scanner ? Saisissez cette clé :', style: theme.textTheme.bodySmall),
+        Text(context.t('m1.totp.cantScan'), style: theme.textTheme.bodySmall),
         Row(
           children: [
             Expanded(
@@ -162,14 +165,14 @@ class _ScanStep extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Copier la clé',
+              tooltip: context.t('m1.totp.copyKey'),
               icon: const Icon(Icons.copy),
-              onPressed: () => _copy(context, enrollment.secret, 'Clé copiée'),
+              onPressed: () => _copy(context, enrollment.secret, context.t('m1.totp.keyCopied')),
             ),
           ],
         ),
         const Divider(height: 32),
-        Text('Étape 2 sur 2 : saisir le code affiché', style: theme.textTheme.titleLarge),
+        Text(context.t('m1.totp.step2'), style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         TextField(
           key: const Key('totp-code'),
@@ -179,8 +182,8 @@ class _ScanStep extends StatelessWidget {
           autofillHints: const [AutofillHints.oneTimeCode],
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
           decoration: InputDecoration(
-            labelText: 'Code à 6 chiffres',
-            errorText: controller.error,
+            labelText: context.t('m1.totp.codeLabel'),
+            errorText: _errorText(context, controller),
             border: const OutlineInputBorder(),
           ),
           onSubmitted: (_) => controller.confirm(code.text),
@@ -191,7 +194,7 @@ class _ScanStep extends StatelessWidget {
           onPressed: controller.busy ? null : () => controller.confirm(code.text),
           child: controller.busy
               ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Text('Activer'),
+              : Text(context.t('m1.totp.activate')),
         ),
       ],
     );
@@ -212,16 +215,13 @@ class _CodesStep extends StatelessWidget {
       children: [
         Icon(Icons.verified_user_outlined, size: 48, color: theme.colorScheme.primary),
         const SizedBox(height: 8),
-        Text('Double authentification activée', textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
+        Text(context.t('m1.totp.enabled'), textAlign: TextAlign.center, style: theme.textTheme.titleLarge),
         const SizedBox(height: 16),
         Card(
           color: theme.colorScheme.errorContainer,
-          child: const Padding(
-            padding: EdgeInsets.all(12),
-            child: Text(
-              'Notez ces codes de secours et gardez-les en lieu sûr. Ils ne seront plus affichés. '
-              'Chaque code sert une seule fois si vous perdez votre téléphone.',
-            ),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(context.t('m1.totp.codesWarning')),
           ),
         ),
         const SizedBox(height: 16),
@@ -237,25 +237,25 @@ class _CodesStep extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: () => _copy(context, codes.join('\n'), 'Codes copiés'),
+          onPressed: () => _copy(context, codes.join('\n'), context.t('m1.totp.codesCopied')),
           icon: const Icon(Icons.copy),
-          label: const Text('Copier les codes'),
+          label: Text(context.t('m1.totp.copyCodes')),
         ),
         const SizedBox(height: 8),
         CheckboxListTile(
           key: const Key('codes-saved'),
           value: controller.codesSaved,
           onChanged: controller.busy ? null : (v) => controller.codesSaved = v ?? false,
-          title: const Text('J\'ai conservé mes codes de secours'),
+          title: Text(context.t('m1.totp.codesSaved')),
           controlAffinity: ListTileControlAffinity.leading,
         ),
         if (controller.error != null)
-          Text(controller.error!, style: TextStyle(color: theme.colorScheme.error)),
+          Text(_errorText(context, controller)!, style: TextStyle(color: theme.colorScheme.error)),
         const SizedBox(height: 8),
         FilledButton(
           key: const Key('enter-app'),
           onPressed: controller.codesSaved && !controller.busy ? controller.finish : null,
-          child: const Text('Accéder à l\'application'),
+          child: Text(context.t('m1.totp.enter')),
         ),
       ],
     );

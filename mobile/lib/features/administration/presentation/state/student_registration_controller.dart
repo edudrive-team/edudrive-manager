@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../auth/domain/entities/failure.dart';
+import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/accounts.dart';
 import '../../domain/usecases/administration_usecases.dart';
 
@@ -12,11 +13,15 @@ class StudentRegistrationController extends ChangeNotifier {
 
   bool busy = false;
 
-  /// Refus global (réseau, conflit...) affiché au-dessus du bouton.
+  /// Refus global (réseau, conflit...) affiché au-dessus du bouton : clé de traduction
+  /// (préfixe `m1.`, voir [isTranslationKey]) ou message rédigé par le serveur.
   String? error;
 
-  /// Erreurs par champ, avec les noms de l'API (`email`, `phone`, `initialPassword`...).
+  /// Erreurs par champ, avec les noms de l'API (`email`, `phone`, `initialPassword`...) ;
+  /// mêmes valeurs que [error].
   Map<String, String> fieldErrors = const {};
+
+  static bool isTranslationKey(String value) => value.startsWith('m1.');
 
   bool _disposed = false;
 
@@ -36,8 +41,8 @@ class StudentRegistrationController extends ChangeNotifier {
     } on DomainFailure catch (e) {
       busy = false;
       fieldErrors = switch (e.code) {
-        'CONTACT_REQUIRED' => {'email': e.message, 'phone': e.message},
-        'WEAK_PASSWORD' => {'initialPassword': e.message},
+        'CONTACT_REQUIRED' => const {'email': 'm1.error.contactRequired', 'phone': 'm1.error.contactRequired'},
+        'WEAK_PASSWORD' => const {'initialPassword': 'm1.error.weakPassword'},
         _ => e.fields,
       };
       error = fieldErrors.isEmpty ? _message(e) : null;
@@ -46,11 +51,8 @@ class StudentRegistrationController extends ChangeNotifier {
     }
   }
 
-  static String _message(DomainFailure e) => switch (e) {
-        DomainFailure(isNetwork: true) => 'Connexion impossible. Vérifiez le réseau puis réessayez.',
-        DomainFailure(isConflict: true) => 'Un compte existe déjà avec cet email ou ce téléphone.',
-        _ => e.message,
-      };
+  static String _message(DomainFailure e) =>
+      e.isConflict ? 'm1.error.accountExists' : failureKey(e) ?? e.message;
 
   void _notify() {
     if (!_disposed) notifyListeners();

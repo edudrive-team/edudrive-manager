@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
+import '../../../../core/localization/app_strings.dart';
 import '../../../../core/routing/m1_routes.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
@@ -47,7 +48,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
   }
 
   Future<void> _review(StudentDocument document, Future<void> Function() reload, {required bool accept}) async {
-    final d = M1Scope.of(context), messenger = ScaffoldMessenger.of(context);
+    final d = M1Scope.of(context);
     String? reason;
     if (!accept) {
       reason = await showDialog<String>(context: context, builder: (_) => _RejectDialog(document: document));
@@ -60,18 +61,27 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
       } else {
         await d.reviewDossier.reject(widget.studentId, document, reason: reason!);
       }
-      messenger.showSnackBar(SnackBar(content: Text(accept ? 'Pièce validée.' : 'Pièce refusée.')));
+      _toast(accept ? 'm1.detail.validatedDone' : 'm1.detail.rejectedDone');
       await reload();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(failureMessage(e))));
+      _toastFailure(e);
     } finally {
       if (mounted) setState(() => busyDocument = null);
     }
   }
 
+  /// Message bref, traduit ; ignoré si la fiche a été quittée entre-temps.
+  void _toast(String key) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t(key))));
+  }
+
+  void _toastFailure(Object error) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(failureMessage(context, error))));
+  }
+
   /// Envoi d'une pièce au nom de l'élève : type, date d'expiration (certificat médical), puis photo.
   Future<void> _upload(Dossier dossier, Future<void> Function() reload, {DocumentType? type}) async {
-    final d = M1Scope.of(context), messenger = ScaffoldMessenger.of(context);
+    final d = M1Scope.of(context);
     final labels = {for (final i in dossier.checklist) i.type: i.label};
     final choice = await showDialog<_UploadChoice>(
       context: context,
@@ -83,10 +93,10 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
       final file = await d.picker.pick(choice.source);
       if (file == null) return;
       await d.reviewDossier.upload(widget.studentId, choice.type, file, expiresOn: choice.expiresOn);
-      messenger.showSnackBar(const SnackBar(content: Text('Pièce envoyée.')));
+      _toast('m1.detail.uploadedDone');
       await reload();
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(failureMessage(e))));
+      _toastFailure(e);
     } finally {
       if (mounted) setState(() => busyDocument = null);
     }
@@ -94,17 +104,17 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
 
   /// Téléchargement (tracé par le serveur), puis ouverture ; partage si aucune application ne l'ouvre.
   Future<void> _download(StudentDocument document) async {
-    final d = M1Scope.of(context), messenger = ScaffoldMessenger.of(context);
+    final d = M1Scope.of(context);
     setState(() => busyDocument = document.id);
     try {
       final file = await d.reviewDossier.download(document);
       final handle = await d.files.save(file);
       if (!await d.files.open(handle, file.contentType)) {
-        messenger.showSnackBar(const SnackBar(content: Text('Aucune application pour ouvrir ce fichier : partage proposé.')));
+        _toast('m1.detail.noApp');
         await d.files.share(handle, file);
       }
     } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(failureMessage(e))));
+      _toastFailure(e);
     } finally {
       if (mounted) setState(() => busyDocument = null);
     }
@@ -121,7 +131,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _Identity(student: file.student, referent: _referent(file)),
+            _Identity(student: file.student, referent: _referent(context, file)),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -130,7 +140,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                 FilledButton.tonalIcon(
                   onPressed: () => Navigator.pushNamed(context, '/admin/students/${widget.studentId}/package'),
                   icon: const Icon(Icons.card_membership_outlined),
-                  label: const Text('Forfait'),
+                  label: Text(context.t('m1.detail.package')),
                 ),
                 // Journal d'audit : administrateur seulement.
                 if (m1RouteAllowed(d.role, '/admin/audit'))
@@ -141,7 +151,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                       arguments: AuditFilter(entityId: widget.studentId),
                     ),
                     icon: const Icon(Icons.history_edu_outlined),
-                    label: const Text('Journal de cet élève'),
+                    label: Text(context.t('m1.detail.audit')),
                   ),
               ],
             ),
@@ -153,18 +163,18 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
             const SizedBox(height: 16),
             Row(
               children: [
-                Expanded(child: Text('Pièces envoyées', style: Theme.of(context).textTheme.titleMedium)),
+                Expanded(child: Text(context.t('m1.detail.sent'), style: Theme.of(context).textTheme.titleMedium)),
                 busyDocument == _uploading
                     ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2))
                     : FilledButton.tonalIcon(
                         onPressed: busyDocument != null ? null : () => _upload(file.dossier, reload),
                         icon: const Icon(Icons.upload_file),
-                        label: const Text('Ajouter une pièce'),
+                        label: Text(context.t('m1.detail.addDocument')),
                       ),
               ],
             ),
             if (file.dossier.documents.isEmpty)
-              const EmptyView('Aucune pièce envoyée.', icon: Icons.upload_file_outlined)
+              EmptyView(context.t('m1.detail.noDocument'), icon: Icons.upload_file_outlined)
             else
               for (final doc in file.dossier.documents)
                 _DocumentCard(
@@ -177,7 +187,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                 ),
             const SizedBox(height: 16),
             Text(
-              'La consultation de ce dossier est enregistrée dans le journal d’audit.',
+              context.t('m1.detail.auditNote'),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -186,10 +196,10 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
     );
   }
 
-  static String _referent(StudentFile file) {
+  static String _referent(BuildContext context, StudentFile file) {
     final id = file.student.referentInstructorId;
-    if (id == null) return 'Aucun moniteur référent';
-    return 'Référent : ${file.instructors[id] ?? 'moniteur désigné'}';
+    if (id == null) return context.t('m1.detail.noReferent');
+    return context.t('m1.detail.referent', {'name': file.instructors[id] ?? context.t('m1.detail.referentUnknown')});
   }
 }
 
@@ -214,7 +224,10 @@ class _Identity extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text('Permis ${s.licenseCategory} · ${accountStatusLabel(s.accountStatus)}'),
+            Text(context.t('m1.detail.identityLine', {
+              'category': s.licenseCategory,
+              'status': accountStatusLabel(context, s.accountStatus),
+            })),
             if (s.email != null) _line(Icons.alternate_email, s.email!),
             if (s.phone != null) _line(Icons.phone_outlined, s.phone!),
             _line(Icons.person_pin_outlined, referent),
@@ -230,20 +243,10 @@ class _Identity extends StatelessWidget {
       );
 }
 
-String checklistStatusLabel(ChecklistStatus s) => switch (s) {
-      ChecklistStatus.missing => 'Manquante',
-      ChecklistStatus.pending => 'À vérifier',
-      ChecklistStatus.validated => 'Validée',
-      ChecklistStatus.rejected => 'Refusée',
-      ChecklistStatus.expired => 'Expirée',
-    };
+String checklistStatusLabel(BuildContext context, ChecklistStatus s) => context.t('m1.checklist.${s.name}');
 
-String documentStatusLabel(DocumentStatus s) => switch (s) {
-      DocumentStatus.pending => 'À vérifier',
-      DocumentStatus.validated => 'Validée',
-      DocumentStatus.rejected => 'Refusée',
-      DocumentStatus.expired => 'Expirée',
-    };
+/// Même vocabulaire que la liste du dossier (une pièce est « à vérifier », « validée »...).
+String documentStatusLabel(BuildContext context, DocumentStatus s) => context.t('m1.checklist.${s.name}');
 
 class _Checklist extends StatelessWidget {
   const _Checklist({required this.dossier, required this.onAdd});
@@ -259,9 +262,9 @@ class _Checklist extends StatelessWidget {
       child: Column(
         children: [
           ListTile(
-            title: Text('Dossier', style: Theme.of(context).textTheme.titleMedium),
+            title: Text(context.t('m1.detail.dossier'), style: Theme.of(context).textTheme.titleMedium),
             trailing: Chip(
-              label: Text(dossier.complete ? 'Complet' : 'Incomplet'),
+              label: Text(context.t(dossier.complete ? 'm1.detail.complete' : 'm1.detail.incomplete')),
               backgroundColor: dossier.complete ? scheme.primaryContainer : scheme.errorContainer,
             ),
           ),
@@ -275,14 +278,14 @@ class _Checklist extends StatelessWidget {
                 ChecklistStatus.rejected || ChecklistStatus.expired => Icons.error_outline,
               }, color: item.status == ChecklistStatus.validated ? scheme.primary : null),
               title: Text(item.label),
-              subtitle: Text(item.required ? 'Obligatoire' : 'Facultative'),
+              subtitle: Text(context.t(item.required ? 'm1.detail.required' : 'm1.detail.optional')),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(checklistStatusLabel(item.status)),
+                  Text(checklistStatusLabel(context, item.status)),
                   if (_needsFile(item.status))
                     IconButton(
-                      tooltip: 'Ajouter : ${item.label}',
+                      tooltip: context.t('m1.detail.addItem', {'label': item.label}),
                       icon: const Icon(Icons.add_a_photo_outlined),
                       onPressed: onAdd == null ? null : () => onAdd!(item.type),
                     ),
@@ -324,17 +327,22 @@ class _DocumentCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(child: Text(doc.typeLabel, style: Theme.of(context).textTheme.titleSmall)),
-                Text(documentStatusLabel(doc.status)),
+                Text(documentStatusLabel(context, doc.status)),
                 IconButton(
-                  tooltip: 'Télécharger : ${doc.fileName}',
+                  tooltip: context.t('m1.detail.download', {'name': doc.fileName}),
                   icon: const Icon(Icons.download_outlined),
                   onPressed: locked ? null : onDownload,
                 ),
               ],
             ),
-            Text('${doc.fileName} · ${(doc.sizeBytes / 1024).ceil()} Ko · envoyée le ${formatDate(doc.uploadedAt)}'),
-            if (doc.expiresOn != null) Text('Valable jusqu’au ${formatDate(doc.expiresOn!)}'),
-            if (doc.rejectionReason != null) Text('Motif du refus : ${doc.rejectionReason}'),
+            Text(context.t('m1.detail.docLine', {
+              'file': doc.fileName,
+              'size': '${(doc.sizeBytes / 1024).ceil()}',
+              'date': formatDate(doc.uploadedAt),
+            })),
+            if (doc.expiresOn != null) Text(context.t('m1.detail.validUntil', {'date': formatDate(doc.expiresOn!)})),
+            if (doc.rejectionReason != null)
+              Text(context.t('m1.detail.rejectionReason', {'value': doc.rejectionReason!})),
             if (busy && doc.status != DocumentStatus.pending) const LinearProgressIndicator(),
             if (doc.status == DocumentStatus.pending)
               Padding(
@@ -347,12 +355,12 @@ class _DocumentCard extends StatelessWidget {
                           FilledButton.icon(
                             onPressed: locked ? null : onValidate,
                             icon: const Icon(Icons.check),
-                            label: const Text('Valider'),
+                            label: Text(context.t('m1.detail.validate')),
                           ),
                           OutlinedButton.icon(
                             onPressed: locked ? null : onReject,
                             icon: const Icon(Icons.close),
-                            label: const Text('Refuser'),
+                            label: Text(context.t('m1.detail.reject')),
                           ),
                         ],
                       ),
@@ -384,7 +392,7 @@ class _RejectDialogState extends State<_RejectDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: Text('Refuser : ${widget.document.typeLabel}'),
+        title: Text(context.t('m1.reject.title', {'label': widget.document.typeLabel})),
         content: Form(
           key: form,
           child: TextFormField(
@@ -392,17 +400,17 @@ class _RejectDialogState extends State<_RejectDialog> {
             autofocus: true,
             maxLength: 500,
             maxLines: 3,
-            decoration: const InputDecoration(labelText: 'Motif du refus (communiqué à l’élève)'),
-            validator: (v) => (v ?? '').trim().isEmpty ? 'Motif obligatoire.' : null,
+            decoration: InputDecoration(labelText: context.t('m1.reject.reason')),
+            validator: (v) => (v ?? '').trim().isEmpty ? context.t('m1.error.reasonRequired') : null,
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.t('m1.cancel'))),
           FilledButton(
             onPressed: () {
               if (form.currentState!.validate()) Navigator.pop(context, reason.text.trim());
             },
-            child: const Text('Refuser la pièce'),
+            child: Text(context.t('m1.reject.confirm')),
           ),
         ],
       );
@@ -410,13 +418,7 @@ class _RejectDialogState extends State<_RejectDialog> {
 
 typedef _UploadChoice = ({DocumentType type, DateTime? expiresOn, PickSource source});
 
-String documentTypeLabel(DocumentType t) => switch (t) {
-      DocumentType.nationalId => 'Pièce d’identité',
-      DocumentType.idPhoto => 'Photo d’identité',
-      DocumentType.medicalCertificate => 'Certificat médical',
-      DocumentType.proofOfAddress => 'Justificatif de domicile',
-      DocumentType.other => 'Autre document',
-    };
+String documentTypeLabel(BuildContext context, DocumentType t) => context.t('m1.documentType.${t.name}');
 
 class _UploadDialog extends StatefulWidget {
   const _UploadDialog({required this.labels, this.initialType});
@@ -443,7 +445,7 @@ class _UploadDialogState extends State<_UploadDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Ajouter une pièce'),
+        title: Text(context.t('m1.detail.addDocument')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -451,10 +453,10 @@ class _UploadDialogState extends State<_UploadDialog> {
             DropdownButtonFormField<DocumentType>(
               initialValue: type,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Type de pièce'),
+              decoration: InputDecoration(labelText: context.t('m1.upload.type')),
               items: [
                 for (final t in DocumentType.values)
-                  DropdownMenuItem(value: t, child: Text(widget.labels[t] ?? documentTypeLabel(t))),
+                  DropdownMenuItem(value: t, child: Text(widget.labels[t] ?? documentTypeLabel(context, t))),
               ],
               onChanged: (v) => setState(() => type = v),
             ),
@@ -462,7 +464,9 @@ class _UploadDialogState extends State<_UploadDialog> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event_outlined),
-                title: Text(expiresOn == null ? 'Date de validité (facultative)' : 'Valable jusqu’au ${formatDate(expiresOn!)}'),
+                title: Text(expiresOn == null
+                    ? context.t('m1.upload.validity')
+                    : context.t('m1.detail.validUntil', {'date': formatDate(expiresOn!)})),
                 trailing: TextButton(
                   onPressed: () async {
                     final today = DateUtils.dateOnly(DateTime.now());
@@ -474,24 +478,24 @@ class _UploadDialogState extends State<_UploadDialog> {
                     );
                     if (picked != null) setState(() => expiresOn = picked);
                   },
-                  child: const Text('Choisir'),
+                  child: Text(context.t('m1.choose')),
                 ),
               ),
             const SizedBox(height: 8),
-            const Text('Photo nette de la pièce entière, JPEG ou PNG, 5 Mo au maximum.'),
+            Text(context.t('m1.upload.hint')),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.t('m1.cancel'))),
           OutlinedButton.icon(
             onPressed: type == null ? null : () => choose(PickSource.gallery),
             icon: const Icon(Icons.photo_library_outlined),
-            label: const Text('Galerie'),
+            label: Text(context.t('m1.upload.gallery')),
           ),
           FilledButton.icon(
             onPressed: type == null ? null : () => choose(PickSource.camera),
             icon: const Icon(Icons.photo_camera_outlined),
-            label: const Text('Photographier'),
+            label: Text(context.t('m1.upload.camera')),
           ),
         ],
       );
