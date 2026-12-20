@@ -69,6 +69,20 @@ class _StudentListPageState extends State<StudentListPage> {
               ),
             ),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: FilledButton.tonalIcon(
+                onPressed: () async {
+                  await Navigator.pushNamed(context, '/admin/students/new');
+                  c.search();
+                },
+                icon: const Icon(Icons.person_add_alt_1),
+                label: const Text('Inscrire un élève'),
+              ),
+            ),
+          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),

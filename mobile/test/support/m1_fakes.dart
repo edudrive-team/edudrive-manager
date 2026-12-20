@@ -104,6 +104,30 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
   }
 
   List<StaffMember> staff = [];
+  final List<NewStudent> created = [];
+
+  /// Réponse de l'inscription : par défaut, l'élève est créé et ajouté à la liste.
+  Future<StudentAccount> Function(NewStudent s)? onCreate;
+
+  @override
+  Future<StudentAccount> createStudent(NewStudent s) async {
+    created.add(s);
+    if (onCreate != null) return onCreate!(s);
+    final account = StudentAccount(
+      id: 's-new',
+      firstName: s.firstName,
+      lastName: s.lastName,
+      email: s.email,
+      phone: s.phone,
+      accountStatus: AccountStatus.active,
+      licenseCategory: s.licenseCategory,
+      studentStatus: StudentStatus.active,
+      referentInstructorId: s.referentInstructorId,
+      version: 0,
+    );
+    students = [...students, account];
+    return account;
+  }
 
   @override
   Future<Paged<StaffMember>> searchStaff({UserRole? role, String? text, int page = 0, int size = 20}) async {

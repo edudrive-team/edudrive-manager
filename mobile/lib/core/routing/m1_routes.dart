@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../config/m1_dependencies.dart';
+import '../../features/administration/presentation/pages/student_create_page.dart';
 import '../../features/administration/presentation/pages/student_detail_page.dart';
 import '../../features/administration/presentation/pages/student_list_page.dart';
 import '../../features/auth/domain/entities/user_role.dart';
@@ -14,6 +15,7 @@ const m1Paths = <String, Set<UserRole>>{
   '/packages/mine': {UserRole.student},
   '/packages/mine/ledger': {UserRole.student},
   '/admin/students': _backOffice,
+  '/admin/students/new': _backOffice,
 };
 
 const _backOffice = {UserRole.secretary, UserRole.admin};
@@ -44,6 +46,7 @@ String m1RouteTitle(String path) => switch (path) {
       '/packages/mine' => 'Mon forfait',
       '/packages/mine/ledger' => 'Historique du forfait',
       '/admin/students' => 'Élèves',
+      '/admin/students/new' => 'Nouvel élève',
       _ when _studentPath.hasMatch(path) => 'Fiche élève',
       _ => 'EduDrive Manager',
     };
@@ -52,6 +55,7 @@ Widget m1RoutePage(String path, Object? arguments) => switch (path) {
       '/packages/mine' => const MyPackagePage(),
       '/packages/mine/ledger' => const MyLedgerPage(),
       '/admin/students' => const StudentListPage(),
+      '/admin/students/new' => const StudentCreatePage(),
       _ when _studentPath.hasMatch(path) => StudentDetailPage(studentId: _studentPath.firstMatch(path)!.group(1)!),
       _ => const SizedBox.shrink(),
     };
