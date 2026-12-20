@@ -1,0 +1,64 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../features/administration/domain/repositories/administration_repositories.dart';
+import '../../features/administration/domain/usecases/administration_usecases.dart';
+import '../../features/auth/domain/entities/user_role.dart';
+import '../../features/packages/domain/repositories/package_repository.dart';
+import '../../features/packages/domain/usecases/package_usecases.dart';
+
+/// Dépendances des écrans de M1 (forfaits et administration), sur le modèle de [M2Dependencies].
+///
+/// Le rôle vient de la session ouverte par M1 (`AuthUser.role`) ; il décide des écrans et des
+/// actions affichés. Le serveur reste l'arbitre : un écran masqué n'est pas une sécurité.
+/// Les écrans n'appellent que les cas d'usage du domaine, jamais les dépôts directement.
+class M1Dependencies {
+  M1Dependencies({
+    required this.role,
+    required this.userId,
+    required this.displayName,
+    required PackageRepository packages,
+    required AccountAdminRepository accounts,
+    required DossierRepository dossiers,
+    required AuditRepository audit,
+  })  : myPackage = GetMyPackage(packages),
+        myLedger = GetMyLedger(packages),
+        offers = GetOffers(packages),
+        studentPackages = GetStudentPackages(packages),
+        assignPackage = AssignPackage(packages),
+        adjustPackage = AdjustPackageMinutes(packages),
+        searchStudents = SearchStudents(accounts),
+        registerStudent = RegisterStudentAtDesk(accounts),
+        searchStaff = SearchStaff(accounts),
+        reviewDossier = ReviewStudentDossier(dossiers),
+        auditLog = BrowseAuditLog(audit);
+
+  final UserRole role;
+  final String userId;
+  final String displayName;
+
+  final GetMyPackage myPackage;
+  final GetMyLedger myLedger;
+  final GetOffers offers;
+  final GetStudentPackages studentPackages;
+  final AssignPackage assignPackage;
+  final AdjustPackageMinutes adjustPackage;
+  final SearchStudents searchStudents;
+  final RegisterStudentAtDesk registerStudent;
+  final SearchStaff searchStaff;
+  final ReviewStudentDossier reviewDossier;
+  final BrowseAuditLog auditLog;
+}
+
+class M1Scope extends InheritedWidget {
+  const M1Scope({super.key, required this.dependencies, required super.child});
+  final M1Dependencies dependencies;
+
+  static M1Dependencies of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<M1Scope>()!.dependencies;
+
+  static M1Dependencies? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<M1Scope>()?.dependencies;
+
+  @override
+  bool updateShouldNotify(M1Scope old) => dependencies != old.dependencies;
+}

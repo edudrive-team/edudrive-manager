@@ -1,0 +1,62 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../config/m1_dependencies.dart';
+import '../../features/auth/domain/entities/user_role.dart';
+import '../../features/packages/presentation/pages/my_package_page.dart';
+
+/// Routes nommées des écrans de M1, même principe que [planningPaths] : chaque chemin
+/// déclare qui peut l'ouvrir, et la garde refuse avant de construire la page. M1 raisonne
+/// par rôle, comme les règles du serveur (`SecurityConfig`).
+const m1Paths = <String, Set<UserRole>>{
+  '/packages/mine': {UserRole.student},
+};
+
+bool isM1Path(String path) => m1Paths.containsKey(path);
+
+bool m1RouteAllowed(UserRole? role, String path) {
+  if (role == null) return false;
+  return m1Paths[path]?.contains(role) ?? false;
+}
+
+/// Chemins à proposer dans le menu, pour le rôle connecté uniquement.
+List<String> m1MenuPaths(UserRole? role) => [
+      for (final path in m1Paths.keys)
+        if (m1RouteAllowed(role, path)) path,
+    ];
+
+String m1RouteTitle(String path) => switch (path) {
+      '/packages/mine' => 'Mon forfait',
+      _ => 'EduDrive Manager',
+    };
+
+Widget m1RoutePage(String path, Object? arguments) => switch (path) {
+      '/packages/mine' => const MyPackagePage(),
+      _ => const SizedBox.shrink(),
+    };
+
+/// Construit la route, ou null si le chemin n'est pas à M1 (l'appelant essaie alors M2).
+Route<void>? m1Route(RouteSettings settings, M1Dependencies? dependencies) {
+  final path = settings.name ?? '';
+  if (!isM1Path(path)) return null;
+  if (!m1RouteAllowed(dependencies?.role, path)) {
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (context) => Scaffold(
+        appBar: AppBar(title: const Text('Accès refusé')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Cet écran n’est pas disponible pour votre rôle.', textAlign: TextAlign.center),
+          ),
+        ),
+      ),
+    );
+  }
+  return MaterialPageRoute<void>(
+    settings: settings,
+    builder: (context) => Scaffold(
+      appBar: AppBar(title: Text(m1RouteTitle(path))),
+      body: SafeArea(child: m1RoutePage(path, settings.arguments)),
+    ),
+  );
+}
