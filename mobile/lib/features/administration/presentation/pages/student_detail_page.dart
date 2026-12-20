@@ -76,6 +76,18 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
           padding: const EdgeInsets.all(16),
           children: [
             _Identity(student: file.student, referent: _referent(file)),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                FilledButton.tonalIcon(
+                  onPressed: () => Navigator.pushNamed(context, '/admin/students/${widget.studentId}/package'),
+                  icon: const Icon(Icons.card_membership_outlined),
+                  label: const Text('Forfait'),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
             _Checklist(dossier: file.dossier),
             const SizedBox(height: 16),

@@ -6,6 +6,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../support/m1_fakes.dart';
 
+/// Fiche entière à l'écran : la ListView ne construit pas ce qui est hors de la vue.
+void tall(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1000, 2400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+}
+
 M1Fixture fixture(UserRole role) {
   final salma = student('s-1', 'Salma', 'Berrada');
   final f = M1Fixture(role: role)
@@ -62,19 +69,18 @@ void main() {
   });
 
   testWidgets('valider une pièce puis en refuser une autre avec motif obligatoire', (tester) async {
+    tall(tester);
     final f = fixture(UserRole.admin);
     await tester.pumpWidget(f.app('/admin/students/s-1'));
     await tester.pumpAndSettle();
 
     final cin = find.byKey(const ValueKey('document-d-1'));
-    await tester.scrollUntilVisible(cin, 200);
     await tester.tap(find.descendant(of: cin, matching: find.text('Valider')));
     await tester.pumpAndSettle();
     expect(f.dossiers.reviews.single, ('d-1', ReviewDecision.validated, null));
     expect(find.text('Pièce validée.'), findsOneWidget);
 
     final address = find.byKey(const ValueKey('document-d-2'));
-    await tester.scrollUntilVisible(address, 200);
     await tester.tap(find.descendant(of: address, matching: find.text('Refuser')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Refuser la pièce'));
@@ -86,7 +92,6 @@ void main() {
     await tester.tap(find.text('Refuser la pièce'));
     await tester.pumpAndSettle();
     expect(f.dossiers.reviews.last, ('d-2', ReviewDecision.rejected, 'Document illisible'));
-    await tester.scrollUntilVisible(find.text('Motif du refus : Document illisible'), 200);
     expect(find.text('Motif du refus : Document illisible'), findsOneWidget);
   });
 

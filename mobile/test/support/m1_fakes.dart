@@ -72,7 +72,65 @@ class FakePackages extends Fake implements PackageRepository {
     if (failure != null) throw failure!;
     return ledgerEntries;
   }
+
+  // ---- Secrétariat ----
+
+  final Map<String, List<StudentPackage>> byStudent = {};
+  List<PackageOffer> catalog = [];
+  final List<(String, String, DateTime?)> assignments = [];
+  final List<({int minutes, String reason, String key})> adjustments = [];
+
+  /// Échec à renvoyer au prochain ajustement (puis effacé).
+  Object? nextAdjustFailure;
+
+  @override
+  Future<List<StudentPackage>> studentPackages(String studentId) async => byStudent[studentId] ?? const [];
+
+  @override
+  Future<List<LedgerEntry>> ledger({required String studentId, required String packageId}) async => ledgerEntries;
+
+  @override
+  Future<List<PackageOffer>> offers({bool activeOnly = false}) async =>
+      catalog.where((o) => !activeOnly || o.active).toList();
+
+  @override
+  Future<StudentPackage> assign({required String studentId, required String offerId, DateTime? startsOn}) async {
+    assignments.add((studentId, offerId, startsOn));
+    final created = package(id: 'p-${assignments.length + 10}', studentId: studentId, held: 0, consumed: 0, alerts: {});
+    byStudent[studentId] = [created, ...?byStudent[studentId]];
+    return created;
+  }
+
+  @override
+  Future<StudentPackage> adjust({
+    required String studentId,
+    required String packageId,
+    required int minutes,
+    required String reason,
+    required String idempotencyKey,
+  }) async {
+    adjustments.add((minutes: minutes, reason: reason, key: idempotencyKey));
+    final failure = nextAdjustFailure;
+    nextAdjustFailure = null;
+    if (failure != null) throw failure;
+    final list = byStudent[studentId]!;
+    final p = list.firstWhere((x) => x.id == packageId);
+    final updated = package(
+        id: p.id, studentId: studentId, total: p.totalMinutes + minutes, held: p.heldMinutes, consumed: p.consumedMinutes);
+    byStudent[studentId] = [for (final x in list) x.id == packageId ? updated : x];
+    return updated;
+  }
 }
+
+PackageOffer offer(String id, String name, {String category = 'B', int minutes = 1200, bool active = true}) =>
+    PackageOffer(
+        id: id,
+        name: name,
+        licenseCategory: category,
+        drivingMinutes: minutes,
+        mockExams: 2,
+        validityDays: 180,
+        active: active);
 
 class FakeAccounts extends Fake implements AccountAdminRepository {
   List<StudentAccount> students = [];
