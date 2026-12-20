@@ -3,6 +3,7 @@ import 'package:edudrive_mobile/core/routing/m1_routes.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/accounts.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/administration_repositories.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/paged.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:edudrive_mobile/features/packages/domain/entities/package_entities.dart';
 import 'package:edudrive_mobile/features/packages/domain/repositories/package_repository.dart';
@@ -72,7 +73,28 @@ class FakePackages extends Fake implements PackageRepository {
   }
 }
 
-class FakeAccounts extends Fake implements AccountAdminRepository {}
+class FakeAccounts extends Fake implements AccountAdminRepository {
+  List<StudentAccount> students = [];
+  final List<StudentSearch> searches = [];
+  Object? failure;
+
+  @override
+  Future<Paged<StudentAccount>> searchStudents(StudentSearch search) async {
+    searches.add(search);
+    if (failure != null) throw failure!;
+    final text = search.text?.toLowerCase();
+    final matching = students
+        .where((s) => text == null || s.fullName.toLowerCase().contains(text) || (s.email ?? '').contains(text))
+        .where((s) => search.status == null || s.studentStatus == search.status)
+        .toList();
+    return Paged(
+      items: matching.skip(search.page * search.size).take(search.size).toList(),
+      total: matching.length,
+      page: search.page,
+      size: search.size,
+    );
+  }
+}
 
 class FakeDossiers extends Fake implements DossierRepository {}
 
