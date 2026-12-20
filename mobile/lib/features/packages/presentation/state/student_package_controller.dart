@@ -13,6 +13,7 @@ class StudentPackageController extends ChangeNotifier {
     required this._packages,
     required this._assign,
     required this._adjust,
+    required this._extend,
   });
 
   final String studentId;
@@ -20,6 +21,7 @@ class StudentPackageController extends ChangeNotifier {
   final GetStudentPackages _packages;
   final AssignPackage _assign;
   final AdjustPackageMinutes _adjust;
+  final ExtendPackage _extend;
 
   StudentAccount? student;
 
@@ -47,6 +49,9 @@ class StudentPackageController extends ChangeNotifier {
   bool get canAssign => current == null;
 
   bool get canAdjust => latest != null && latest!.status != PackageStatus.cancelled;
+
+  /// Un forfait expiré ou épuisé peut aussi être prolongé ; pas un forfait annulé.
+  bool get canExtend => canAdjust;
 
   List<StudentPackage> get previous => [
         for (final p in packages)
@@ -99,6 +104,14 @@ class StudentPackageController extends ChangeNotifier {
       _pendingAdjustment = null;
       return result;
     });
+  }
+
+  /// Prolonge le forfait affiché jusqu'à [newExpiresOn], avec un motif (tracé dans l'audit).
+  /// La date doit suivre l'expiration actuelle : le domaine refuse sinon.
+  Future<bool> extend({required DateTime newExpiresOn, required String reason}) {
+    final package = latest;
+    if (package == null || busy) return Future.value(false);
+    return _run(() => _extend(package, newExpiresOn: newExpiresOn, reason: reason));
   }
 
   /// Saisie abandonnée : le prochain ajustement aura une nouvelle clé.

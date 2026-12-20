@@ -1,4 +1,5 @@
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
+import 'package:edudrive_mobile/features/auth/presentation/widgets/m1_widgets.dart';
 import 'package:edudrive_mobile/features/packages/domain/entities/package_entities.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -111,6 +112,42 @@ void main() {
     await tester.pumpAndSettle();
     expect(f.packages.adjustments.last.key, isNot(keys[0]), reason: 'nouvelle saisie, nouvel ajustement');
     expect(find.text('Ajustement enregistré.'), findsOneWidget);
+  });
+
+  testWidgets('prolongation : motif obligatoire, nouvelle date après l’expiration actuelle', (tester) async {
+    tall(tester);
+    final f = fixture(packages: [package(alerts: {PackageAlert.expiringSoon})]);
+    await tester.pumpWidget(f.app('/admin/students/s-1/package'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Prolonger'));
+    await tester.pumpAndSettle();
+    expect(find.text('Expiration actuelle : 01/03/2027'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Prolonger'));
+    await tester.pumpAndSettle();
+    expect(find.text('Motif obligatoire (3 caractères minimum).'), findsOneWidget);
+    expect(f.packages.extensions, isEmpty);
+
+    final shown = tester.widget<Text>(find.byKey(const Key('new-expiry'))).data!;
+    await tester.enterText(find.widgetWithText(TextFormField, 'Motif (tracé dans le journal d’audit)'), 'Arrêt maladie');
+    await tester.tap(find.widgetWithText(FilledButton, 'Prolonger'));
+    await tester.pumpAndSettle();
+
+    final (packageId, date, reason) = f.packages.extensions.single;
+    expect(packageId, 'p-1');
+    expect(reason, 'Arrêt maladie');
+    expect(date.isAfter(DateTime(2027, 3, 1)), isTrue);
+    expect(shown, 'Nouvelle expiration : ${formatDate(date)}');
+    expect(find.text('Forfait prolongé.'), findsOneWidget);
+    expect(find.text('Expire le ${formatDate(date)}'), findsOneWidget);
+    expect(find.textContaining('Expiration proche'), findsNothing);
+  });
+
+  testWidgets('pas de prolongation sans forfait', (tester) async {
+    final f = fixture();
+    await tester.pumpWidget(f.app('/admin/students/s-1/package'));
+    await tester.pumpAndSettle();
+    expect(find.text('Prolonger'), findsNothing);
   });
 
   testWidgets('forfaits précédents listés sous le forfait en cours', (tester) async {

@@ -102,6 +102,30 @@ class FakePackages extends Fake implements PackageRepository {
     return created;
   }
 
+  final List<(String, DateTime, String)> extensions = [];
+
+  @override
+  Future<StudentPackage> extend({
+    required String studentId,
+    required String packageId,
+    required DateTime newExpiresOn,
+    required String reason,
+  }) async {
+    extensions.add((packageId, newExpiresOn, reason));
+    final list = byStudent[studentId]!;
+    final p = list.firstWhere((x) => x.id == packageId);
+    final updated = package(
+        id: p.id,
+        studentId: studentId,
+        total: p.totalMinutes,
+        held: p.heldMinutes,
+        consumed: p.consumedMinutes,
+        alerts: {},
+        expiresOn: newExpiresOn);
+    byStudent[studentId] = [for (final x in list) x.id == packageId ? updated : x];
+    return updated;
+  }
+
   @override
   Future<StudentPackage> adjust({
     required String studentId,
