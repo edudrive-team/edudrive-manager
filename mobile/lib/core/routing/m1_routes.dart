@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../config/m1_dependencies.dart';
+import '../../features/administration/domain/entities/audit.dart';
+import '../../features/administration/presentation/pages/audit_log_page.dart';
 import '../../features/administration/presentation/pages/student_create_page.dart';
 import '../../features/administration/presentation/pages/student_detail_page.dart';
 import '../../features/administration/presentation/pages/student_list_page.dart';
@@ -17,6 +19,7 @@ const m1Paths = <String, Set<UserRole>>{
   '/packages/mine/ledger': {UserRole.student},
   '/admin/students': _backOffice,
   '/admin/students/new': _backOffice,
+  '/admin/audit': {UserRole.admin},
 };
 
 const _backOffice = {UserRole.secretary, UserRole.admin};
@@ -37,7 +40,7 @@ bool m1RouteAllowed(UserRole? role, String path) {
 }
 
 /// Écrans de premier niveau, proposés dans le menu ; les autres s'ouvrent depuis eux.
-const _menu = ['/packages/mine', '/admin/students'];
+const _menu = ['/packages/mine', '/admin/students', '/admin/audit'];
 
 /// Chemins à proposer dans le menu, pour le rôle connecté uniquement.
 List<String> m1MenuPaths(UserRole? role) => [
@@ -50,6 +53,7 @@ String m1RouteTitle(String path) => switch (path) {
       '/packages/mine/ledger' => 'Historique du forfait',
       '/admin/students' => 'Élèves',
       '/admin/students/new' => 'Nouvel élève',
+      '/admin/audit' => 'Journal d’audit',
       _ when _studentPath.hasMatch(path) => 'Fiche élève',
       _ when _studentPackagePath.hasMatch(path) => 'Forfait de l’élève',
       _ => 'EduDrive Manager',
@@ -60,6 +64,7 @@ Widget m1RoutePage(String path, Object? arguments) => switch (path) {
       '/packages/mine/ledger' => const MyLedgerPage(),
       '/admin/students' => const StudentListPage(),
       '/admin/students/new' => const StudentCreatePage(),
+      '/admin/audit' => AuditLogPage(initial: arguments is AuditFilter ? arguments : const AuditFilter()),
       _ when _studentPath.hasMatch(path) => StudentDetailPage(studentId: _studentPath.firstMatch(path)!.group(1)!),
       _ when _studentPackagePath.hasMatch(path) =>
         StudentPackagePage(studentId: _studentPackagePath.firstMatch(path)!.group(1)!),

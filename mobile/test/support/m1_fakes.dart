@@ -1,6 +1,7 @@
 import 'package:edudrive_mobile/core/config/m1_dependencies.dart';
 import 'package:edudrive_mobile/core/routing/m1_routes.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/accounts.dart';
+import 'package:edudrive_mobile/features/administration/domain/entities/audit.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/administration_repositories.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
@@ -269,7 +270,49 @@ extension on StudentDocument {
       );
 }
 
-class FakeAudit extends Fake implements AuditRepository {}
+class FakeAudit extends Fake implements AuditRepository {
+  List<AuditRecord> records = [];
+  final List<AuditFilter> searches = [];
+
+  @override
+  Future<Paged<AuditRecord>> search(AuditFilter f) async {
+    searches.add(f);
+    final matching = records
+        .where((r) => f.module == null || r.module == f.module)
+        .where((r) => f.action == null || r.action == f.action)
+        .where((r) => f.entityId == null || r.entityId == f.entityId)
+        .where((r) => f.from == null || !r.occurredAt.isBefore(f.from!))
+        .where((r) => f.to == null || !r.occurredAt.isAfter(f.to!))
+        .toList();
+    return Paged(
+      items: matching.skip(f.page * f.size).take(f.size).toList(),
+      total: matching.length,
+      page: f.page,
+      size: f.size,
+    );
+  }
+
+  @override
+  Future<AuditFacets> facets() async => AuditFacets(
+        modules: {for (final r in records) r.module}.toList(),
+        actions: {for (final r in records) r.action}.toList(),
+        entityTypes: {for (final r in records) if (r.entityType != null) r.entityType!}.toList(),
+      );
+}
+
+AuditRecord auditRecord(String id, String module, String action, DateTime at, {String? entityId, Object? newValues}) =>
+    AuditRecord(
+      id: id,
+      occurredAt: at,
+      actor: const AuditActor(id: 'u-9', name: 'Nora Admin', email: null, role: 'ADMIN'),
+      actorIp: '10.0.0.2',
+      module: module,
+      action: action,
+      entityType: entityId == null ? null : 'STUDENT',
+      entityId: entityId,
+      oldValues: null,
+      newValues: newValues,
+    );
 
 class M1Fixture {
   M1Fixture({this.role = UserRole.student});

@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
+import '../../../../core/routing/m1_routes.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/accounts.dart';
+import '../../domain/entities/audit.dart';
 import '../../domain/entities/documents.dart';
 import '../widgets/student_labels.dart';
 
@@ -86,6 +88,17 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                   icon: const Icon(Icons.card_membership_outlined),
                   label: const Text('Forfait'),
                 ),
+                // Journal d'audit : administrateur seulement.
+                if (m1RouteAllowed(d.role, '/admin/audit'))
+                  OutlinedButton.icon(
+                    onPressed: () => Navigator.pushNamed(
+                      context,
+                      '/admin/audit',
+                      arguments: AuditFilter(entityId: widget.studentId),
+                    ),
+                    icon: const Icon(Icons.history_edu_outlined),
+                    label: const Text('Journal de cet élève'),
+                  ),
               ],
             ),
             const SizedBox(height: 16),
