@@ -1,5 +1,8 @@
 import 'package:edudrive_mobile/features/administration/domain/entities/accounts.dart';
+import 'dart:typed_data';
+
 import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
+import 'package:edudrive_mobile/features/administration/domain/repositories/document_files.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,6 +96,76 @@ void main() {
     await tester.pumpAndSettle();
     expect(f.dossiers.reviews.last, ('d-2', ReviewDecision.rejected, 'Document illisible'));
     expect(find.text('Motif du refus : Document illisible'), findsOneWidget);
+  });
+
+  testWidgets('pièce manquante : la secrétaire la photographie depuis la liste du dossier', (tester) async {
+    tall(tester);
+    final f = fixture(UserRole.secretary);
+    await tester.pumpWidget(f.app('/admin/students/s-1'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Ajouter : Certificat médical'));
+    await tester.pumpAndSettle();
+    expect(find.text('Date de validité (facultative)'), findsOneWidget, reason: 'seul le certificat expire');
+    await tester.tap(find.text('Photographier'));
+    await tester.pumpAndSettle();
+
+    expect(f.device.picks, [PickSource.camera]);
+    final (studentId, type, file, _) = f.dossiers.uploads.single;
+    expect((studentId, type, file.name), ('s-1', DocumentType.medicalCertificate, 'cin.jpg'));
+    expect(find.text('Pièce envoyée.'), findsOneWidget);
+    expect(find.text('Pièce envoyée 1'), findsOneWidget);
+    expect(find.byTooltip('Ajouter : Certificat médical'), findsNothing, reason: 'pièce désormais à vérifier');
+  });
+
+  testWidgets('envoi depuis la galerie, type choisi ; fichier trop lourd refusé sans envoi', (tester) async {
+    tall(tester);
+    final f = fixture(UserRole.admin);
+    await tester.pumpWidget(f.app('/admin/students/s-1'));
+    await tester.pumpAndSettle();
+
+    f.device.next = LocalFile(name: 'scan.png', contentType: 'image/png', bytes: Uint8List(LocalFile.maxDocumentBytes + 1));
+    await tester.tap(find.text('Ajouter une pièce'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<DocumentType>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Justificatif de domicile').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Galerie'));
+    await tester.pumpAndSettle();
+    expect(find.text('Fichier de 5 Mo au maximum.'), findsOneWidget);
+    expect(f.dossiers.uploads, isEmpty);
+
+    f.device.next = null; // l'utilisateur renonce dans la galerie
+    await tester.tap(find.text('Ajouter une pièce'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<DocumentType>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Justificatif de domicile').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Galerie'));
+    await tester.pumpAndSettle();
+    expect(f.dossiers.uploads, isEmpty);
+    expect(find.text('Ajouter une pièce'), findsOneWidget);
+  });
+
+  testWidgets('télécharger une pièce : enregistrée puis ouverte, ou partagée faute d’application', (tester) async {
+    tall(tester);
+    final f = fixture(UserRole.secretary);
+    await tester.pumpWidget(f.app('/admin/students/s-1'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Télécharger : d-1.pdf'));
+    await tester.pumpAndSettle();
+    expect(f.dossiers.downloads, ['/api/v1/admin/students/s-1/documents/d-1/file']);
+    expect(f.device.opened, ['/tmp/cin.pdf']);
+    expect(f.device.shared, isEmpty);
+
+    f.device.canOpen = false;
+    await tester.tap(find.byTooltip('Télécharger : d-2.pdf'));
+    await tester.pumpAndSettle();
+    expect(f.device.shared, ['/tmp/cin.pdf']);
+    expect(find.text('Aucune application pour ouvrir ce fichier : partage proposé.'), findsOneWidget);
   });
 
   testWidgets('élève inconnu : message du serveur', (tester) async {

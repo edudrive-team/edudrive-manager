@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/administration/domain/repositories/administration_repositories.dart';
+import '../../features/administration/domain/repositories/document_files.dart';
 import '../../features/administration/domain/usecases/administration_usecases.dart';
 import '../../features/auth/domain/entities/user_role.dart';
 import '../../features/packages/domain/repositories/package_repository.dart';
@@ -20,6 +21,8 @@ class M1Dependencies {
     required AccountAdminRepository accounts,
     required DossierRepository dossiers,
     required AuditRepository audit,
+    required this.picker,
+    required this.files,
   })  : myPackage = GetMyPackage(packages),
         myLedger = GetMyLedger(packages),
         offers = GetOffers(packages),
@@ -37,6 +40,10 @@ class M1Dependencies {
   final UserRole role;
   final String userId;
   final String displayName;
+
+  /// Accès à l'appareil pour les pièces (photo au guichet, ouverture d'un fichier téléchargé).
+  final DocumentPicker picker;
+  final DocumentFiles files;
 
   final GetMyPackage myPackage;
   final GetMyLedger myLedger;

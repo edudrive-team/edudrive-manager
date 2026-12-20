@@ -4,6 +4,9 @@ import 'package:edudrive_mobile/features/administration/domain/entities/accounts
 import 'package:edudrive_mobile/features/administration/domain/entities/audit.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/administration_repositories.dart';
+import 'package:edudrive_mobile/features/administration/domain/repositories/document_files.dart';
+import 'dart:typed_data';
+
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/paged.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
@@ -274,6 +277,66 @@ class FakeDossiers extends Fake implements DossierRepository {
     );
     return updated;
   }
+
+  final List<(String, DocumentType, LocalFile, DateTime?)> uploads = [];
+  final List<String> downloads = [];
+
+  @override
+  Future<StudentDocument> uploadForStudent(String studentId, DocumentType type, LocalFile file,
+      {DateTime? expiresOn}) async {
+    uploads.add((studentId, type, file, expiresOn));
+    final current = dossiers[studentId] ??
+        Dossier(studentId: studentId, complete: false, checklist: const [], documents: const []);
+    final created = document('d-up${uploads.length}', type, 'Pièce envoyée ${uploads.length}', DocumentStatus.pending);
+    dossiers[studentId] = Dossier(
+      studentId: studentId,
+      complete: current.complete,
+      checklist: [
+        for (final i in current.checklist)
+          i.type == type
+              ? ChecklistItem(
+                  type: i.type, label: i.label, required: i.required, status: ChecklistStatus.pending, documentId: created.id)
+              : i,
+      ],
+      documents: [...current.documents, created],
+    );
+    return created;
+  }
+
+  @override
+  Future<DownloadedFile> download(String downloadPath) async {
+    downloads.add(downloadPath);
+    return DownloadedFile(fileName: 'cin.pdf', contentType: 'application/pdf', bytes: Uint8List.fromList([1, 2, 3]));
+  }
+}
+
+/// Appareil simulé : fichier « photographié » et applications d'ouverture.
+class FakeDevice implements DocumentPicker, DocumentFiles {
+  LocalFile? next = LocalFile(name: 'cin.jpg', contentType: 'image/jpeg', bytes: Uint8List(1024));
+  final List<PickSource> picks = [];
+  final List<String> saved = [], opened = [], shared = [];
+  bool canOpen = true;
+
+  @override
+  Future<LocalFile?> pick(PickSource source) async {
+    picks.add(source);
+    return next;
+  }
+
+  @override
+  Future<String> save(DownloadedFile file) async {
+    saved.add(file.fileName);
+    return '/tmp/${file.fileName}';
+  }
+
+  @override
+  Future<bool> open(String handle, String contentType) async {
+    if (canOpen) opened.add(handle);
+    return canOpen;
+  }
+
+  @override
+  Future<void> share(String handle, DownloadedFile file) async => shared.add(handle);
 }
 
 extension on StudentDocument {
@@ -345,6 +408,7 @@ class M1Fixture {
   final accounts = FakeAccounts();
   final dossiers = FakeDossiers();
   final audit = FakeAudit();
+  final device = FakeDevice();
 
   late final dependencies = M1Dependencies(
     role: role,
@@ -354,6 +418,8 @@ class M1Fixture {
     accounts: accounts,
     dossiers: dossiers,
     audit: audit,
+    picker: device,
+    files: device,
   );
 
   /// Application minimale : portée M1 et routes nommées gardées, comme l'app commune.
