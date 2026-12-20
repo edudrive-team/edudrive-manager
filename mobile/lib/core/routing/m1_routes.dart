@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../config/m1_dependencies.dart';
+import '../../features/administration/presentation/pages/student_detail_page.dart';
 import '../../features/administration/presentation/pages/student_list_page.dart';
 import '../../features/auth/domain/entities/user_role.dart';
 import '../../features/packages/presentation/pages/my_ledger_page.dart';
@@ -17,11 +18,17 @@ const m1Paths = <String, Set<UserRole>>{
 
 const _backOffice = {UserRole.secretary, UserRole.admin};
 
-bool isM1Path(String path) => m1Paths.containsKey(path);
+/// Fiche d'un élève : `/admin/students/<id>`.
+final _studentPath = RegExp(r'^/admin/students/([^/]+)$');
+
+bool isM1Path(String path) => m1Paths.containsKey(path) || _studentPath.hasMatch(path);
 
 bool m1RouteAllowed(UserRole? role, String path) {
   if (role == null) return false;
-  return m1Paths[path]?.contains(role) ?? false;
+  final declared = m1Paths[path];
+  if (declared != null) return declared.contains(role);
+  if (_studentPath.hasMatch(path)) return _backOffice.contains(role);
+  return false;
 }
 
 /// Écrans de premier niveau, proposés dans le menu ; les autres s'ouvrent depuis eux.
@@ -37,6 +44,7 @@ String m1RouteTitle(String path) => switch (path) {
       '/packages/mine' => 'Mon forfait',
       '/packages/mine/ledger' => 'Historique du forfait',
       '/admin/students' => 'Élèves',
+      _ when _studentPath.hasMatch(path) => 'Fiche élève',
       _ => 'EduDrive Manager',
     };
 
@@ -44,6 +52,7 @@ Widget m1RoutePage(String path, Object? arguments) => switch (path) {
       '/packages/mine' => const MyPackagePage(),
       '/packages/mine/ledger' => const MyLedgerPage(),
       '/admin/students' => const StudentListPage(),
+      _ when _studentPath.hasMatch(path) => StudentDetailPage(studentId: _studentPath.firstMatch(path)!.group(1)!),
       _ => const SizedBox.shrink(),
     };
 

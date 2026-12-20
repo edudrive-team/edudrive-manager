@@ -1,6 +1,7 @@
 import 'package:edudrive_mobile/core/config/m1_dependencies.dart';
 import 'package:edudrive_mobile/core/routing/m1_routes.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/accounts.dart';
+import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/administration_repositories.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/paged.dart';
@@ -94,9 +95,97 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
       size: search.size,
     );
   }
+
+  @override
+  Future<StudentAccount> student(String id) async {
+    if (failure != null) throw failure!;
+    return students.firstWhere((s) => s.id == id,
+        orElse: () => throw const DomainFailure(code: 'NOT_FOUND', message: 'Élève introuvable.', statusCode: 404));
+  }
+
+  List<StaffMember> staff = [];
+
+  @override
+  Future<Paged<StaffMember>> searchStaff({UserRole? role, String? text, int page = 0, int size = 20}) async {
+    final items = staff.where((m) => role == null || m.role == role).toList();
+    return Paged(items: items, total: items.length, page: page, size: size);
+  }
 }
 
-class FakeDossiers extends Fake implements DossierRepository {}
+StaffMember instructor(String id, String first, String last) => StaffMember(
+      id: id,
+      role: UserRole.instructor,
+      firstName: first,
+      lastName: last,
+      email: null,
+      phone: null,
+      accountStatus: AccountStatus.active,
+      categories: const ['B'],
+      version: 1,
+    );
+
+StudentDocument document(String id, DocumentType type, String label, DocumentStatus status, {String? reason}) =>
+    StudentDocument(
+      id: id,
+      type: type,
+      typeLabel: label,
+      status: status,
+      expiresOn: null,
+      fileName: '$id.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 200 * 1024,
+      uploadedAt: DateTime(2026, 12, 1),
+      reviewedAt: null,
+      rejectionReason: reason,
+      downloadPath: '/api/v1/admin/students/s-1/documents/$id/file',
+      version: 1,
+    );
+
+class FakeDossiers extends Fake implements DossierRepository {
+  final Map<String, Dossier> dossiers = {};
+  final List<(String, ReviewDecision, String?)> reviews = [];
+  int opened = 0;
+
+  @override
+  Future<Dossier> studentDossier(String studentId) async {
+    opened++;
+    return dossiers[studentId] ?? Dossier(studentId: studentId, complete: false, checklist: const [], documents: const []);
+  }
+
+  @override
+  Future<StudentDocument> review(String studentId, StudentDocument document,
+      {required ReviewDecision decision, String? reason, DateTime? expiresOn}) async {
+    reviews.add((document.id, decision, reason));
+    final current = dossiers[studentId]!;
+    final updated = document.copyWithStatus(
+        decision == ReviewDecision.validated ? DocumentStatus.validated : DocumentStatus.rejected, reason);
+    dossiers[studentId] = Dossier(
+      studentId: studentId,
+      complete: current.complete,
+      checklist: current.checklist,
+      documents: [for (final d in current.documents) d.id == document.id ? updated : d],
+    );
+    return updated;
+  }
+}
+
+extension on StudentDocument {
+  StudentDocument copyWithStatus(DocumentStatus status, String? reason) => StudentDocument(
+        id: id,
+        type: type,
+        typeLabel: typeLabel,
+        status: status,
+        expiresOn: expiresOn,
+        fileName: fileName,
+        contentType: contentType,
+        sizeBytes: sizeBytes,
+        uploadedAt: uploadedAt,
+        reviewedAt: DateTime(2026, 12, 20),
+        rejectionReason: reason,
+        downloadPath: downloadPath,
+        version: version + 1,
+      );
+}
 
 class FakeAudit extends Fake implements AuditRepository {}
 

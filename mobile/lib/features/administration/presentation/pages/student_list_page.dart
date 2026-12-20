@@ -135,6 +135,7 @@ class _StudentListPageState extends State<StudentListPage> {
               title: Text(s.fullName),
               subtitle: Text(['Permis ${s.licenseCategory}', s.email ?? s.phone ?? ''].where((v) => v.isNotEmpty).join(' · ')),
               trailing: StudentStatusChip(s.studentStatus),
+              onTap: () => Navigator.pushNamed(context, '/admin/students/${s.id}'),
             );
           },
         ),

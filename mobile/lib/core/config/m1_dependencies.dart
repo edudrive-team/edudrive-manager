@@ -27,6 +27,7 @@ class M1Dependencies {
         assignPackage = AssignPackage(packages),
         adjustPackage = AdjustPackageMinutes(packages),
         searchStudents = SearchStudents(accounts),
+        getStudent = GetStudent(accounts),
         registerStudent = RegisterStudentAtDesk(accounts),
         searchStaff = SearchStaff(accounts),
         reviewDossier = ReviewStudentDossier(dossiers),
@@ -43,6 +44,7 @@ class M1Dependencies {
   final AssignPackage assignPackage;
   final AdjustPackageMinutes adjustPackage;
   final SearchStudents searchStudents;
+  final GetStudent getStudent;
   final RegisterStudentAtDesk registerStudent;
   final SearchStaff searchStaff;
   final ReviewStudentDossier reviewDossier;
