@@ -38,7 +38,7 @@ void main() {
       await r.response.close();
     };
 
-    final json = await transport.callObject(ApiRequest('POST', '/api/v1/admin/students',
+    final json = await transport.callObject(const ApiRequest('POST', '/api/v1/admin/students',
         query: {'q': 'ben abbou'}, json: {'firstName': 'Inès'}, headers: {'Authorization': 'Bearer t'}));
 
     expect(json['nom'], 'Élève');

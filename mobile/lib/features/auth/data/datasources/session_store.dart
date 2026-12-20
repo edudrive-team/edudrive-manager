@@ -2,8 +2,8 @@ import '../../domain/entities/session.dart';
 
 /// Conservation de la session sur l'appareil.
 ///
-/// Le stockage chiffré réel (Keychain / Keystore) demande un plugin : choix laissé à
-/// l'équipe. [InMemorySessionStore] sert aux tests et au développement.
+/// En production : `SecureSessionStore` (stockage chiffré, `secure_session_store.dart`).
+/// [InMemorySessionStore] sert aux tests et au développement.
 abstract interface class SessionStore {
   Future<Session?> read();
 
