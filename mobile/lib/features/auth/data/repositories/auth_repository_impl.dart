@@ -45,11 +45,11 @@ class AuthRepositoryImpl implements AuthRepository {
       _remote.startEnrollment(challengeToken);
 
   @override
-  Future<EnrollmentCompleted> confirmTotpEnrollment({required String challengeToken, required String code}) async {
-    final done = await _remote.confirmEnrollment(challengeToken, code);
-    await _open(done.session);
-    return done;
-  }
+  Future<EnrollmentCompleted> confirmTotpEnrollment({required String challengeToken, required String code}) =>
+      _remote.confirmEnrollment(challengeToken, code);
+
+  @override
+  Future<Session> openEnrolledSession(Session session) => _open(session);
 
   /// La session locale est fermée même si le serveur est injoignable.
   @override

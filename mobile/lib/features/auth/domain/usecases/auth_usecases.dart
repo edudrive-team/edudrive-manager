@@ -39,8 +39,17 @@ class EnrollTotp {
   Future<TotpEnrollment> start(MfaChallenge challenge) =>
       _repository.startTotpEnrollment(challengeToken: challenge.token);
 
-  Future<EnrollmentCompleted> confirm({required MfaChallenge challenge, required String code}) =>
-      _repository.confirmTotpEnrollment(challengeToken: challenge.token, code: code.trim());
+  /// Le serveur active le TOTP ; la session reste fermée tant que [finish] n'est pas appelé.
+  Future<EnrollmentCompleted> confirm({required MfaChallenge challenge, required String code}) {
+    final digits = code.replaceAll(RegExp(r'\s'), '');
+    if (!RegExp(r'^\d{6}$').hasMatch(digits)) {
+      throw const DomainFailure(code: 'INVALID_TOTP_FORMAT', message: 'Le code comporte 6 chiffres.');
+    }
+    return _repository.confirmTotpEnrollment(challengeToken: challenge.token, code: digits);
+  }
+
+  /// Après affichage des codes de secours : ouvre la session de l'administrateur.
+  Future<Session> finish(EnrollmentCompleted completed) => _repository.openEnrolledSession(completed.session);
 }
 
 class Logout {

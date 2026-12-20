@@ -48,7 +48,8 @@ class TotpEnrollment {
   final Uint8List qrCodePng;
 }
 
-/// TOTP activé : session ouverte, codes de secours à montrer une seule fois.
+/// TOTP activé : session prête (ouverte par `EnrollTotp.finish`), codes de secours à montrer
+/// une seule fois.
 class EnrollmentCompleted {
   const EnrollmentCompleted({required this.session, required this.recoveryCodes});
 

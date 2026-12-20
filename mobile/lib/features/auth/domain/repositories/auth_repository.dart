@@ -18,7 +18,12 @@ abstract interface class AuthRepository {
 
   Future<TotpEnrollment> startTotpEnrollment({required String challengeToken});
 
+  /// TOTP activé côté serveur ; la session renvoyée n'est **pas encore ouverte** : l'appelant
+  /// montre d'abord les codes de secours, puis appelle [openEnrolledSession].
   Future<EnrollmentCompleted> confirmTotpEnrollment({required String challengeToken, required String code});
+
+  /// Ouvre la session obtenue par [confirmTotpEnrollment] (enregistrée et annoncée).
+  Future<Session> openEnrolledSession(Session session);
 
   Future<void> logout();
 

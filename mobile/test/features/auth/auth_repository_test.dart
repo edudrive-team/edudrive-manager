@@ -68,8 +68,11 @@ void main() {
 
     final enrollment = await EnrollTotp(repository).start(challenge);
     expect(enrollment.qrCodePng.sublist(0, 4), [0x89, 0x50, 0x4E, 0x47]); // signature PNG
-    final done = await EnrollTotp(repository).confirm(challenge: challenge, code: ' 123456 ');
+    final done = await EnrollTotp(repository).confirm(challenge: challenge, code: ' 123 456 ');
     expect(done.recoveryCodes, ['ABCD-EF23']);
+    expect(await store.read(), isNull, reason: 'session fermée tant que les codes ne sont pas montrés');
+
+    await EnrollTotp(repository).finish(done);
     expect((await store.read())!.user.role, UserRole.admin);
     expect(server.requests.last.json, {'challengeToken': 'c1', 'code': '123456'});
   });
