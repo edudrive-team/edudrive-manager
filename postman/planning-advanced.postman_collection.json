@@ -1,0 +1,863 @@
+{
+  "info": {
+    "name": "EduDrive M2 - Planning avancé",
+    "description": "Requêtes manuelles à utiliser avec les véritables fournisseurs M1/M3/M4. Les dates et UUID doivent être adaptés. Deux étapes : demandes standard/examens, puis attente et offre flash à moins du préavis normal. Chaque envoi de mutation génère une nouvelle clé : pour vérifier un rejeu, remplacer {{$guid}} par un UUID fixe.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "studentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "instructorId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "vehicleId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "lessonTypeId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "lessonId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "waitId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "flashId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "sessionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "registrationId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "fromDate",
+      "value": "2030-01-04",
+      "type": "string"
+    },
+    {
+      "key": "calendarStart",
+      "value": "2030-01-04T00:00:00Z",
+      "type": "string"
+    },
+    {
+      "key": "calendarEnd",
+      "value": "2030-01-11T00:00:00Z",
+      "type": "string"
+    },
+    {
+      "key": "sessionStart",
+      "value": "2030-01-04T10:00:00Z",
+      "type": "string"
+    },
+    {
+      "key": "sessionEnd",
+      "value": "2030-01-04T12:00:00Z",
+      "type": "string"
+    },
+    {
+      "key": "waitFrom",
+      "value": "2030-01-02T09:00:00Z",
+      "type": "string"
+    },
+    {
+      "key": "waitTo",
+      "value": "2030-01-02T12:00:00Z",
+      "type": "string"
+    },
+    {
+      "key": "flashStart",
+      "value": "2030-01-02T10:00:00Z",
+      "type": "string"
+    },
+    {
+      "key": "version",
+      "value": "0",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Suggestions et replanification",
+      "item": [
+        {
+          "name": "Créneaux conseillés",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/recommendations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "recommendations"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"{{studentId}}\",\n  \"lessonTypeId\": \"{{lessonTypeId}}\",\n  \"fromDate\": \"{{fromDate}}\",\n  \"days\": 3,\n  \"instructorIds\": [\n    \"{{instructorId}}\"\n  ],\n  \"vehicleIds\": [\n    \"{{vehicleId}}\"\n  ],\n  \"preferredInstructorId\": \"{{instructorId}}\",\n  \"preferredTime\": \"10:00\",\n  \"limit\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Propositions de réaffectation (secrétaire)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/lessons/{{lessonId}}/reassignment-proposals",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "lessons",
+                "{{lessonId}}",
+                "reassignment-proposals"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"{{studentId}}\",\n  \"lessonTypeId\": \"{{lessonTypeId}}\",\n  \"fromDate\": \"{{fromDate}}\",\n  \"days\": 3,\n  \"instructorIds\": [\n    \"{{instructorId}}\"\n  ],\n  \"vehicleIds\": [\n    \"{{vehicleId}}\"\n  ],\n  \"preferredInstructorId\": \"{{instructorId}}\",\n  \"preferredTime\": \"10:00\",\n  \"limit\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Liste d’attente",
+      "item": [
+        {
+          "name": "Inscription en attente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/waitlist",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "waitlist"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"{{studentId}}\",\n  \"lessonTypeId\": \"{{lessonTypeId}}\",\n  \"instructorId\": \"{{instructorId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"fromTime\": \"{{waitFrom}}\",\n  \"toTime\": \"{{waitTo}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { pm.collectionVariables.set(\"waitId\", pm.response.json()[\"id\"]); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes attentes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/waitlist?studentId={{studentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "waitlist"
+              ],
+              "query": [
+                {
+                  "key": "studentId",
+                  "value": "{{studentId}}"
+                }
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles."
+          },
+          "response": []
+        },
+        {
+          "name": "Quitter l’attente",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/waitlist/{{waitId}}/cancellations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "waitlist",
+                "{{waitId}}",
+                "cancellations"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Créneaux flash",
+      "item": [
+        {
+          "name": "Publier une offre (secrétaire)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/flash-slots",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "flash-slots"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"lessonTypeId\": \"{{lessonTypeId}}\",\n  \"instructorId\": \"{{instructorId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"startTime\": \"{{flashStart}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { pm.collectionVariables.set(\"flashId\", pm.response.json()[\"id\"]); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes invitations actuellement ouvertes",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/flash-slots?studentId={{studentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "flash-slots"
+              ],
+              "query": [
+                {
+                  "key": "studentId",
+                  "value": "{{studentId}}"
+                }
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles."
+          },
+          "response": []
+        },
+        {
+          "name": "Confirmer l’invitation active",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/flash-slots/{{flashId}}/claims",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "flash-slots",
+                "{{flashId}}",
+                "claims"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"{{studentId}}\",\n  \"acceptShortNotice\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { pm.collectionVariables.set(\"lessonId\", pm.response.json()[\"id\"]); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retirer une offre non attribuée",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/flash-slots/{{flashId}}/cancellations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "flash-slots",
+                "{{flashId}}",
+                "cancellations"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Sessions pratiques",
+      "item": [
+        {
+          "name": "Créer une session (secrétaire)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/practical-sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "practical-sessions"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"licenseCategory\": \"B\",\n  \"instructorId\": \"{{instructorId}}\",\n  \"vehicleId\": \"{{vehicleId}}\",\n  \"startTime\": \"{{sessionStart}}\",\n  \"endTime\": \"{{sessionEnd}}\",\n  \"capacity\": 5,\n  \"location\": \"Centre Casablanca\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { pm.collectionVariables.set(\"sessionId\", pm.response.json()[\"id\"]); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Calendrier de mes sessions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/practical-sessions?start={{calendarStart}}&end={{calendarEnd}}&studentId={{studentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "practical-sessions"
+              ],
+              "query": [
+                {
+                  "key": "start",
+                  "value": "{{calendarStart}}"
+                },
+                {
+                  "key": "end",
+                  "value": "{{calendarEnd}}"
+                },
+                {
+                  "key": "studentId",
+                  "value": "{{studentId}}"
+                }
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles."
+          },
+          "response": []
+        },
+        {
+          "name": "Reporter ou réaffecter (version à actualiser)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/practical-sessions/{{sessionId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "practical-sessions",
+                "{{sessionId}}"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{version}},\n  \"session\": {\n    \"licenseCategory\": \"B\",\n    \"instructorId\": \"{{instructorId}}\",\n    \"vehicleId\": \"{{vehicleId}}\",\n    \"startTime\": \"{{sessionStart}}\",\n    \"endTime\": \"{{sessionEnd}}\",\n    \"capacity\": 5,\n    \"location\": \"Centre Casablanca\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Inscrire un candidat prêt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/practical-sessions/{{sessionId}}/registrations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "practical-sessions",
+                "{{sessionId}}",
+                "registrations"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"studentId\": \"{{studentId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code >= 200 && pm.response.code < 300) { pm.collectionVariables.set(\"registrationId\", pm.response.json()[\"id\"]); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mes inscriptions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/practical-sessions/{{sessionId}}/registrations?studentId={{studentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "practical-sessions",
+                "{{sessionId}}",
+                "registrations"
+              ],
+              "query": [
+                {
+                  "key": "studentId",
+                  "value": "{{studentId}}"
+                }
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles."
+          },
+          "response": []
+        },
+        {
+          "name": "Annuler mon inscription",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/practical-registrations/{{registrationId}}/cancellations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "practical-registrations",
+                "{{registrationId}}",
+                "cancellations"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles."
+          },
+          "response": []
+        },
+        {
+          "name": "Annuler une session (version à actualiser)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/practical-sessions/{{sessionId}}/cancellations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "practical-sessions",
+                "{{sessionId}}",
+                "cancellations"
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{version}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Export calendrier",
+      "item": [
+        {
+          "name": "Télécharger mon calendrier ICS",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "text/calendar"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/planning/calendar.ics?start={{calendarStart}}&end={{calendarEnd}}&studentId={{studentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "planning",
+                "calendar.ics"
+              ],
+              "query": [
+                {
+                  "key": "start",
+                  "value": "{{calendarStart}}"
+                },
+                {
+                  "key": "end",
+                  "value": "{{calendarEnd}}"
+                },
+                {
+                  "key": "studentId",
+                  "value": "{{studentId}}"
+                }
+              ]
+            },
+            "description": "Authentification M1 requise. Consulter docs/api/planning-advanced.md pour les droits et règles."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

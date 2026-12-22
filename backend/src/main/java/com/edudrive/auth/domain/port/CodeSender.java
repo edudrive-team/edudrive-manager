@@ -1,0 +1,41 @@
+package com.edudrive.auth.domain.port;
+
+import com.edudrive.auth.domain.model.CodePurpose;
+import java.time.Instant;
+
+/**
+ * Port fourni par M4 (notifications) : remettre un code à usage unique par email ou SMS.
+ *
+ * <ul>
+ *   <li>Appelé après le commit de M1, dans le fil de la requête : rendre la main vite (file
+ *       d'attente en mémoire ou @Async).
+ *   <li>Ne jamais enregistrer ni journaliser {@code code}, y compris dans l'historique des
+ *       notifications ou les tentatives d'envoi.
+ *   <li>Ne pas renvoyer après {@code expiresAt}.
+ *   <li>Une exception est absorbée par M1 : l'utilisateur pourra demander un nouveau code.
+ * </ul>
+ */
+public interface CodeSender {
+  enum Channel {
+    EMAIL,
+    SMS
+  }
+
+  /** destination : email, ou téléphone au format international (+212...). */
+  record CodeMessage(
+      CodePurpose purpose,
+      Channel channel,
+      String destination,
+      String firstName,
+      String code,
+      Instant expiresAt) {
+
+    /** Le code ne doit pas fuiter par un affichage accidentel. */
+    @Override
+    public String toString() {
+      return "CodeMessage[purpose=" + purpose + ", channel=" + channel + "]";
+    }
+  }
+
+  void send(CodeMessage message);
+}
