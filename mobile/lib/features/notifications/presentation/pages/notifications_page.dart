@@ -1,156 +1,122 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/api_client.dart';
+import '../../domain/repositories/notifications_repository.dart';
+import '../../../communication/presentation/widgets/m4_widgets.dart';
 
+/// Affiche les notifications et permet de modifier les préférences.
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key, required this.api});
-  final EduDriveApi api;
+  const NotificationsPage({super.key, required this.api, required this.actor});
+  final NotificationsRepository api;
+  final String actor;
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
 }
 
+/// Actualise le centre après lecture ou modification des préférences.
 class _NotificationsPageState extends State<NotificationsPage> {
-  final userId = TextEditingController();
-  Future<List<dynamic>>? items;
-  bool push = true;
-  bool email = true;
-
-  Future<void> _load() async {
-    if (userId.text.trim().isEmpty) return;
-    try {
-      final response = await widget.api.get(
-        '/api/notifications',
-        query: {'userId': userId.text.trim()},
-      ) as List<dynamic>;
-      final saved = await widget.api.get(
+  int revision = 0;
+  /// Modifie la préférence générale d'un canal.
+  Future<void> preference() async {
+    final ok = await m4Form(
+      context,
+      'preferences',
+      const [
+        M4Field('channel', options: ['PUSH', 'EMAIL']),
+        M4Field('enabled', options: ['true', 'false']),
+      ],
+      (v, _) => widget.api.put(
         '/api/notifications/preferences',
-        query: {'userId': userId.text.trim()},
-      ) as List<dynamic>;
-      final values = <String, bool>{
-        for (final item in saved)
-          if (item is Map) '${item['channel']}': item['enabled'] == true,
-      };
-      if (mounted) {
-        setState(() {
-          items = Future.value(response);
-          push = values['PUSH'] ?? true;
-          email = values['EMAIL'] ?? true;
-        });
-      }
-    } catch (error) {
-      if (mounted) setState(() => items = Future.error(error));
-    }
+        {'channel': v['channel'], 'enabled': v['enabled'] == 'true'},
+        query: {'userId': widget.actor},
+      ),
+    );
+    if (ok && mounted) setState(() => revision++);
   }
 
-  Future<void> _savePreference(String channel, bool enabled) async {
-    if (userId.text.trim().isEmpty) return;
-    final messenger = ScaffoldMessenger.of(context);
+  /// Modifie la préférence d'un canal pour un type d'événement.
+  /// Une préférence par type complète le choix général du canal.
+  Future<void> typePreference() async {
+    final ok = await m4Form(
+      context,
+      'typePreferences',
+      const [
+        M4Field('eventType'),
+        M4Field('channel', options: ['PUSH', 'EMAIL']),
+        M4Field('enabled', options: ['true', 'false']),
+      ],
+      (v, _) => widget.api.put(
+        '/api/notifications/preferences/types',
+        {
+          'eventType': v['eventType'].toString().toUpperCase(),
+          'channel': v['channel'],
+          'enabled': v['enabled'] == 'true',
+        },
+        query: {'userId': widget.actor},
+      ),
+    );
+    if (ok && mounted) setState(() => revision++);
+  }
+
+  /// Marque une notification comme lue puis actualise la liste.
+  Future<void> read(String id) async {
     try {
-      await widget.api.put(
-        '/api/notifications/preferences',
-        {'channel': channel, 'enabled': enabled},
-        query: {'userId': userId.text.trim()},
+      await widget.api.post(
+        '/api/notifications/' + id + '/read',
+        {},
+        query: {'userId': widget.actor},
       );
-    } catch (error) {
-      if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(content: Text('Préférence non enregistrée : $error')),
-        );
-      }
+      if (mounted) setState(() => revision++);
+    } catch (e) {
+      if (mounted)
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(16),
+  Widget build(BuildContext context) => Column(
     children: [
-      TextField(
-        controller: userId,
-        decoration: InputDecoration(
-          labelText: 'Identifiant utilisateur',
-          suffixIcon: IconButton(
-            onPressed: _load,
+      Wrap(
+        children: [
+          TextButton(
+            onPressed: preference,
+            child: Text(m4t(context, 'preferences')),
+          ),
+          TextButton(
+            onPressed: typePreference,
+            child: Text(m4t(context, 'typePreferences')),
+          ),
+          IconButton(
+            onPressed: () => setState(() => revision++),
             icon: const Icon(Icons.refresh),
+          ),
+        ],
+      ),
+      Expanded(
+        child: M4List(
+          load: () =>
+              widget.api.get('/api/notifications', {'userId': widget.actor}),
+          revision: revision,
+          row: (n) => Card(
+            child: ListTile(
+              leading: Icon(
+                n['readAt'] == null
+                    ? Icons.notifications_active
+                    : Icons.notifications_none,
+              ),
+              title: Text(n['title'].toString()),
+              subtitle: Text(n['body'].toString()),
+              trailing: n['readAt'] == null
+                  ? IconButton(
+                      tooltip: m4t(context, 'read'),
+                      onPressed: () => read(n['id'].toString()),
+                      icon: const Icon(Icons.done),
+                    )
+                  : null,
+            ),
           ),
         ),
       ),
-      const SizedBox(height: 8),
-      SwitchListTile(
-        title: const Text('Notifications push'),
-        value: push,
-        onChanged: (value) {
-          setState(() => push = value);
-          _savePreference('PUSH', value);
-        },
-      ),
-      SwitchListTile(
-        title: const Text('Notifications email'),
-        value: email,
-        onChanged: (value) {
-          setState(() => email = value);
-          _savePreference('EMAIL', value);
-        },
-      ),
-      const Divider(),
-      if (items == null)
-        const Text(
-          'Saisissez votre identifiant pour afficher le centre de notifications.',
-        )
-      else
-        FutureBuilder<List<dynamic>>(
-          future: items,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (snapshot.hasError) {
-              return Text('API indisponible : ${snapshot.error}');
-            }
-            final notifications = snapshot.data ?? [];
-            if (notifications.isEmpty) {
-              return const Text('Aucune notification.');
-            }
-            return Column(
-              children: notifications.map((value) {
-                final n = Map<String, dynamic>.from(value as Map);
-                return Card(
-                  child: ListTile(
-                    leading: Icon(
-                      n['readAt'] == null
-                          ? Icons.markunread
-                          : Icons.drafts_outlined,
-                    ),
-                    title: Text('${n['title']}'),
-                    subtitle: Text('${n['body']}'),
-                    onTap: n['readAt'] == null
-                        ? () async {
-                            final messenger = ScaffoldMessenger.of(context);
-                            try {
-                              await widget.api.post(
-                                '/api/notifications/${n['id']}/read',
-                                {},
-                                query: {'userId': userId.text.trim()},
-                              );
-                              await _load();
-                            } catch (error) {
-                              if (mounted) {
-                                messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Notification non mise à jour : $error',
-                                    ),
-                                  ),
-                                );
-                              }
-                            }
-                          }
-                        : null,
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
     ],
   );
 }

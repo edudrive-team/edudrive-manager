@@ -1,0 +1,33 @@
+# Compile et exécute les tests Java et Flutter de M4.
+name: Vérifications M4
+on:
+  push:
+    branches: [develop, 'feature/fleet-*']
+  pull_request:
+    branches: [develop, main]
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Compiler et tester M4
+        run: mvn -B -f backend/pom.xml '-Dtest=M4*Test' test
+  mobile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.1'
+          channel: stable
+      - name: Installer les dépendances
+        working-directory: mobile
+        run: flutter pub get
+      - name: Tester M4
+        working-directory: mobile
+        run: flutter test test/features/m4
