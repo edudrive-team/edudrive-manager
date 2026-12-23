@@ -1,0 +1,88 @@
+package com.edudrive.users.application.service;
+
+import com.edudrive.security.ApiException;
+import com.edudrive.users.domain.model.LoginGuard;
+import com.edudrive.users.domain.model.PasswordPolicy;
+import com.edudrive.users.domain.model.UserAccount;
+import com.edudrive.users.domain.model.UserRole;
+import com.edudrive.users.domain.model.UserStatus;
+import com.edudrive.users.domain.port.StudentProfiles;
+import com.edudrive.users.domain.port.UserAccounts;
+import java.util.UUID;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Création des comptes élèves, commune à l'inscription en ligne et au guichet. */
+@Service
+public class StudentAccountService {
+  /** email ou phone peut être null, pas les deux ; passwordHash est déjà haché. */
+  public record NewStudent(
+      String email,
+      String phone,
+      String passwordHash,
+      String firstName,
+      String lastName,
+      String licenseCategory) {}
+
+  private final UserAccounts users;
+  private final StudentProfiles profiles;
+  private final PasswordEncoder passwords;
+
+  public StudentAccountService(
+      UserAccounts users, StudentProfiles profiles, PasswordEncoder passwords) {
+    this.users = users;
+    this.profiles = profiles;
+    this.passwords = passwords;
+  }
+
+  /** À appeler hors transaction : le calcul BCrypt est volontairement lent. */
+  public String checkAndHash(String password) {
+    var missing = PasswordPolicy.violations(password);
+    if (!missing.isEmpty())
+      throw new ApiException(
+          ApiException.Kind.INVALID,
+          "WEAK_PASSWORD",
+          "Mot de passe trop faible. Il manque : " + String.join(", ", missing) + ".");
+    return passwords.encode(password);
+  }
+
+  public void requireCategory(String licenseCategory) {
+    if (!profiles.isCategoryOffered(licenseCategory))
+      throw new ApiException(
+          ApiException.Kind.INVALID, "UNKNOWN_CATEGORY", "Catégorie de permis non proposée.");
+  }
+
+  /**
+   * @param status PENDING pour une inscription en ligne (code à saisir), ACTIVE pour une inscription
+   *     au guichet, où le secrétariat a vérifié l'identité
+   */
+  @Transactional
+  public UserAccount create(NewStudent student, UserStatus status) {
+    if (status != UserStatus.PENDING && status != UserStatus.ACTIVE)
+      throw new IllegalArgumentException("Statut initial impossible : " + status);
+    var account =
+        new UserAccount(
+            UUID.randomUUID(),
+            student.email(),
+            student.phone(),
+            student.passwordHash(),
+            student.firstName().trim(),
+            student.lastName().trim(),
+            UserRole.STUDENT,
+            status,
+            LoginGuard.CLEAR,
+            0);
+    users.create(account);
+    profiles.save(account.id(), student.licenseCategory());
+    return account;
+  }
+
+  /** Une nouvelle inscription remplace celle qui n'a jamais été activée. */
+  @Transactional
+  public void replacePending(UUID id, NewStudent student) {
+    users.updatePending(
+        id, student.passwordHash(), student.firstName().trim(), student.lastName().trim());
+    profiles.save(id, student.licenseCategory());
+  }
+}

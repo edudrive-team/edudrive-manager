@@ -1,0 +1,56 @@
+import '../entities/login_outcome.dart';
+import '../entities/my_profile.dart';
+import '../entities/session.dart';
+
+/// Authentification et compte de l'utilisateur connecté (M1).
+abstract interface class AuthRepository {
+  /// Session enregistrée sur l'appareil, ou null.
+  Future<Session?> currentSession();
+
+  /// Émet la nouvelle session après connexion ou renouvellement, et null après déconnexion
+  /// ou session expirée (refresh refusé) : la présentation revient alors à l'écran de connexion.
+  Stream<Session?> get sessionChanges;
+
+  Future<LoginOutcome> login({required String identifier, required String password});
+
+  /// Administrateur : code TOTP à 6 chiffres ou code de secours (`ABCD-EF23`).
+  Future<Session> verifySecondFactor({required String challengeToken, required String code});
+
+  Future<TotpEnrollment> startTotpEnrollment({required String challengeToken});
+
+  /// TOTP activé côté serveur ; la session renvoyée n'est **pas encore ouverte** : l'appelant
+  /// montre d'abord les codes de secours, puis appelle [openEnrolledSession].
+  Future<EnrollmentCompleted> confirmTotpEnrollment({required String challengeToken, required String code});
+
+  /// Ouvre la session obtenue par [confirmTotpEnrollment] (enregistrée et annoncée).
+  Future<Session> openEnrolledSession(Session session);
+
+  Future<void> logout();
+
+  Future<void> register({
+    required String identifier,
+    required String password,
+    required String firstName,
+    required String lastName,
+    required String licenseCategory,
+  });
+
+  Future<Session> activate({required String identifier, required String code, required String password});
+
+  Future<void> resendActivationCode({required String identifier});
+
+  Future<void> requestPasswordReset({required String identifier});
+
+  Future<void> confirmPasswordReset({required String identifier, required String code, required String newPassword});
+
+  Future<void> changePassword({required String currentPassword, required String newPassword});
+
+  Future<MyProfile> myProfile();
+
+  Future<MyProfile> updateMyProfile({required int expectedVersion, required String firstName, required String lastName});
+
+  Future<TotpStatus> totpStatus();
+
+  /// Nouveaux codes de secours (code TOTP exigé) ; les anciens ne valent plus.
+  Future<List<String>> regenerateRecoveryCodes({required String code});
+}
