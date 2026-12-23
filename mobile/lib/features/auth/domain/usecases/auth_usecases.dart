@@ -1,0 +1,160 @@
+import '../entities/failure.dart';
+import '../entities/login_outcome.dart';
+import '../entities/my_profile.dart';
+import '../entities/session.dart';
+import '../repositories/auth_repository.dart';
+
+/// Connexion par email ou téléphone. Un admin reçoit [SecondFactorRequired].
+class Login {
+  const Login(this._repository);
+  final AuthRepository _repository;
+
+  Future<LoginOutcome> call({required String identifier, required String password}) {
+    final id = identifier.trim();
+    if (id.isEmpty || password.isEmpty) {
+      throw const DomainFailure(code: 'MISSING_CREDENTIALS', message: 'Identifiant et mot de passe obligatoires.');
+    }
+    return _repository.login(identifier: id, password: password);
+  }
+}
+
+/// Second facteur de l'administrateur.
+class VerifySecondFactor {
+  const VerifySecondFactor(this._repository);
+  final AuthRepository _repository;
+
+  Future<Session> call({required MfaChallenge challenge, required String code}) {
+    if (challenge.step != SecondFactorStep.totp) {
+      throw const DomainFailure(code: 'ENROLLMENT_REQUIRED', message: 'Activez d\'abord la double authentification.');
+    }
+    return _repository.verifySecondFactor(challengeToken: challenge.token, code: code.trim());
+  }
+}
+
+/// Activation du TOTP à la première connexion d'un administrateur.
+class EnrollTotp {
+  const EnrollTotp(this._repository);
+  final AuthRepository _repository;
+
+  Future<TotpEnrollment> start(MfaChallenge challenge) =>
+      _repository.startTotpEnrollment(challengeToken: challenge.token);
+
+  /// Le serveur active le TOTP ; la session reste fermée tant que [finish] n'est pas appelé.
+  Future<EnrollmentCompleted> confirm({required MfaChallenge challenge, required String code}) {
+    final digits = code.replaceAll(RegExp(r'\s'), '');
+    if (!RegExp(r'^\d{6}$').hasMatch(digits)) {
+      throw const DomainFailure(code: 'INVALID_TOTP_FORMAT', message: 'Le code comporte 6 chiffres.');
+    }
+    return _repository.confirmTotpEnrollment(challengeToken: challenge.token, code: digits);
+  }
+
+  /// Après affichage des codes de secours : ouvre la session de l'administrateur.
+  Future<Session> finish(EnrollmentCompleted completed) => _repository.openEnrolledSession(completed.session);
+}
+
+class Logout {
+  const Logout(this._repository);
+  final AuthRepository _repository;
+
+  Future<void> call() => _repository.logout();
+}
+
+/// Session enregistrée au démarrage de l'application.
+class RestoreSession {
+  const RestoreSession(this._repository);
+  final AuthRepository _repository;
+
+  Future<Session?> call() => _repository.currentSession();
+}
+
+/// Inscription en ligne d'un élève, puis activation avec le code reçu.
+class RegisterStudent {
+  const RegisterStudent(this._repository);
+  final AuthRepository _repository;
+
+  Future<void> call({
+    required String identifier,
+    required String password,
+    required String firstName,
+    required String lastName,
+    required String licenseCategory,
+  }) {
+    final problems = passwordProblems(password);
+    if (problems.isNotEmpty) {
+      throw DomainFailure(code: 'WEAK_PASSWORD', message: 'Mot de passe : ${problems.join(', ')}.');
+    }
+    return _repository.register(
+      identifier: identifier.trim(),
+      password: password,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      licenseCategory: licenseCategory,
+    );
+  }
+}
+
+class ActivateAccount {
+  const ActivateAccount(this._repository);
+  final AuthRepository _repository;
+
+  Future<Session> call({required String identifier, required String code, required String password}) =>
+      _repository.activate(identifier: identifier.trim(), code: code.trim(), password: password);
+
+  Future<void> resendCode(String identifier) => _repository.resendActivationCode(identifier: identifier.trim());
+}
+
+class ResetPassword {
+  const ResetPassword(this._repository);
+  final AuthRepository _repository;
+
+  Future<void> request(String identifier) => _repository.requestPasswordReset(identifier: identifier.trim());
+
+  Future<void> confirm({required String identifier, required String code, required String newPassword}) {
+    final problems = passwordProblems(newPassword);
+    if (problems.isNotEmpty) {
+      throw DomainFailure(code: 'WEAK_PASSWORD', message: 'Mot de passe : ${problems.join(', ')}.');
+    }
+    return _repository.confirmPasswordReset(identifier: identifier.trim(), code: code.trim(), newPassword: newPassword);
+  }
+}
+
+class ChangePassword {
+  const ChangePassword(this._repository);
+  final AuthRepository _repository;
+
+  Future<void> call({required String currentPassword, required String newPassword}) {
+    final problems = passwordProblems(newPassword);
+    if (problems.isNotEmpty) {
+      throw DomainFailure(code: 'WEAK_PASSWORD', message: 'Mot de passe : ${problems.join(', ')}.');
+    }
+    return _repository.changePassword(currentPassword: currentPassword, newPassword: newPassword);
+  }
+}
+
+class GetMyProfile {
+  const GetMyProfile(this._repository);
+  final AuthRepository _repository;
+
+  Future<MyProfile> call() => _repository.myProfile();
+}
+
+class UpdateMyProfile {
+  const UpdateMyProfile(this._repository);
+  final AuthRepository _repository;
+
+  Future<MyProfile> call(MyProfile current, {required String firstName, required String lastName}) =>
+      _repository.updateMyProfile(
+          expectedVersion: current.version, firstName: firstName.trim(), lastName: lastName.trim());
+}
+
+/// Mêmes règles que le serveur (PasswordPolicy) : un retour immédiat, le serveur reste l'arbitre.
+List<String> passwordProblems(String password) {
+  final problems = <String>[];
+  if (password.runes.length < 8) problems.add('8 caractères minimum');
+  if (!password.runes.any((r) => String.fromCharCode(r) != String.fromCharCode(r).toLowerCase())) {
+    problems.add('une majuscule');
+  }
+  if (!RegExp(r'\d').hasMatch(password)) problems.add('un chiffre');
+  if (!RegExp(r'[^\p{L}\p{N}\s]', unicode: true).hasMatch(password)) problems.add('un caractère spécial');
+  return problems;
+}

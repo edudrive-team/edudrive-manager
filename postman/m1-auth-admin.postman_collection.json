@@ -669,7 +669,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/api/v1/admin/students?query=sa&page=0&size=20",
+              "raw": "{{baseUrl}}/api/v1/admin/students?q=sa&page=0&size=20",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -681,7 +681,7 @@
               ],
               "query": [
                 {
-                  "key": "query",
+                  "key": "q",
                   "value": "sa"
                 },
                 {
@@ -695,7 +695,22 @@
               ]
             }
           },
-          "event": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 et liste filtrée par q', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  const items = pm.response.json().items;",
+                  "  pm.expect(items.map(s => s.firstName)).to.include('Salma');",
+                  "  items.forEach(s => pm.expect([s.firstName, s.lastName, s.email || '', s.phone || ''].join(' ').toLowerCase()).to.include('sa'));",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Inscrire un élève au guichet (compte actif)",
@@ -818,6 +833,48 @@
             }
           },
           "event": []
+        },
+        {
+          "name": "Moniteurs actifs habilités (catégorie A)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instructors?licenseCategory=A",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instructors"
+              ],
+              "query": [
+                {
+                  "key": "licenseCategory",
+                  "value": "A"
+                }
+              ]
+            },
+            "description": "Personnel : tous les moniteurs actifs, filtrables par catégorie."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Moniteurs habilités A, sans coordonnées', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.response.json().forEach(i => {",
+                  "    pm.expect(Object.keys(i)).to.eql(['id', 'firstName', 'lastName', 'categories']);",
+                  "    pm.expect(i.categories).to.include('A');",
+                  "  });",
+                  "});"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Dossier de Salma (consultation tracée)",
@@ -1314,6 +1371,43 @@
             }
           },
           "event": []
+        },
+        {
+          "name": "Moniteurs de ma catégorie",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/instructors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "instructors"
+              ]
+            },
+            "description": "Élève en formation : seulement les moniteurs actifs habilités pour sa catégorie, sans email ni téléphone."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Moniteurs habilités B, sans coordonnées', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.response.json().forEach(i => {",
+                  "    pm.expect(Object.keys(i)).to.eql(['id', 'firstName', 'lastName', 'categories']);",
+                  "    pm.expect(i.categories).to.include('B');",
+                  "  });",
+                  "});",
+                  "pm.test('Karim (B) proposé', () => pm.expect(pm.response.json().map(i => i.firstName)).to.include('Karim'));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Mes pièces justificatives",
