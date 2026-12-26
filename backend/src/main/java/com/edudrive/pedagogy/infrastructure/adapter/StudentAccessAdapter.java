@@ -8,7 +8,7 @@ import com.edudrive.users.domain.port.*;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
-@Component
+@Component("pedagogyStudentAccessAdapter")
 public class StudentAccessAdapter implements StudentAccessPort {
     private final UserAccounts users;
     private final StudentProfiles profiles;
