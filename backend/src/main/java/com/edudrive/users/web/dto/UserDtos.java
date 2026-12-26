@@ -79,6 +79,15 @@ public final class UserDtos {
     }
   }
 
+  /** Moniteur vu par un élève : jamais d'email ni de téléphone. */
+  public record InstructorView(
+      UUID id, String firstName, String lastName, SortedSet<String> categories) {
+    public static InstructorView of(StaffRecord r) {
+      var a = r.account();
+      return new InstructorView(a.id(), a.firstName(), a.lastName(), r.categories());
+    }
+  }
+
   public record StaffView(
       UUID id,
       UserRole role,

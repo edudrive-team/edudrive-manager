@@ -78,6 +78,10 @@ public class SecurityConfig {
                     .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
                     .requestMatchers("/api/v1/me/**", "/api/v1/users/**")
                     .authenticated()
+                    // Élèves en formation et personnel ; le statut de l'élève est vérifié par le
+                    // service (403 STUDENT_NOT_ACTIVE).
+                    .requestMatchers(HttpMethod.GET, "/api/v1/instructors")
+                    .authenticated()
                     // Les modules de M2 renvoient eux-mêmes 401/403 ; Swagger reste public.
                     .anyRequest()
                     .permitAll())

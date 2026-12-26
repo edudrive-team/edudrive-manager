@@ -6,12 +6,16 @@ import static com.edudrive.booking.domain.port.StudentAccess.Permission.*;
 
 import com.edudrive.booking.domain.model.*;
 import com.edudrive.booking.domain.port.*;
+import com.edudrive.planning.application.service.PlanningFacts;
 import com.edudrive.planning.application.service.PlanningService;
+import com.edudrive.planning.domain.port.AdvancedPlanningRepository;
+import com.edudrive.planning.domain.port.ReleasedSlots;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.*;
 import java.util.*;
 import java.util.function.UnaryOperator;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +30,10 @@ public class BookingService implements LessonLifecycle, VehicleUnavailabilityLis
   private final BookingJournal journal;
   private final IntegrationGateway integrations;
   private final BookingPolicy policy;
+  private final AdvancedPlanningRepository advanced;
+  private final PlanningFacts facts;
+  private final ReleasedSlots releases;
+  private final boolean flashEnabled;
 
   public BookingService(
       LessonRepository l,
@@ -35,7 +43,11 @@ public class BookingService implements LessonLifecycle, VehicleUnavailabilityLis
       ResourceLocks r,
       BookingJournal j,
       IntegrationGateway i,
-      BookingPolicy b) {
+      BookingPolicy b,
+      AdvancedPlanningRepository advanced,
+      PlanningFacts facts,
+      ReleasedSlots releases,
+      @Value("${edudrive.planning.flash-short-notice-enabled:true}") boolean flashEnabled) {
     lessons = l;
     types = t;
     planning = p;
@@ -44,6 +56,10 @@ public class BookingService implements LessonLifecycle, VehicleUnavailabilityLis
     journal = j;
     integrations = i;
     policy = b;
+    this.advanced = advanced;
+    this.facts = facts;
+    this.releases = releases;
+    this.flashEnabled = flashEnabled;
   }
 
   private String fingerprint(Object... values) {
@@ -80,6 +96,7 @@ public class BookingService implements LessonLifecycle, VehicleUnavailabilityLis
     var saved = lessons.save(lesson);
     journal.recordCommand(command, actor, fp, saved.getId());
     journal.recordEvent(saved, eventType, policy.now());
+    releases.record(actor, saved);
     return saved;
   }
 
@@ -114,12 +131,32 @@ public class BookingService implements LessonLifecycle, VehicleUnavailabilityLis
       UUID vehicle,
       boolean confirm,
       boolean overdraft) {
+    return createInternal(
+        actor, command, typeId, student, start, instructor, vehicle, confirm, overdraft, null);
+  }
+
+  private Lesson createInternal(
+      UUID actor,
+      UUID command,
+      UUID typeId,
+      UUID student,
+      OffsetDateTime start,
+      UUID instructor,
+      UUID vehicle,
+      boolean confirm,
+      boolean overdraft,
+      UUID flashId) {
     integrations.permit(actor, REQUEST_LESSON, student, instructor);
     if (confirm) integrations.permit(actor, CONFIRM_LESSON, student, instructor);
-    var fp = fingerprint("CREATE", typeId, student, start, instructor, vehicle, confirm, overdraft);
+    var fp =
+        flashId == null
+            ? fingerprint("CREATE", typeId, student, start, instructor, vehicle, confirm, overdraft)
+            : fingerprint("FLASH", flashId, typeId, student, start, instructor, vehicle);
     var existing = replay(actor, command, fp);
     if (existing.isPresent()) return existing.get();
-    policy.requireNotice(start);
+    if (flashId == null) policy.requireNotice(start);
+    else if (!start.isAfter(policy.now()))
+      throw BookingException.invalid("Le créneau flash a déjà commencé.");
     var type = types.require(typeId);
     integrations.students().requireEligibleStudent(actor, student, type.getLicenseCategory());
     var lesson =
@@ -141,6 +178,71 @@ public class BookingService implements LessonLifecycle, VehicleUnavailabilityLis
       lesson = lesson.transition(CONFIRMED, policy.now());
     }
     return record(actor, command, fp, lesson, confirm ? "LessonConfirmed" : "LessonRequested");
+  }
+
+  /**
+   * Seule cette entrée contrôlée peut déroger au préavis ; aucun paramètre REST de contournement.
+   */
+  public Lesson claimFlash(
+      UUID actor, UUID command, UUID flashId, UUID student, boolean acceptShortNotice) {
+    integrations.permit(actor, CONFIRM_LESSON, student, null);
+    locks.lock("command:" + command);
+    var f =
+        advanced.flash(flashId, true).orElseThrow(() -> BookingException.missing("Créneau flash"));
+    String fp =
+        fingerprint(
+            "FLASH",
+            flashId,
+            f.lessonTypeId(),
+            student,
+            f.startTime(),
+            f.instructorId(),
+            f.vehicleId());
+    if (!flashEnabled)
+      throw BookingException.conflict(
+          "FLASH_DISABLED", "L'exception de préavis flash est désactivée.");
+    if (!acceptShortNotice)
+      throw BookingException.invalid("L'acceptation explicite du délai court est obligatoire.");
+    var previous = replay(actor, command, fp);
+    if (previous.isPresent()) return previous.get();
+    var now = policy.now();
+    if (!f.status().equals("OPEN") || !now.isBefore(f.expiresAt()))
+      throw BookingException.conflict("FLASH_CLOSED", "Cette offre est expirée ou déjà attribuée.");
+    var invitation =
+        advanced.invitations(flashId).stream()
+            .filter(
+                i ->
+                    i.studentId().equals(student)
+                        && !now.isBefore(i.opensAt())
+                        && now.isBefore(i.expiresAt()))
+            .findFirst()
+            .orElseThrow(
+                () ->
+                    BookingException.conflict(
+                        "NOT_YOUR_TURN", "Aucune invitation active pour cet élève."));
+    locks.lock("wait-entry:" + invitation.waitId());
+    var entry = advanced.waitEntry(invitation.waitId()).orElseThrow();
+    if (!entry.status().equals("ACTIVE"))
+      throw BookingException.conflict(
+          "WAITLIST_INACTIVE", "L'inscription en attente n'est plus active.");
+    // Disponibilités, flotte, permis, forfait et exclusions SQL sont revérifiés dans la
+    // transaction.
+    var lesson =
+        createInternal(
+            actor,
+            command,
+            f.lessonTypeId(),
+            student,
+            f.startTime(),
+            f.instructorId(),
+            f.vehicleId(),
+            true,
+            false,
+            flashId);
+    advanced.flashStatus(flashId, "CLAIMED", lesson.getId());
+    advanced.waitStatus(entry.id(), "FULFILLED");
+    facts.record(flashId, "FlashClaimed", f.version() + 1, student, f.instructorId());
+    return lesson;
   }
 
   public Lesson schedule(

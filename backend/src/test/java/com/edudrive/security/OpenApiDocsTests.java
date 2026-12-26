@@ -40,7 +40,7 @@ class OpenApiDocsTests extends PostgresTestSupport {
         "/api/v1/auth/refresh", "/api/v1/me", "/api/v1/me/package", "/api/v1/me/personal-data",
         "/api/v1/me/erasure-request", "/api/v1/admin/students", "/api/v1/admin/staff",
         "/api/v1/admin/packages", "/api/v1/admin/audit-logs", "/api/v1/admin/settings",
-        "/api/v1/admin/erasure-requests/{id}/approve", "/api/v1/school");
+        "/api/v1/admin/erasure-requests/{id}/approve", "/api/v1/school", "/api/v1/instructors");
   }
 
   @Test
@@ -50,7 +50,7 @@ class OpenApiDocsTests extends PostgresTestSupport {
     List<String> missing = new ArrayList<>();
     docs.get("paths").fields().forEachRemaining(path -> {
       String p = path.getKey();
-      boolean isProtected = p.startsWith("/api/v1/admin/") || p.startsWith("/api/v1/me") || p.startsWith("/api/v1/users/");
+      boolean isProtected = p.startsWith("/api/v1/admin/") || p.startsWith("/api/v1/me") || p.startsWith("/api/v1/users/") || p.equals("/api/v1/instructors");
       if (!isProtected) return;
       path.getValue().fields().forEachRemaining(op -> {
         if (!op.getValue().path("security").toString().contains("bearerAuth")) missing.add(op.getKey() + " " + p);

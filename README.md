@@ -171,3 +171,11 @@ Pour arrêter PostgreSQL, exécuter `docker compose stop postgres` depuis la rac
 Le module M2 fournit désormais les leçons, disponibilités, congés, réservations, calendriers et arbitrages. Les contrats M1/M4, les hypothèses, les endpoints et la collection Postman sont décrits dans [la documentation planning-core](docs/api/planning-core.md).
 
 Les tests métier utilisent une base PostgreSQL distincte `edudrive_test`. Avant `mvnw.cmd verify`, définir `DB_URL` vers cette base comme indiqué dans cette documentation. Les fournisseurs métier et l’authentification M1/M4 restent à raccorder : sans eux, le serveur démarre mais refuse explicitement les opérations concernées en HTTP 503.
+
+## Back-end avancé M2
+
+Suggestions explicables, replanification assistée, liste d’attente, cohortes flash, WebSocket privé, export ICS et sessions pratiques sont décrits dans [planning-advanced](docs/api/planning-advanced.md). Cette documentation précise les API, les migrations, les réglages et les contrats M1/M3/M4. La [collection Postman avancée](postman/planning-advanced.postman_collection.json) complète celle du socle.
+
+## Application Flutter M2
+
+Le socle mobile de M4 est réutilisé avec les fonctionnalités de réservation et de planification M2. Voir [la documentation mobile](docs/mobile/planning-mobile.md) pour les écrans, les contrats M1/M3/M4, les commandes et les limites des API. Les [résultats de validation](docs/mobile/planning-mobile-validation.md) distinguent les interfaces simulées des appels réels au serveur. L’intégration de planning-advanced dans develop reste nécessaire pour la recette avancée.
