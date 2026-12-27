@@ -20,6 +20,8 @@ class _MockExamPageState extends State<MockExamPage> {
   Timer? timer;
   int seconds = 0;
 
+  String mode = 'NORMAL';
+
   Future<void> call(Future<void> Function() action) async {
     if (busy) return;
     setState(() {
@@ -36,8 +38,9 @@ class _MockExamPageState extends State<MockExamPage> {
 
   Future<void> start() => call(() async {
     final api = M2Scope.of(context).api;
-    final data = await api.request('POST', '/api/v1/exams/mock')
-        as Map<String, dynamic>;
+        final data =
+        await api.request('POST', '/api/v1/exams/mock', query: {'mode': mode})
+            as Map<String, dynamic>;
     if (!mounted) return;
     exam = data;
     final end = DateTime.parse(data['expiresAt'] as String);
@@ -90,6 +93,22 @@ class _MockExamPageState extends State<MockExamPage> {
         children: [
           if (error != null) ErrorPanel(error: error!),
           if (busy) const LinearProgressIndicator(),
+                    if (exam == null)
+            DropdownButton<String>(
+              value: mode,
+              items: const [
+                DropdownMenuItem(value: 'NORMAL', child: Text('Examen blanc')),
+                DropdownMenuItem(
+                  value: 'WEAK_THEMES',
+                  child: Text('Mes thèmes faibles'),
+                ),
+                DropdownMenuItem(
+                  value: 'MISSED',
+                  child: Text('Mes questions ratées'),
+                ),
+              ],
+              onChanged: (v) => setState(() => mode = v!),
+            ),
           if (exam == null)
             FilledButton(
               onPressed: busy ? null : start,

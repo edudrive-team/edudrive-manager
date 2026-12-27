@@ -1,5 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'features/pedagogy/presentation/pages/badges_page.dart';
+import 'features/pedagogy/presentation/pages/my_sessions_page.dart';
+import 'features/exams/presentation/pages/driving_page.dart';
+
 
 import 'features/exams/presentation/pages/readiness_page.dart';
 import 'features/exams/presentation/pages/mock_exam_page.dart';
@@ -294,6 +298,45 @@ class _PlanningShellState extends State<_PlanningShell> {
                     );
                   },
                 ),
+
+
+
+              if (d.session.studentId != null ||
+                  d.session.instructorId != null)
+                ListTile(
+                  title: const Text('Mes séances'),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => const MySessionsPage(),
+                    ),
+                  ),
+                ),
+              if (d.session.studentId != null) ...[
+                ListTile(
+                  title: const Text('Mes badges'),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          BadgesPage(studentId: d.session.studentId!),
+                    ),
+                  ),
+                ),
+                ListTile(
+                  title: const Text('Mes examens de conduite'),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          DrivingPage(studentId: d.session.studentId!),
+                    ),
+                  ),
+                ),
+              ],
+
+
+
               for (final path in planningPaths.keys)
                 if (planningRouteAllowed(d.session, path))
                   ListTile(
