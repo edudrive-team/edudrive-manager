@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/offline_queue.dart';
+import '../../../../core/errors/api_failure.dart';
+import '../widgets/comment_tools.dart';
 import '../../../../core/config/m2_dependencies.dart';
 import '../../../../core/widgets/async_panel.dart';
 
@@ -28,37 +31,47 @@ class _AssessmentPageState extends State<AssessmentPage> {
   Object? error;
   bool busy = false;
 
-  Future<void> save() async {
-    final api = M2Scope.of(context).api;
-    setState(() {
-      busy = true;
-      error = null;
-    });
-    try {
-      await api.request(
-        'POST',
-        '/api/v1/pedagogy/assessments',
-        body: {
-          'lessonId': widget.lessonId,
-          'studentId': widget.studentId,
-          'comment': comment.text.trim(),
-          'items': [
-            for (final e in levels.entries)
-              {'competencyId': e.key, 'level': e.value},
-          ],
-        },
-      );
+ 
+Future<void> save() async {
+  final api = M2Scope.of(context).api;
+  final actorId = M2Scope.of(context).session.actorId;
+
+  setState(() {
+    busy = true;
+    error = null;
+  });
+
+  final body = <String, dynamic>{
+    'lessonId': widget.lessonId,
+    'studentId': widget.studentId,
+    'comment': comment.text.trim(),
+    'items': [
+      for (final e in levels.entries)
+        {'competencyId': e.key, 'level': e.value},
+    ],
+  };
+
+  try {
+    await api.request(
+      'POST',
+      '/api/v1/pedagogy/assessments',
+      body: body,
+    );
+
+    if (mounted) Navigator.pop(context);
+  } catch (e) {
+    if (e is ApiFailure && e.uncertain) {
+      await OfflineQueue(actorId).add(body);
+
       if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          error = e;
-          busy = false;
-        });
-      }
+    } else if (mounted) {
+      setState(() {
+        error = e;
+        busy = false;
+      });
     }
   }
-
+}
   @override
   void dispose() {
     comment.dispose();
@@ -98,6 +111,7 @@ class _AssessmentPageState extends State<AssessmentPage> {
               maxLines: 3,
               decoration: const InputDecoration(labelText: 'Observations'),
             ),
+            CommentTools(controller: comment),
             if (error != null) ErrorPanel(error: error!),
             FilledButton(
               onPressed: busy || levels.isEmpty ? null : save,

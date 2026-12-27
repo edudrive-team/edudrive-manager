@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../data/offline_queue.dart';
 import '../../../../core/config/m2_dependencies.dart';
 import '../../../../core/widgets/async_panel.dart';
 import '../../../booking/domain/entities/booking_drafts.dart';
@@ -15,7 +16,22 @@ class MySessionsPage extends StatelessWidget {
     final d = M2Scope.of(context);
     final today = d.time.dayStart(d.time.local(d.api.serverNow));
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes séances')),
+      appBar: AppBar(
+  title: const Text('Mes séances'),
+  actions: [
+    IconButton(
+      icon: const Icon(Icons.sync),
+      onPressed: () async {
+        final messenger = ScaffoldMessenger.of(context);
+        final left = await OfflineQueue(d.session.actorId).flush(d.api);
+
+        messenger.showSnackBar(
+          SnackBar(content: Text('En attente : $left')),
+        );
+      },
+    ),
+  ],
+),
       body: AsyncPanel<List<Lesson>>(
         load: () => d.booking.lessons(
           CalendarQuery(

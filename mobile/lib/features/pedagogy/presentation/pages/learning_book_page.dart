@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'charts_page.dart';
+import '../../data/pdf_opener.dart';
 import '../../../../core/config/m2_dependencies.dart';
 import '../../../../core/widgets/async_panel.dart';
 import '../../data/datasources/pedagogy_remote.dart';
@@ -19,6 +21,36 @@ class LearningBookPage extends StatelessWidget {
         builder: (book) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
+                            FilledButton.tonal(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ChartsPage(studentId: studentId),
+              ),
+            ),
+            child: const Text('Voir mes graphiques'),
+          ),
+                              OutlinedButton.icon(
+          icon: const Icon(Icons.picture_as_pdf),
+          label: const Text('Télécharger le livret'),
+          onPressed: () async {
+            try {
+              await openPdf(
+                api,
+                '/api/v1/pedagogy/students/$studentId/book.pdf',
+                'livret.pdf',
+              );
+            } catch (e) {
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Téléchargement impossible'),
+                  ),
+                );
+              }
+            }
+          },
+        ),
             Text('Maîtrise globale : ${(book.mastery * 100).round()} %'),
             const SizedBox(height: 8),
             LinearProgressIndicator(value: book.mastery),

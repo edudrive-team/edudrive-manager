@@ -1,5 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'signature_page.dart';
+import '../widgets/trip_tracker.dart';
+import 'replay_page.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'scan_page.dart';
 import '../../../../core/config/m2_dependencies.dart';
 import '../../../../core/widgets/async_panel.dart';
 import '../../../exams/presentation/pages/driving_page.dart';
@@ -92,18 +97,54 @@ class _SessionPageState extends State<SessionPage> {
           if (busy) const LinearProgressIndicator(),
           if (error != null) ErrorPanel(error: error!),
           if (message != null) Text(message!),
+                        ListTile(
+                title: const Text('Voir le trajet'),
+                onTap: () => open(
+                  ReplayPage(
+                    lessonId: widget.lessonId,
+                    studentId: widget.studentId,
+                  ),
+                ),
+              ),
           if (student) ...[
             FilledButton(
               onPressed: busy ? null : showCode,
               child: const Text('Afficher mon code de présence'),
             ),
-            if (token != null) SelectableText(token!),
+            if (token != null)
+  Center(
+    child: QrImageView(
+      data: token!,
+      size: 220,
+      backgroundColor: Colors.white,
+    ),
+  ),
             SwitchListTile(
               title: const Text('J’autorise le suivi GPS de cette leçon'),
               value: gps,
               onChanged: busy ? null : consent,
             ),
           ] else ...[
+                          TripTracker(
+                lessonId: widget.lessonId,
+                studentId: widget.studentId,
+              ),
+                    OutlinedButton.icon(
+          icon: const Icon(Icons.qr_code_scanner),
+          label: const Text('Scanner'),
+          onPressed: () async {
+            final value = await Navigator.push<String>(
+              context,
+              MaterialPageRoute<String>(
+                builder: (_) => const ScanPage(),
+              ),
+            );
+
+            if (value != null && mounted) {
+              code.text = value;
+            }
+          },
+        ),
             TextField(
               controller: code,
               decoration: const InputDecoration(labelText: 'Code de l’élève'),
@@ -129,6 +170,15 @@ class _SessionPageState extends State<SessionPage> {
                 ),
               ),
             ),
+                          ListTile(
+                title: const Text('Signature et compte rendu'),
+                onTap: () => open(
+                  SignaturePage(
+                    lessonId: widget.lessonId,
+                    studentId: widget.studentId,
+                  ),
+                ),
+              ),
             ListTile(
               title: const Text('Notes privées'),
               onTap: () => open(NotesPage(studentId: widget.studentId)),
