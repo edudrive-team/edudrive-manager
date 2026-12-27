@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'features/pedagogy/presentation/pages/learning_book_page.dart';
 import 'core/config/m2_dependencies.dart';
 import 'core/config/session_bridge.dart';
 import 'core/localization/app_strings.dart';
@@ -247,6 +248,21 @@ class _PlanningShellState extends State<_PlanningShell> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
+                            if (d.session.studentId != null)
+                ListTile(
+                  title: const Text('Mon livret'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => LearningBookPage(
+                          studentId: d.session.studentId!,
+                        ),
+                      ),
+                    );
+                  },
+                ),
               for (final path in planningPaths.keys)
                 if (planningRouteAllowed(d.session, path))
                   ListTile(
