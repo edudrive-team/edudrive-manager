@@ -1,0 +1,173 @@
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/localization/app_strings.dart';
+import '../../../booking/presentation/state/async_controller.dart';
+import '../../domain/entities/failure.dart';
+
+/// Briques communes aux écrans de M1 (auth, forfaits, administration).
+
+/// Clé de traduction pour un refus connu, ou null pour garder le message du serveur.
+///
+/// Les règles du domaine ont des codes stables : on les traduit. Les autres messages sont
+/// rédigés par le serveur et restent dans sa langue.
+String? failureKey(Object? error) {
+  if (error is! DomainFailure) return 'm1.error.unexpected';
+  if (error.isNetwork) return 'm1.error.network';
+  if (error.isForbidden) return 'm1.error.forbidden';
+  if (error.isUnauthenticated) return 'm1.error.session';
+  return switch (error.code) {
+    'CONTACT_REQUIRED' => 'm1.error.contactRequired',
+    'WEAK_PASSWORD' => 'm1.error.weakPassword',
+    'REASON_REQUIRED' => 'm1.error.reasonRequired',
+    'FILE_TOO_LARGE' => 'm1.error.fileTooLarge',
+    'UNSUPPORTED_FILE_TYPE' => 'm1.error.fileType',
+    'EXPIRY_NOT_ALLOWED' => 'm1.error.expiryNotAllowed',
+    'INVALID_TOTP_FORMAT' => 'm1.error.totpFormat',
+    'VALIDATION_FAILED' when error.fields.containsKey('reason') => 'm1.error.reasonMin',
+    'VALIDATION_FAILED' when error.fields.containsKey('minutes') => 'm1.error.adjustZero',
+    'VALIDATION_FAILED' when error.fields.containsKey('newExpiresOn') => 'm1.error.extendAfter',
+    'VALIDATION_FAILED' when error.fields.containsKey('to') => 'm1.error.datesOrder',
+    _ => null,
+  };
+}
+
+/// Message affiché pour un refus ou une panne, dans la langue de l'écran si possible.
+String failureMessage(BuildContext context, Object? error) {
+  final key = failureKey(error);
+  return key != null ? context.t(key) : (error as DomainFailure).message;
+}
+
+/// Durée en minutes entières : « 12 h 30 », « 45 min », « 2 h » (unités traduites par [M1Format]).
+String formatMinutes(int minutes, {String hour = 'h', String minute = 'min'}) {
+  final sign = minutes < 0 ? '−' : '';
+  final m = minutes.abs();
+  if (m < 60) return '$sign$m $minute';
+  final h = m ~/ 60, rest = m % 60;
+  return rest == 0 ? '$sign$h $hour' : '$sign$h $hour ${rest.toString().padLeft(2, '0')}';
+}
+
+/// Mouvement signé : « +2 h », « −1 h 30 ».
+String formatDelta(int minutes, {String hour = 'h', String minute = 'min'}) {
+  final text = formatMinutes(minutes, hour: hour, minute: minute);
+  return minutes > 0 ? '+$text' : text;
+}
+
+extension M1Format on BuildContext {
+  String minutes(int value) => formatMinutes(value, hour: t('m1.unit.h'), minute: t('m1.unit.min'));
+
+  String minutesDelta(int value) => formatDelta(value, hour: t('m1.unit.h'), minute: t('m1.unit.min'));
+}
+
+String formatDate(DateTime date) => DateFormat('dd/MM/yyyy').format(date);
+
+String formatDateTime(DateTime instant) => DateFormat('dd/MM/yyyy HH:mm').format(instant.toLocal());
+
+/// Chargement d'une donnée avec [AsyncController] (même gestion d'état que M2) :
+/// indicateur, message d'erreur avec nouvel essai, puis [builder].
+class M1AsyncView<T> extends StatefulWidget {
+  const M1AsyncView({super.key, required this.load, required this.builder, this.identity = ''});
+
+  final Future<T> Function() load;
+  final Widget Function(BuildContext context, T data, Future<void> Function() reload) builder;
+
+  /// Changer d'identité relance le chargement (ex. autre élève).
+  final Object identity;
+
+  @override
+  State<M1AsyncView<T>> createState() => _M1AsyncViewState<T>();
+}
+
+class _M1AsyncViewState<T> extends State<M1AsyncView<T>> {
+  final controller = AsyncController<T>();
+
+  Future<void> reload() => controller.load(widget.load);
+
+  @override
+  void initState() {
+    super.initState();
+    reload();
+  }
+
+  @override
+  void didUpdateWidget(covariant M1AsyncView<T> old) {
+    super.didUpdateWidget(old);
+    if (old.identity != widget.identity) reload();
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) {
+          // Un rechargement garde l'ancien contenu affiché (RefreshIndicator montre l'attente).
+          if (controller.error != null && !controller.loading) {
+            return FailureView(error: controller.error!, onRetry: reload);
+          }
+          if (controller.loading && controller.data == null) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: CircularProgressIndicator(semanticsLabel: context.t('m1.loading')),
+              ),
+            );
+          }
+          return widget.builder(context, controller.data as T, reload);
+        },
+      );
+}
+
+class FailureView extends StatelessWidget {
+  const FailureView({super.key, required this.error, this.onRetry});
+  final Object error;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.info_outline, size: 32),
+              const SizedBox(height: 12),
+              Text(failureMessage(context, error), textAlign: TextAlign.center),
+              if (onRetry != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: OutlinedButton.icon(
+                    onPressed: onRetry,
+                    icon: const Icon(Icons.refresh),
+                    label: Text(context.t('m1.retry')),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Texte vide centré (« Aucun élève trouvé »...).
+class EmptyView extends StatelessWidget {
+  const EmptyView(this.message, {super.key, this.icon = Icons.inbox_outlined});
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 40, color: Theme.of(context).colorScheme.outline),
+            const SizedBox(height: 12),
+            Text(message, textAlign: TextAlign.center),
+          ],
+        ),
+      );
+}
