@@ -25,7 +25,7 @@ public class ProgressService implements ProgressQuery {
     }
 
     @Override
-    public ProgressSummary summary(Long studentId) {
+    public ProgressSummary summary(UUID studentId) {
         List<Assessment> history =
                 assessments.findByStudentIdOrderByCreatedAt(studentId);
 
@@ -65,9 +65,13 @@ public class ProgressService implements ProgressQuery {
                 ))
                 .toList();
 
+               int total = competencies.findAll().size();
+        double mastery = total == 0 ? 0
+                : latest.values().stream().mapToInt(CompetencyLevel::value).sum() / (4.0 * total);
+
         return new ProgressSummary(
                 studentId, history.size(), global,
-                domainAverages, weak, timeline
+                domainAverages, weak, timeline, mastery
         );
     }
 

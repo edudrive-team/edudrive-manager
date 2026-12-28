@@ -1,5 +1,7 @@
 package com.edudrive.pedagogy.application.service;
 
+import java.util.UUID;
+
 import com.edudrive.pedagogy.application.service.PedagogyException.Type;
 import com.edudrive.pedagogy.domain.model.GeoMath;
 import com.edudrive.pedagogy.domain.model.TrackPoint;
@@ -32,12 +34,12 @@ public class LessonSessionService {
         this.tracks = tracks;
     }
 
-    public String generateQr(Long lessonId, Long studentId) {
+    public String generateQr(UUID lessonId, UUID studentId) {
         checkStudent(lessonId, studentId);
         return qrTokens.create(lessonId, studentId);
     }
 
-    public void start(Long lessonId, Long instructorId, Long studentId,
+    public void start(UUID lessonId, UUID instructorId, UUID studentId,
                       String qrToken, Instant at) {
         checkInstructor(lessonId, instructorId, studentId);
         if (!qrTokens.isValid(qrToken, lessonId, studentId, at)) {
@@ -46,17 +48,17 @@ public class LessonSessionService {
         lifecycle.start(lessonId, instructorId, at);
     }
 
-    public void stop(Long lessonId, Long instructorId, Long studentId, Instant at) {
+    public void stop(UUID lessonId, UUID instructorId, UUID studentId, Instant at) {
         checkInstructor(lessonId, instructorId, studentId);
         lifecycle.stop(lessonId, instructorId, at);
     }
 
-    public void markAbsent(Long lessonId, Long instructorId, Long studentId, Instant at) {
+    public void markAbsent(UUID lessonId, UUID instructorId, UUID studentId, Instant at) {
         checkInstructor(lessonId, instructorId, studentId);
         lifecycle.markAbsent(lessonId, instructorId, at);
     }
 
-    public void recordTrack(Long lessonId, Long instructorId, Long studentId,
+    public void recordTrack(UUID lessonId, UUID instructorId, UUID studentId,
                             List<TrackPoint> points) {
         checkInstructor(lessonId, instructorId, studentId);
         if (!consents.hasGpsConsent(lessonId)) {
@@ -69,19 +71,19 @@ public class LessonSessionService {
     }
 
     @Transactional(readOnly = true)
-    public Replay replay(Long lessonId, Long studentId) {
+    public Replay replay(UUID lessonId, UUID studentId) {
         checkStudent(lessonId, studentId);
         List<TrackPoint> points = tracks.findByLessonId(lessonId);
         return new Replay(points, GeoMath.totalKm(points));
     }
 
-    private void checkInstructor(Long lessonId, Long instructorId, Long studentId) {
+    private void checkInstructor(UUID lessonId, UUID instructorId, UUID studentId) {
         if (!lessons.lessonBelongsTo(lessonId, instructorId, studentId)) {
             throw new PedagogyException(Type.FORBIDDEN, "Leçon non autorisée");
         }
     }
 
-    private void checkStudent(Long lessonId, Long studentId) {
+    private void checkStudent(UUID lessonId, UUID studentId) {
         if (!lessons.lessonBelongsToStudent(lessonId, studentId)) {
             throw new PedagogyException(Type.FORBIDDEN, "Leçon non autorisée");
         }

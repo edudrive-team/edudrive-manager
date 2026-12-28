@@ -1,313 +1,312 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../../core/api_client.dart';
+import '../../domain/repositories/fleet_repository.dart';
+import '../../../communication/presentation/widgets/m4_widgets.dart';
 
+/// Affiche la flotte et les actions disponibles pour chaque véhicule.
 class FleetPage extends StatefulWidget {
   const FleetPage({super.key, required this.api});
-  final EduDriveApi api;
+  final FleetRepository api;
   @override
   State<FleetPage> createState() => _FleetPageState();
 }
 
+/// Recharge les véhicules après une action et présente les formulaires et historiques.
 class _FleetPageState extends State<FleetPage> {
-  late Future<List<dynamic>> vehicles = _load();
-  Future<List<dynamic>> _load() async =>
-      (await widget.api.get('/api/fleet/vehicles') as List<dynamic>);
-  void _refresh() => setState(() => vehicles = _load());
+  int revision = 0;
+  /// Ouvre le formulaire de création puis recharge la flotte.
+  Future<void> create() async {
+    final ok = await m4Form(context, 'add', const [
+      M4Field('registration'),
+      M4Field('make'),
+      M4Field('model'),
+      M4Field('year', number: true),
+      M4Field('licenseCategory', initial: 'B'),
+      M4Field('gearbox', options: ['MANUAL', 'AUTOMATIC']),
+      M4Field(
+        'fuelType',
+        options: ['GASOLINE', 'DIESEL', 'ELECTRIC', 'HYBRID'],
+      ),
+      M4Field('tankCapacityLiters', number: true),
+      M4Field('odometerKm', number: true),
+      M4Field('maintenanceIntervalKm', number: true, initial: '10000'),
+      M4Field('insuranceValidFrom'),
+      M4Field('insuranceValidUntil'),
+      M4Field('inspectionValidUntil'),
+    ], (v, _) => widget.api.post('/api/fleet/vehicles', v));
+    if (ok && mounted) setState(() => revision++);
+  }
 
-  Future<void> _registerVehicle() async {
-    final registration = TextEditingController();
-    final make = TextEditingController();
-    final model = TextEditingController();
-    final year = TextEditingController(text: '${DateTime.now().year}');
-    final values = await showDialog<List<String>>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ajouter un véhicule'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: registration,
-                decoration: const InputDecoration(labelText: 'Immatriculation'),
+  /// Prépare les champs de l'opération choisie et envoie la demande correspondante.
+  Future<void> action(String id, String action) async {
+    // Chaque opération demande ses propres champs.
+    final fields = switch (action) {
+      'reading' => const [
+        M4Field('odometerKm', number: true),
+        M4Field('fuelLiters', number: true),
+      ],
+      'incident' => const [
+        M4Field('description'),
+        M4Field('severity', options: ['LOW', 'MEDIUM', 'HIGH']),
+      ],
+      'insurance' => const [
+        M4Field('insurer'),
+        M4Field('policyNumber'),
+        M4Field('validFrom'),
+        M4Field('validUntil'),
+      ],
+      'inspection' => const [
+        M4Field('inspectedAt'),
+        M4Field('validUntil'),
+        M4Field('result', options: ['PASSED', 'FAILED', 'CONDITIONAL']),
+      ],
+      'repair' => const [
+        M4Field('description'),
+        M4Field('incidentId', optional: true),
+      ],
+      _ => const [
+        M4Field('description'),
+        M4Field('dueDate', optional: true),
+        M4Field('dueOdometerKm', number: true, optional: true),
+      ],
+    };
+    final path = const {
+      'reading': 'readings',
+      'incident': 'incidents',
+      'insurance': 'insurance',
+      'inspection': 'inspections',
+      'repair': 'repairs',
+      'maintenance': 'maintenance',
+    }[action]!;
+    String? incidentId;
+    final ok = await m4Form(context, action, fields, (v, key) async {
+      if (action == 'reading') {
+        v['recordedAt'] = DateTime.now().toUtc().toIso8601String();
+        v['source'] = 'MANUAL';
+      }
+      final result = await widget.api.post(
+        '/api/fleet/vehicles/$id/$path',
+        v,
+        key: action == 'incident' ? key : null,
+      );
+      if (action == 'incident' && result is Map)
+        incidentId = result['id']?.toString();
+      return result;
+    });
+    if (ok && mounted) {
+      setState(() => revision++);
+      // La photo est proposée après l'enregistrement de l'incident.
+      if (action == 'incident' && incidentId != null) {
+        final add = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text(m4t(ctx, 'photo')),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: Text(m4t(ctx, 'cancel')),
               ),
-              TextField(
-                controller: make,
-                decoration: const InputDecoration(labelText: 'Marque'),
-              ),
-              TextField(
-                controller: model,
-                decoration: const InputDecoration(labelText: 'Modèle'),
-              ),
-              TextField(
-                controller: year,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Année'),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: Text(m4t(ctx, 'photo')),
               ),
             ],
           ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, [
-              registration.text,
-              make.text,
-              model.text,
-              year.text,
-            ]),
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
-    );
-    if (values == null || values.any((v) => v.trim().isEmpty) || !mounted) {
-      return;
-    }
-    final expiry = DateTime(
-      DateTime.now().year + 1,
-      DateTime.now().month,
-      DateTime.now().day,
-    ).toIso8601String().substring(0, 10);
-    try {
-      await widget.api.post('/api/fleet/vehicles', {
-        'registration': values[0],
-        'make': values[1],
-        'model': values[2],
-        'year': int.parse(values[3]),
-        'fuelType': 'GASOLINE',
-        'tankCapacityLiters': 60,
-        'odometerKm': 0,
-        'maintenanceIntervalKm': 10000,
-        'insuranceValidFrom': DateTime.now().toIso8601String().substring(0, 10),
-        'insuranceValidUntil': expiry,
-        'inspectionValidUntil': expiry,
-      });
-      _refresh();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Véhicule non enregistré : $error')),
         );
-      }
-    }
-  }
-
-  Future<void> _recordReading(Map<String, dynamic> vehicle) async {
-    final odometer = TextEditingController(text: '${vehicle['odometerKm']}');
-    final fuel = TextEditingController(text: '0');
-    final values = await showDialog<List<String>>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Relevé · ${vehicle['registration']}'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: odometer,
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Kilométrage (km)'),
-            ),
-            TextField(
-              controller: fuel,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(
-                labelText: 'Carburant ajouté (L)',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, [odometer.text, fuel.text]),
-            child: const Text('Enregistrer'),
-          ),
-        ],
-      ),
-    );
-    if (values == null || !mounted) return;
-    try {
-      await widget.api.post('/api/fleet/vehicles/${vehicle['id']}/readings', {
-        'recordedAt': DateTime.now().toUtc().toIso8601String(),
-        'odometerKm': int.parse(values[0]),
-        'fuelLiters': double.parse(values[1]),
-        'source': 'MANUAL',
-      });
-      _refresh();
-    } catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Relevé non enregistré : $error')),
-        );
-      }
-    }
-  }
-
-  Future<void> _report(Map<String, dynamic> vehicle) async {
-    final controller = TextEditingController();
-    final description = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('Signaler ${vehicle['registration']}'),
-        content: TextField(
-          controller: controller,
-          maxLines: 3,
-          decoration: const InputDecoration(labelText: 'Décrire le problème'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, controller.text.trim()),
-            child: const Text('Signaler'),
-          ),
-        ],
-      ),
-    );
-    if (description == null || description.isEmpty || !mounted) return;
-    final key = base64Url.encode(
-      utf8.encode('${vehicle['id']}:${DateTime.now().microsecondsSinceEpoch}'),
-    );
-    try {
-      final created = await widget.api.post(
-        '/api/fleet/vehicles/${vehicle['id']}/incidents',
-        {'description': description},
-        headers: {'Idempotency-Key': key},
-      );
-      if (!mounted) return;
-      final addPhoto = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Ajouter une photo ?'),
-          content: const Text('La photo sera jointe à cet incident.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Plus tard'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Choisir une photo'),
-            ),
-          ],
-        ),
-      );
-      if (addPhoto == true) {
-        try {
-          final photo = await ImagePicker().pickImage(
-            source: ImageSource.gallery,
-            imageQuality: 85,
-          );
-          if (photo != null) {
-            await widget.api.uploadIncidentPhoto(
-              '${vehicle['id']}',
-              '${(created as Map)['id']}',
-              photo,
+        if (add == true && mounted) {
+          try {
+            final image = await ImagePicker().pickImage(
+              source: ImageSource.gallery,
+              imageQuality: 85,
             );
-          }
-        } catch (error) {
-          if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Incident enregistré, photo non ajoutée : $error',
-                ),
-              ),
-            );
+            if (image != null)
+              await widget.api.uploadIncidentPhoto(id, incidentId!, image.path);
+          } catch (e) {
+            if (mounted)
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text(e.toString())));
           }
         }
       }
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Incident enregistré. Véhicule bloqué.'),
+    }
+  }
+
+  /// Affiche les enregistrements du véhicule et les actions de clôture disponibles.
+  Future<void> history(String id, String path) async {
+    try {
+      final data = await widget.api.get(
+        '/api/fleet/vehicles/' + id + '/' + path,
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(m4t(ctx, 'history')),
+          content: SizedBox(
+            width: 450,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                if (data is List)
+                  for (final item in data)
+                    ListTile(
+                      title: Text(item.toString()),
+                      trailing:
+                          ((path == 'maintenance' &&
+                                  item['completedAt'] == null) ||
+                              (path == 'repairs' && item['closedAt'] == null))
+                          ? IconButton(
+                              icon: const Icon(Icons.check),
+                              tooltip: m4t(ctx, 'complete'),
+                              onPressed: () async {
+                                try {
+                                  await widget.api.post(
+                                    '/api/fleet/vehicles/$id/$path/' +
+                                        item['id'].toString() +
+                                        '/complete',
+                                    {},
+                                  );
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  if (mounted) setState(() => revision++);
+                                } catch (e) {
+                                  if (ctx.mounted)
+                                    ScaffoldMessenger.of(ctx).showSnackBar(
+                                      SnackBar(content: Text(e.toString())),
+                                    );
+                                }
+                              },
+                            )
+                          : path == 'incidents' && item['resolvedAt'] == null
+                          ? IconButton(
+                              tooltip: m4t(ctx, 'resolve'),
+                              icon: const Icon(Icons.check),
+                              onPressed: () async {
+                                try {
+                                  await widget.api.post(
+                                    '/api/fleet/vehicles/' +
+                                        id +
+                                        '/incidents/' +
+                                        item['id'].toString() +
+                                        '/resolve',
+                                    {},
+                                  );
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                  if (mounted) setState(() => revision++);
+                                } catch (e) {
+                                  if (ctx.mounted)
+                                    ScaffoldMessenger.of(ctx).showSnackBar(
+                                      SnackBar(content: Text(e.toString())),
+                                    );
+                                }
+                              },
+                            )
+                          : null,
+                    ),
+              ],
+            ),
           ),
-        );
-      }
-      _refresh();
-    } catch (error) {
-      if (mounted) {
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(m4t(ctx, 'cancel')),
+            ),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted)
         ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Échec : $error')));
-      }
+            .showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
   @override
-  Widget build(BuildContext context) => RefreshIndicator(
-    onRefresh: () async => _refresh(),
-    child: FutureBuilder<List<dynamic>>(
-      future: vehicles,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text('API indisponible : ${snapshot.error}'),
+  Widget build(BuildContext context) => Column(
+    children: [
+      Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Wrap(
+          children: [
+            IconButton(
+              tooltip: m4t(context, 'refresh'),
+              onPressed: () => setState(() => revision++),
+              icon: const Icon(Icons.refresh),
+            ),
+            FilledButton.icon(
+              onPressed: create,
+              icon: const Icon(Icons.add),
+              label: Text(m4t(context, 'add')),
+            ),
+          ],
+        ),
+      ),
+      Expanded(
+        child: M4List(
+          load: () => widget.api.get('/api/fleet/vehicles'),
+          revision: revision,
+          row: (v) => Card(
+            child: ListTile(
+              leading: const Icon(Icons.directions_car_outlined),
+              title: Text(
+                v['registration'].toString() +
+                    ' · ' +
+                    v['make'].toString() +
+                    ' ' +
+                    v['model'].toString(),
               ),
-            ],
-          );
-        }
-        final items = snapshot.data ?? [];
-        return ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: items.length + 1,
-          itemBuilder: (context, index) {
-            if (index == 0) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: FilledButton.icon(
-                  onPressed: _registerVehicle,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Ajouter un véhicule'),
-                ),
-              );
-            }
-            final vehicle = Map<String, dynamic>.from(items[index - 1] as Map);
-            final status = '${vehicle['status']}';
-            return Card(
-              child: ListTile(
-                leading: Icon(
-                  status == 'AVAILABLE'
-                      ? Icons.directions_car
-                      : Icons.car_repair,
-                ),
-                title: Text(
-                  '${vehicle['registration']} · ${vehicle['make']} ${vehicle['model']}',
-                ),
-                subtitle: Text(
-                  '$status · ${vehicle['odometerKm']} km · prochain entretien ${vehicle['nextMaintenanceAtKm']} km',
-                ),
-                trailing: IconButton(
-                  tooltip: 'Déclarer un incident',
-                  icon: const Icon(Icons.report_problem_outlined),
-                  onPressed: () => _report(vehicle),
-                ),
-                onTap: () => _recordReading(vehicle),
+              subtitle: Text(
+                v['status'].toString() +
+                    ' · ' +
+                    v['odometerKm'].toString() +
+                    ' km',
               ),
-            );
-          },
-        );
-      },
-    ),
+              trailing: PopupMenuButton<String>(
+                onSelected: (a) {
+                  final id = v['id'].toString();
+                  if (a == 'incidents') {
+                    history(id, 'incidents');
+                  } else if ([
+                    'maintenanceHistory',
+                    'insuranceHistory',
+                    'inspectionHistory',
+                    'repairHistory',
+                  ].contains(a)) {
+                    final path = const {
+                      'maintenanceHistory': 'maintenance',
+                      'insuranceHistory': 'insurance',
+                      'inspectionHistory': 'inspections',
+                      'repairHistory': 'repairs',
+                    }[a]!;
+                    history(id, path);
+                  } else if (a == 'history') {
+                    history(id, 'readings');
+                  } else {
+                    action(id, a);
+                  }
+                },
+                itemBuilder: (_) => [
+                  for (final a in [
+                    'reading',
+                    'incident',
+                    'maintenance',
+                    'incidents',
+                    'history',
+                    'insurance',
+                    'inspection',
+                    'repair',
+                    'maintenanceHistory',
+                    'insuranceHistory',
+                    'inspectionHistory',
+                    'repairHistory',
+                  ])
+                    PopupMenuItem(value: a, child: Text(m4t(context, a))),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
   );
 }

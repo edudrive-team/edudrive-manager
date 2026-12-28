@@ -1,0 +1,13 @@
+package com.edudrive.fleet.infrastructure;
+
+import com.edudrive.fleet.application.port.WeatherPort;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+import java.time.Instant;
+import java.util.Optional;
+
+/** Fournit une météo de démonstration lorsque le profil réel n'est pas actif. */
+@Component @Profile("!weather-live")
+public class SimulatedWeatherAdapter implements WeatherPort {
+    public Optional<WeatherSnapshot> current(String area){return Optional.of(new WeatherSnapshot(area,"CLEAR",22.0,Instant.now()));}
+}

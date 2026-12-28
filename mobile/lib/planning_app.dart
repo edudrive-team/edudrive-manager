@@ -1,3 +1,6 @@
+import 'features/communication/presentation/pages/m4_workspace.dart';
+import 'features/communication/presentation/widgets/m4_widgets.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'core/config/m2_dependencies.dart';
@@ -246,6 +249,21 @@ class _PlanningShellState extends State<_PlanningShell> {
                   d.session.displayName,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.dashboard_outlined),
+                title: Text(m4t(context, 'workspace')),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => M4ManagementPage(
+                        transport: d.api,
+                        actor: d.session.actorId,
+                      ),
+                    ),
+                  );
+                },
               ),
               for (final path in planningPaths.keys)
                 if (planningRouteAllowed(d.session, path))

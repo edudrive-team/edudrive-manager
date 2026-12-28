@@ -1,9 +1,11 @@
 package com.edudrive.pedagogy.domain.port;
 
+import java.util.UUID;
+
 import com.edudrive.pedagogy.domain.model.TrackPoint;
 import java.util.List;
 
 public interface TrackRepositoryPort {
-    void saveAll(Long lessonId, List<TrackPoint> points);
-    List<TrackPoint> findByLessonId(Long lessonId);    // trié par date
+    void saveAll(UUID lessonId, List<TrackPoint> points);
+    List<TrackPoint> findByLessonId(UUID lessonId);    // trié par date
 }
