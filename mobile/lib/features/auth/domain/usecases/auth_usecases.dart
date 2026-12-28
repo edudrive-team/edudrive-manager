@@ -6,6 +6,24 @@ import '../entities/my_profile.dart';
 import '../entities/session.dart';
 import '../repositories/auth_repository.dart';
 
+/// Cas d'usage des écrans ouverts sans session : connexion, inscription, activation, mot de passe.
+class AuthUseCases {
+  AuthUseCases(AuthRepository repository)
+      : login = Login(repository),
+        verifySecondFactor = VerifySecondFactor(repository),
+        enrollTotp = EnrollTotp(repository),
+        registerStudent = RegisterStudent(repository),
+        activateAccount = ActivateAccount(repository),
+        resetPassword = ResetPassword(repository);
+
+  final Login login;
+  final VerifySecondFactor verifySecondFactor;
+  final EnrollTotp enrollTotp;
+  final RegisterStudent registerStudent;
+  final ActivateAccount activateAccount;
+  final ResetPassword resetPassword;
+}
+
 /// Connexion par email ou téléphone. Un admin reçoit [SecondFactorRequired].
 class Login {
   const Login(this._repository);

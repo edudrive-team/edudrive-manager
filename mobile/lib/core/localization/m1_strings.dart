@@ -287,6 +287,18 @@ const m1StringsFr = <String, String>{
   'm1.forgot.intro':
       'Indiquez votre email ou votre téléphone : vous recevrez un code pour choisir un nouveau mot de passe.',
   'm1.forgot.submit': 'Recevoir un code',
+
+  // ---- Connexion ----
+  'm1.login.title': 'Connexion',
+  'm1.login.submit': 'Se connecter',
+  'm1.login.forgot': 'Mot de passe oublié ?',
+  'm1.login.register': 'Créer un compte élève',
+  'm1.login.activate': 'Activer mon compte',
+  'm1.login.totpIntro':
+      'Saisissez le code à 6 chiffres de votre application d’authentification, ou un code de secours.',
+  'm1.login.totpCode': 'Code de vérification',
+  'm1.login.verify': 'Vérifier',
+  'm1.reset.done': 'Mot de passe modifié. Connectez-vous.',
 };
 
 const m1StringsEn = <String, String>{
@@ -548,6 +560,17 @@ const m1StringsEn = <String, String>{
   'm1.forgot.title': 'Forgotten password',
   'm1.forgot.intro': 'Enter your email or phone number: you will receive a code to choose a new password.',
   'm1.forgot.submit': 'Get a code',
+
+  // ---- Connexion ----
+  'm1.login.title': 'Sign in',
+  'm1.login.submit': 'Sign in',
+  'm1.login.forgot': 'Forgotten password?',
+  'm1.login.register': 'Create a student account',
+  'm1.login.activate': 'Activate my account',
+  'm1.login.totpIntro': 'Enter the 6-digit code from your authenticator app, or a recovery code.',
+  'm1.login.totpCode': 'Verification code',
+  'm1.login.verify': 'Verify',
+  'm1.reset.done': 'Password changed. Please sign in.',
 };
 
 const m1StringsAr = <String, String>{
@@ -808,4 +831,15 @@ const m1StringsAr = <String, String>{
   'm1.forgot.title': 'نسيت كلمة المرور',
   'm1.forgot.intro': 'أدخل بريدك الإلكتروني أو هاتفك: سيصلك رمز لاختيار كلمة مرور جديدة.',
   'm1.forgot.submit': 'الحصول على رمز',
+
+  // ---- Connexion ----
+  'm1.login.title': 'تسجيل الدخول',
+  'm1.login.submit': 'دخول',
+  'm1.login.forgot': 'نسيت كلمة المرور؟',
+  'm1.login.register': 'إنشاء حساب تلميذ',
+  'm1.login.activate': 'تفعيل حسابي',
+  'm1.login.totpIntro': 'أدخل الرمز المكوّن من 6 أرقام من تطبيق المصادقة، أو رمز استرداد.',
+  'm1.login.totpCode': 'رمز التحقق',
+  'm1.login.verify': 'تحقّق',
+  'm1.reset.done': 'تم تغيير كلمة المرور. سجّل الدخول.',
 };
