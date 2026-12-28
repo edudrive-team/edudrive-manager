@@ -275,6 +275,12 @@ const m1StringsFr = <String, String>{
   'm1.password.digit': 'Un chiffre',
   'm1.password.special': 'Un caractère spécial',
   'm1.password.maxBytes': 'Mot de passe trop long',
+
+  // ---- Nouveau mot de passe ----
+  'm1.reset.title': 'Nouveau mot de passe',
+  'm1.reset.intro': 'Si un compte actif correspond, un code vient d’être envoyé à :',
+  'm1.reset.newPassword': 'Nouveau mot de passe',
+  'm1.reset.submit': 'Changer le mot de passe',
 };
 
 const m1StringsEn = <String, String>{
@@ -525,6 +531,12 @@ const m1StringsEn = <String, String>{
   'm1.password.digit': 'One digit',
   'm1.password.special': 'One special character',
   'm1.password.maxBytes': 'Password too long',
+
+  // ---- Nouveau mot de passe ----
+  'm1.reset.title': 'New password',
+  'm1.reset.intro': 'If an active account matches, a code has just been sent to:',
+  'm1.reset.newPassword': 'New password',
+  'm1.reset.submit': 'Change the password',
 };
 
 const m1StringsAr = <String, String>{
@@ -774,4 +786,10 @@ const m1StringsAr = <String, String>{
   'm1.password.digit': 'رقم',
   'm1.password.special': 'رمز خاص',
   'm1.password.maxBytes': 'كلمة المرور طويلة جدًا',
+
+  // ---- Nouveau mot de passe ----
+  'm1.reset.title': 'كلمة مرور جديدة',
+  'm1.reset.intro': 'إن وُجد حساب نشط مطابق، فقد أُرسل رمز الآن إلى:',
+  'm1.reset.newPassword': 'كلمة المرور الجديدة',
+  'm1.reset.submit': 'تغيير كلمة المرور',
 };
