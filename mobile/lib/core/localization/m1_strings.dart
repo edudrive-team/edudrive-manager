@@ -281,6 +281,12 @@ const m1StringsFr = <String, String>{
   'm1.reset.intro': 'Si un compte actif correspond, un code vient d’être envoyé à :',
   'm1.reset.newPassword': 'Nouveau mot de passe',
   'm1.reset.submit': 'Changer le mot de passe',
+
+  // ---- Mot de passe oublié ----
+  'm1.forgot.title': 'Mot de passe oublié',
+  'm1.forgot.intro':
+      'Indiquez votre email ou votre téléphone : vous recevrez un code pour choisir un nouveau mot de passe.',
+  'm1.forgot.submit': 'Recevoir un code',
 };
 
 const m1StringsEn = <String, String>{
@@ -537,6 +543,11 @@ const m1StringsEn = <String, String>{
   'm1.reset.intro': 'If an active account matches, a code has just been sent to:',
   'm1.reset.newPassword': 'New password',
   'm1.reset.submit': 'Change the password',
+
+  // ---- Mot de passe oublié ----
+  'm1.forgot.title': 'Forgotten password',
+  'm1.forgot.intro': 'Enter your email or phone number: you will receive a code to choose a new password.',
+  'm1.forgot.submit': 'Get a code',
 };
 
 const m1StringsAr = <String, String>{
@@ -792,4 +803,9 @@ const m1StringsAr = <String, String>{
   'm1.reset.intro': 'إن وُجد حساب نشط مطابق، فقد أُرسل رمز الآن إلى:',
   'm1.reset.newPassword': 'كلمة المرور الجديدة',
   'm1.reset.submit': 'تغيير كلمة المرور',
+
+  // ---- Mot de passe oublié ----
+  'm1.forgot.title': 'نسيت كلمة المرور',
+  'm1.forgot.intro': 'أدخل بريدك الإلكتروني أو هاتفك: سيصلك رمز لاختيار كلمة مرور جديدة.',
+  'm1.forgot.submit': 'الحصول على رمز',
 };
