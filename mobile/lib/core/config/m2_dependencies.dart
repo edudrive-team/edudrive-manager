@@ -21,6 +21,7 @@ class M2Dependencies {
     required this.realtime,
     required this.files,
     this.onLessonSession,
+    this.onDispose,
     this.testLabel = false,
   });
   final BookingRepository booking;
@@ -33,20 +34,26 @@ class M2Dependencies {
   final CalendarFiles files;
   final void Function(BuildContext, String lessonId)? onLessonSession;
   final bool testLabel;
+  final VoidCallback? onDispose;
+  bool _disposed = false;
   final PlanningState state = PlanningState();
   final Map<String, ResourceOption> names = {};
   Future<List<ResourceOption>> instructors() async {
     final result = await directory.instructors();
-    for (final item in result) {
-      names[item.id] = item;
+    if (!_disposed) {
+      for (final item in result) {
+        names[item.id] = item;
+      }
     }
     return result;
   }
 
   Future<List<ResourceOption>> vehicles() async {
     final result = await directory.vehicles();
-    for (final item in result) {
-      names[item.id] = item;
+    if (!_disposed) {
+      for (final item in result) {
+        names[item.id] = item;
+      }
     }
     return result;
   }
@@ -56,8 +63,10 @@ class M2Dependencies {
       return [ResourceOption(session.studentId!, session.displayName)];
     }
     final result = await directory.students();
-    for (final item in result) {
-      names[item.id] = item;
+    if (!_disposed) {
+      for (final item in result) {
+        names[item.id] = item;
+      }
     }
     return result;
   }
@@ -67,8 +76,12 @@ class M2Dependencies {
     instructorId: session.studentId == null ? session.instructorId : null,
   );
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     state.dispose();
     realtime.dispose();
+    names.clear();
+    onDispose?.call();
   }
 }
 
