@@ -1,4 +1,4 @@
-/// Textes des écrans de M1 (auth/TOTP, forfaits, administration), en français, anglais et arabe.
+/// Textes des écrans de M1 (authentification, forfaits, administration), en français, anglais et arabe.
 ///
 /// Étalés à la fin de chaque langue de `AppStrings.values` (mécanisme de M2) : on les lit avec
 /// `context.t('m1....')`. Toutes les clés commencent par `m1.` pour ne jamais croiser celles de
@@ -240,6 +240,31 @@ const m1StringsFr = <String, String>{
   'm1.totp.codesCopied': 'Codes copiés',
   'm1.totp.codesSaved': 'J\'ai conservé mes codes de secours',
   'm1.totp.enter': 'Accéder à l\'application',
+
+  // ---- Activation du compte ----
+  'm1.auth.identifier': 'Email ou téléphone',
+  'm1.auth.password': 'Mot de passe',
+  'm1.auth.resend': 'Renvoyer le code',
+  'm1.auth.resendIn': 'Renvoyer le code ({value} s)',
+  'm1.auth.codeRequested': 'Demande envoyée. Si un compte correspond, un nouveau code arrive.',
+  'm1.auth.error.credentials':
+      'Identifiant ou mot de passe incorrect. Après plusieurs échecs, la connexion est bloquée temporairement.',
+  'm1.auth.error.notActivated': 'Compte à activer avec le code reçu.',
+  'm1.auth.error.locked': 'Compte verrouillé. Adressez-vous au secrétariat.',
+  'm1.auth.error.disabled': 'Compte désactivé. Adressez-vous au secrétariat.',
+  'm1.auth.error.tooManyAttempts': 'Trop d’échecs : réessayez plus tard.',
+  'm1.auth.error.wrongCode': 'Code incorrect.',
+  'm1.auth.error.stepExpired': 'Étape expirée : saisissez à nouveau votre mot de passe.',
+  'm1.auth.error.invalidCode':
+      'Informations incorrectes ou code expiré. Vérifiez votre saisie ou demandez un nouveau code.',
+  'm1.auth.error.invalidIdentifier': 'Email ou numéro de téléphone invalide.',
+  'm1.auth.error.unknownCategory': 'Catégorie de permis non proposée.',
+  'm1.auth.error.deliveryUnavailable': 'L’envoi des codes est indisponible pour le moment.',
+  'm1.activation.title': 'Activer mon compte',
+  'm1.activation.intro': 'Saisissez le code à 6 chiffres reçu par email ou SMS et votre mot de passe.',
+  'm1.activation.sent':
+      'Si ce contact n’a pas déjà un compte, un code d’activation vient de lui être envoyé. Sinon, connectez-vous ou réinitialisez votre mot de passe.',
+  'm1.activation.submit': 'Activer le compte',
 };
 
 const m1StringsEn = <String, String>{
@@ -457,6 +482,29 @@ const m1StringsEn = <String, String>{
   'm1.totp.codesCopied': 'Codes copied',
   'm1.totp.codesSaved': 'I have saved my recovery codes',
   'm1.totp.enter': 'Go to the app',
+
+  // ---- Activation du compte ----
+  'm1.auth.identifier': 'Email or phone number',
+  'm1.auth.password': 'Password',
+  'm1.auth.resend': 'Resend the code',
+  'm1.auth.resendIn': 'Resend the code ({value} s)',
+  'm1.auth.codeRequested': 'Request sent. If an account matches, a new code is on its way.',
+  'm1.auth.error.credentials': 'Incorrect login or password. After several failures, sign-in is temporarily blocked.',
+  'm1.auth.error.notActivated': 'Activate your account with the code you received.',
+  'm1.auth.error.locked': 'Account locked. Please contact the school office.',
+  'm1.auth.error.disabled': 'Account disabled. Please contact the school office.',
+  'm1.auth.error.tooManyAttempts': 'Too many failed attempts: try again later.',
+  'm1.auth.error.wrongCode': 'Incorrect code.',
+  'm1.auth.error.stepExpired': 'This step has expired: enter your password again.',
+  'm1.auth.error.invalidCode': 'Incorrect details or expired code. Check what you entered or request a new code.',
+  'm1.auth.error.invalidIdentifier': 'Invalid email or phone number.',
+  'm1.auth.error.unknownCategory': 'This licence category is not offered.',
+  'm1.auth.error.deliveryUnavailable': 'Codes cannot be sent at the moment.',
+  'm1.activation.title': 'Activate my account',
+  'm1.activation.intro': 'Enter the 6-digit code received by email or SMS and your password.',
+  'm1.activation.sent':
+      'If this contact does not already have an account, an activation code has just been sent. Otherwise, sign in or reset your password.',
+  'm1.activation.submit': 'Activate the account',
 };
 
 const m1StringsAr = <String, String>{
@@ -673,4 +721,27 @@ const m1StringsAr = <String, String>{
   'm1.totp.codesCopied': 'تم نسخ الرموز',
   'm1.totp.codesSaved': 'لقد احتفظت برموز الاسترداد',
   'm1.totp.enter': 'الدخول إلى التطبيق',
+
+  // ---- Activation du compte ----
+  'm1.auth.identifier': 'البريد الإلكتروني أو الهاتف',
+  'm1.auth.password': 'كلمة المرور',
+  'm1.auth.resend': 'إعادة إرسال الرمز',
+  'm1.auth.resendIn': 'إعادة إرسال الرمز ({value} ث)',
+  'm1.auth.codeRequested': 'تم إرسال الطلب. إن وُجد حساب مطابق فسيصلك رمز جديد.',
+  'm1.auth.error.credentials': 'المعرّف أو كلمة المرور غير صحيحة. بعد عدة محاولات فاشلة يُحظر الدخول مؤقتًا.',
+  'm1.auth.error.notActivated': 'يجب تفعيل الحساب بالرمز الذي وصلك.',
+  'm1.auth.error.locked': 'الحساب مقفل. تواصل مع إدارة المدرسة.',
+  'm1.auth.error.disabled': 'الحساب معطّل. تواصل مع إدارة المدرسة.',
+  'm1.auth.error.tooManyAttempts': 'محاولات فاشلة كثيرة: حاول لاحقًا.',
+  'm1.auth.error.wrongCode': 'الرمز غير صحيح.',
+  'm1.auth.error.stepExpired': 'انتهت صلاحية هذه الخطوة: أدخل كلمة المرور مجددًا.',
+  'm1.auth.error.invalidCode': 'المعلومات غير صحيحة أو انتهت صلاحية الرمز. تحقّق مما أدخلته أو اطلب رمزًا جديدًا.',
+  'm1.auth.error.invalidIdentifier': 'البريد الإلكتروني أو رقم الهاتف غير صالح.',
+  'm1.auth.error.unknownCategory': 'صنف الرخصة هذا غير متوفر.',
+  'm1.auth.error.deliveryUnavailable': 'إرسال الرموز غير متاح حاليًا.',
+  'm1.activation.title': 'تفعيل حسابي',
+  'm1.activation.intro': 'أدخل الرمز المكوّن من 6 أرقام الذي وصلك بالبريد أو برسالة قصيرة وكلمة المرور.',
+  'm1.activation.sent':
+      'إن لم يكن لجهة الاتصال هذه حساب، فقد أُرسل إليها رمز التفعيل الآن. وإلا فسجّل الدخول أو أعد تعيين كلمة المرور.',
+  'm1.activation.submit': 'تفعيل الحساب',
 };

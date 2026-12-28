@@ -1,0 +1,219 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/localization/app_strings.dart';
+import '../../domain/entities/failure.dart';
+import '../state/auth_form_controller.dart';
+import 'm1_widgets.dart';
+
+/// Briques des écrans de connexion, d'inscription, d'activation et de mot de passe oublié.
+
+/// Message d'un refus de l'authentification, dans la langue de l'écran.
+///
+/// À la différence de [failureMessage], un 401 veut dire ici « identifiants ou code refusés »,
+/// pas « session expirée », et un 403 décrit l'état du compte.
+String authFailureMessage(BuildContext context, DomainFailure failure) {
+  final key = switch (failure.code) {
+    'INVALID_CREDENTIALS' => 'm1.auth.error.credentials',
+    'ACCOUNT_NOT_ACTIVATED' => 'm1.auth.error.notActivated',
+    'ACCOUNT_LOCKED' => 'm1.auth.error.locked',
+    'ACCOUNT_DISABLED' => 'm1.auth.error.disabled',
+    'TEMPORARILY_LOCKED' => 'm1.auth.error.tooManyAttempts',
+    'INVALID_TOTP_CODE' => 'm1.auth.error.wrongCode',
+    'INVALID_MFA_CHALLENGE' || 'TOTP_REQUIRED' => 'm1.auth.error.stepExpired',
+    'INVALID_CODE' => 'm1.auth.error.invalidCode',
+    'INVALID_IDENTIFIER' => 'm1.auth.error.invalidIdentifier',
+    'UNKNOWN_CATEGORY' => 'm1.auth.error.unknownCategory',
+    'CODE_DELIVERY_UNAVAILABLE' => 'm1.auth.error.deliveryUnavailable',
+    'UNEXPECTED' => 'm1.error.unexpected',
+    _ => null,
+  };
+  if (key != null) return context.t(key);
+  if (failure.fields.isNotEmpty) return failure.fields.values.toSet().join('\n');
+  return failureMessage(context, failure);
+}
+
+/// Page centrée et défilante, comme l'activation TOTP.
+class AuthScaffold extends StatelessWidget {
+  const AuthScaffold({super.key, required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(title)),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 460),
+                child: AutofillGroup(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+String? Function(String?) requiredField(BuildContext context) =>
+    (value) => (value ?? '').trim().isEmpty ? context.t('m1.create.required') : null;
+
+/// Email ou téléphone, toujours écrit de gauche à droite (arabe compris).
+class IdentifierField extends StatelessWidget {
+  const IdentifierField({super.key, required this.controller, required this.enabled});
+
+  final TextEditingController controller;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: controller,
+        readOnly: !enabled,
+        textDirection: TextDirection.ltr,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.next,
+        autocorrect: false,
+        enableSuggestions: false,
+        autofillHints: const [AutofillHints.username],
+        decoration: InputDecoration(labelText: context.t('m1.auth.identifier')),
+        validator: requiredField(context),
+      );
+}
+
+class PasswordField extends StatefulWidget {
+  const PasswordField({
+    super.key,
+    required this.controller,
+    required this.enabled,
+    required this.label,
+    this.isNew = false,
+    this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+  final bool enabled;
+  final String label;
+
+  /// Nouveau mot de passe : le gestionnaire du téléphone propose d'en créer un.
+  final bool isNew;
+  final VoidCallback? onSubmitted;
+
+  @override
+  State<PasswordField> createState() => _PasswordFieldState();
+}
+
+class _PasswordFieldState extends State<PasswordField> {
+  bool visible = false;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: widget.controller,
+        readOnly: !widget.enabled,
+        obscureText: !visible,
+        textDirection: TextDirection.ltr,
+        autocorrect: false,
+        enableSuggestions: false,
+        autofillHints: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
+        decoration: InputDecoration(
+          labelText: widget.label,
+          suffixIcon: IconButton(
+            tooltip: context.t(visible ? 'm1.create.hide' : 'm1.create.show'),
+            icon: Icon(visible ? Icons.visibility_off : Icons.visibility),
+            onPressed: () => setState(() => visible = !visible),
+          ),
+        ),
+        // Pas de trim : une espace fait partie du mot de passe.
+        validator: (value) => (value ?? '').isEmpty ? context.t('m1.create.required') : null,
+        onFieldSubmitted: widget.onSubmitted == null ? null : (_) => widget.onSubmitted!(),
+      );
+}
+
+/// Code à 6 chiffres reçu par email ou SMS.
+class OneTimeCodeField extends StatelessWidget {
+  const OneTimeCodeField({super.key, required this.controller, required this.enabled, this.onSubmitted});
+
+  final TextEditingController controller;
+  final bool enabled;
+  final VoidCallback? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: controller,
+        readOnly: !enabled,
+        textDirection: TextDirection.ltr,
+        keyboardType: TextInputType.number,
+        autofillHints: const [AutofillHints.oneTimeCode],
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+        decoration: InputDecoration(labelText: context.t('m1.totp.codeLabel')),
+        validator: (value) => (value ?? '').length == 6 ? null : context.t('m1.error.totpFormat'),
+        onFieldSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
+      );
+}
+
+/// Refus en cours (lu par les lecteurs d'écran), puis bouton d'envoi.
+class AuthSubmit extends StatelessWidget {
+  const AuthSubmit({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.onPressed,
+    this.enabled = true,
+  });
+
+  final AuthFormController controller;
+  final String label;
+  final VoidCallback onPressed;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (controller.failure != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  authFailureMessage(context, controller.failure!),
+                  key: const Key('auth-error'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
+            ),
+          const SizedBox(height: 24),
+          FilledButton(
+            key: const Key('auth-submit'),
+            onPressed: controller.busy || !enabled ? null : onPressed,
+            child: controller.busy
+                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : Text(label),
+          ),
+        ],
+      );
+}
+
+/// « Renvoyer le code », inactif pendant l'attente imposée par le serveur.
+class ResendCodeButton extends StatelessWidget {
+  const ResendCodeButton({super.key, required this.cooldown, required this.enabled, required this.onPressed});
+
+  final CodeCooldown cooldown;
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: cooldown,
+        builder: (context, _) => TextButton(
+          key: const Key('auth-resend'),
+          onPressed: enabled && !cooldown.active ? onPressed : null,
+          child: Text(cooldown.active
+              ? context.t('m1.auth.resendIn', {'value': '${cooldown.remaining}'})
+              : context.t('m1.auth.resend')),
+        ),
+      );
+}
