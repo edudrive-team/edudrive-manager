@@ -1,0 +1,192 @@
+{
+  "info": {
+    "name": "EduDrive M4",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "vehicleId",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "recipientId",
+      "value": ""
+    },
+    {
+      "key": "lessonId",
+      "value": ""
+    },
+    {
+      "key": "commandKey",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Lister la flotte",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/fleet/vehicles"
+      }
+    },
+    {
+      "name": "Créer un véhicule",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/fleet/vehicles",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"registration\": \"123-A-6\",\n  \"make\": \"Dacia\",\n  \"model\": \"Sandero\",\n  \"year\": 2024,\n  \"licenseCategory\": \"B\",\n  \"gearbox\": \"MANUAL\",\n  \"fuelType\": \"GASOLINE\",\n  \"tankCapacityLiters\": 50,\n  \"odometerKm\": 12000,\n  \"maintenanceIntervalKm\": 10000,\n  \"insuranceValidFrom\": \"2026-01-01\",\n  \"insuranceValidUntil\": \"2027-12-31\",\n  \"inspectionValidUntil\": \"2027-12-31\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Aptitude",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/fleet/vehicles/{{vehicleId}}/eligibility"
+      }
+    },
+    {
+      "name": "Relevé",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/fleet/vehicles/{{vehicleId}}/readings",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"recordedAt\": \"2026-12-21T10:00:00Z\",\n  \"odometerKm\": 12100,\n  \"fuelLiters\": 20,\n  \"source\": \"MANUAL\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Incident",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{commandKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/fleet/vehicles/{{vehicleId}}/incidents",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Pneu à remplacer\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Entretien",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/fleet/vehicles/{{vehicleId}}/maintenance",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Vidange\",\n  \"dueOdometerKm\": 22000\n}"
+        }
+      }
+    },
+    {
+      "name": "Activité",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/dashboard/activity?from=2026-12-01&to=2026-12-31"
+      }
+    },
+    {
+      "name": "Rapport CSV",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/dashboard/reports?from=2026-12-01&to=2026-12-31&format=csv"
+      }
+    },
+    {
+      "name": "Notifications",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/notifications?userId={{userId}}"
+      }
+    },
+    {
+      "name": "Préférence par type",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/notifications/preferences/types?userId={{userId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventType\": \"WEATHER\",\n  \"channel\": \"EMAIL\",\n  \"enabled\": false\n}"
+        }
+      }
+    },
+    {
+      "name": "Message",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{commandKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/communication/conversations/LESSON/{{lessonId}}/messages",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"senderId\": \"{{userId}}\",\n  \"recipientId\": \"{{recipientId}}\",\n  \"body\": \"Bonjour\"\n}"
+        }
+      }
+    },
+    {
+      "name": "Météo",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/communication/weather?area=Casablanca"
+      }
+    }
+  ]
+}

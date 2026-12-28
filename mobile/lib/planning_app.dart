@@ -1,3 +1,6 @@
+import 'features/communication/presentation/pages/m4_workspace.dart';
+import 'features/communication/presentation/widgets/m4_widgets.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'features/pedagogy/presentation/pages/badges_page.dart';
@@ -255,7 +258,26 @@ class _PlanningShellState extends State<_PlanningShell> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-                            if (d.session.studentId != null)
+
+              // Fonctionnalités de communication (M4)
+              ListTile(
+                leading: const Icon(Icons.dashboard_outlined),
+                title: Text(m4t(context, 'workspace')),
+                onTap: () {
+                  Navigator.pop(context);
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => M4ManagementPage(
+                        transport: d.api,
+                        actor: d.session.actorId,
+                      ),
+                    ),
+                  );
+                },
+              ),
+
+              // Fonctionnalités pédagogiques
+              if (d.session.studentId != null) ...[
                 ListTile(
                   title: const Text('Mon livret'),
                   onTap: () {
@@ -270,7 +292,6 @@ class _PlanningShellState extends State<_PlanningShell> {
                     );
                   },
                 ),
-                              if (d.session.studentId != null)
                 ListTile(
                   title: const Text('Examen blanc'),
                   onTap: () {
@@ -283,7 +304,6 @@ class _PlanningShellState extends State<_PlanningShell> {
                     );
                   },
                 ),
-                              if (d.session.studentId != null)
                 ListTile(
                   title: const Text('Ma préparation'),
                   onTap: () {
@@ -298,44 +318,50 @@ class _PlanningShellState extends State<_PlanningShell> {
                     );
                   },
                 ),
-
-
+                ListTile(
+                  title: const Text('Mes badges'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => BadgesPage(
+                          studentId: d.session.studentId!,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  title: const Text('Mes examens de conduite'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => DrivingPage(
+                          studentId: d.session.studentId!,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
 
               if (d.session.studentId != null ||
                   d.session.instructorId != null)
                 ListTile(
                   title: const Text('Mes séances'),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) => const MySessionsPage(),
-                    ),
-                  ),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const MySessionsPage(),
+                      ),
+                    );
+                  },
                 ),
-              if (d.session.studentId != null) ...[
-                ListTile(
-                  title: const Text('Mes badges'),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          BadgesPage(studentId: d.session.studentId!),
-                    ),
-                  ),
-                ),
-                ListTile(
-                  title: const Text('Mes examens de conduite'),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          DrivingPage(studentId: d.session.studentId!),
-                    ),
-                  ),
-                ),
-              ],
-
-
 
               for (final path in planningPaths.keys)
                 if (planningRouteAllowed(d.session, path))
