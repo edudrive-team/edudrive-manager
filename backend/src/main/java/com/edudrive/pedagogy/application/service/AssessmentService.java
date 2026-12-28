@@ -1,5 +1,7 @@
 package com.edudrive.pedagogy.application.service;
 
+import java.util.UUID;
+
 import com.edudrive.pedagogy.application.service.PedagogyException.Type;
 import com.edudrive.pedagogy.domain.event.AssessmentSubmittedEvent;
 import com.edudrive.pedagogy.domain.model.Assessment;
@@ -38,7 +40,7 @@ public class AssessmentService {
     }
 
     @Transactional
-    public Assessment submit(Long lessonId, Long studentId, Long instructorId,
+    public Assessment submit(UUID lessonId, UUID studentId, UUID instructorId,
                              String comment, List<AssessmentItem> items) {
         if (!students.isActiveStudent(studentId)) {
             throw new PedagogyException(Type.INVALID, "Élève inactif ou inconnu");

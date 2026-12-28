@@ -1,5 +1,7 @@
 package com.edudrive.pedagogy.application.service;
 
+import java.util.UUID;
+
 import com.edudrive.pedagogy.domain.model.*;
 import com.edudrive.pedagogy.domain.port.LessonReadPort;
 import com.edudrive.pedagogy.domain.port.MockExamPort;
@@ -22,7 +24,7 @@ public class BadgeService {
         this.clock = clock;
     }
 
-    public StudentStats stats(Long studentId) {
+    public StudentStats stats(UUID studentId) {
         List<CompletedLesson> done = lessons.findCompletedLessons(studentId);
 
         double hours = done.stream().mapToLong(l -> l.duration().toMinutes()).sum() / 60.0;
@@ -37,7 +39,7 @@ public class BadgeService {
                 mockExams.hasPerfectMockExam(studentId));
     }
 
-    public List<String> earnedBadges(Long studentId) {
+    public List<String> earnedBadges(UUID studentId) {
         StudentStats stats = stats(studentId);
         return BadgeRules.ALL.stream()
                 .filter(rule -> rule.isEarned(stats))
