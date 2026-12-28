@@ -4,6 +4,7 @@ import 'package:edudrive_mobile/core/localization/app_strings.dart';
 import 'package:edudrive_mobile/core/localization/m1_strings.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
+import 'package:edudrive_mobile/features/auth/domain/usecases/auth_usecases.dart';
 import 'package:edudrive_mobile/features/packages/domain/entities/package_entities.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -47,6 +48,7 @@ void main() {
     // Clés construites à partir d'une énumération (`'m1.packageStatus.${status.name}'`...).
     used.addAll([
       for (final v in PackageStatus.values) 'm1.packageStatus.${v.name}',
+      for (final v in PasswordRule.values) 'm1.password.${v.name}',
       for (final v in PackageAlert.values) ...['m1.alert.student.${v.name}', 'm1.alert.staff.${v.name}'],
       for (final v in LedgerEntryType.values) 'm1.ledger.${v.name}',
       for (final v in StudentStatus.values) 'm1.studentStatus.${v.name}',

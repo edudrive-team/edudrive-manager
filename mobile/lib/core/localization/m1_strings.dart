@@ -265,6 +265,16 @@ const m1StringsFr = <String, String>{
   'm1.activation.sent':
       'Si ce contact n’a pas déjà un compte, un code d’activation vient de lui être envoyé. Sinon, connectez-vous ou réinitialisez votre mot de passe.',
   'm1.activation.submit': 'Activer le compte',
+
+  // ---- Inscription d’un élève ----
+  'm1.register.title': 'Créer un compte élève',
+  'm1.register.intro': 'Un code d’activation vous sera envoyé à cette adresse ou à ce numéro.',
+  'm1.register.submit': 'Créer mon compte',
+  'm1.password.length': '8 caractères minimum',
+  'm1.password.uppercase': 'Une majuscule',
+  'm1.password.digit': 'Un chiffre',
+  'm1.password.special': 'Un caractère spécial',
+  'm1.password.maxBytes': 'Mot de passe trop long',
 };
 
 const m1StringsEn = <String, String>{
@@ -505,6 +515,16 @@ const m1StringsEn = <String, String>{
   'm1.activation.sent':
       'If this contact does not already have an account, an activation code has just been sent. Otherwise, sign in or reset your password.',
   'm1.activation.submit': 'Activate the account',
+
+  // ---- Inscription d’un élève ----
+  'm1.register.title': 'Create a student account',
+  'm1.register.intro': 'An activation code will be sent to this email or phone number.',
+  'm1.register.submit': 'Create my account',
+  'm1.password.length': 'At least 8 characters',
+  'm1.password.uppercase': 'One uppercase letter',
+  'm1.password.digit': 'One digit',
+  'm1.password.special': 'One special character',
+  'm1.password.maxBytes': 'Password too long',
 };
 
 const m1StringsAr = <String, String>{
@@ -744,4 +764,14 @@ const m1StringsAr = <String, String>{
   'm1.activation.sent':
       'إن لم يكن لجهة الاتصال هذه حساب، فقد أُرسل إليها رمز التفعيل الآن. وإلا فسجّل الدخول أو أعد تعيين كلمة المرور.',
   'm1.activation.submit': 'تفعيل الحساب',
+
+  // ---- Inscription d’un élève ----
+  'm1.register.title': 'إنشاء حساب تلميذ',
+  'm1.register.intro': 'سيُرسل رمز التفعيل إلى هذا البريد أو الرقم.',
+  'm1.register.submit': 'إنشاء حسابي',
+  'm1.password.length': '8 أحرف على الأقل',
+  'm1.password.uppercase': 'حرف كبير',
+  'm1.password.digit': 'رقم',
+  'm1.password.special': 'رمز خاص',
+  'm1.password.maxBytes': 'كلمة المرور طويلة جدًا',
 };

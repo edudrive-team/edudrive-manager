@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../entities/failure.dart';
 import '../entities/login_outcome.dart';
 import '../entities/my_profile.dart';
@@ -147,14 +149,28 @@ class UpdateMyProfile {
           expectedVersion: current.version, firstName: firstName.trim(), lastName: lastName.trim());
 }
 
-/// Mêmes règles que le serveur (PasswordPolicy) : un retour immédiat, le serveur reste l'arbitre.
-List<String> passwordProblems(String password) {
-  final problems = <String>[];
-  if (password.runes.length < 8) problems.add('8 caractères minimum');
-  if (!password.runes.any((r) => String.fromCharCode(r) != String.fromCharCode(r).toLowerCase())) {
-    problems.add('une majuscule');
-  }
-  if (!RegExp(r'\d').hasMatch(password)) problems.add('un chiffre');
-  if (!RegExp(r'[^\p{L}\p{N}\s]', unicode: true).hasMatch(password)) problems.add('un caractère spécial');
-  return problems;
+/// Règles du mot de passe (cahier §3.1.1), les mêmes que `PasswordPolicy` côté serveur.
+enum PasswordRule {
+  length('8 caractères minimum'),
+  uppercase('une majuscule'),
+  digit('un chiffre'),
+  special('un caractère spécial'),
+
+  /// Limite de BCrypt, refusée par le serveur.
+  maxBytes('72 octets maximum');
+
+  const PasswordRule(this.label);
+  final String label;
 }
+
+/// Règles non respectées : un retour immédiat, le serveur reste l'arbitre.
+Set<PasswordRule> brokenPasswordRules(String password) => {
+      if (password.runes.length < 8) PasswordRule.length,
+      if (!password.runes.any((r) => String.fromCharCode(r) != String.fromCharCode(r).toLowerCase()))
+        PasswordRule.uppercase,
+      if (!RegExp(r'\d').hasMatch(password)) PasswordRule.digit,
+      if (!RegExp(r'[^\p{L}\p{N}\s]', unicode: true).hasMatch(password)) PasswordRule.special,
+      if (utf8.encode(password).length > 72) PasswordRule.maxBytes,
+    };
+
+List<String> passwordProblems(String password) => [for (final rule in brokenPasswordRules(password)) rule.label];
