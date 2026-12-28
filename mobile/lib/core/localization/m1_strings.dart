@@ -44,6 +44,7 @@ const m1StringsFr = <String, String>{
   'm1.route.studentPackage': 'Forfait de l’élève',
   'm1.route.denied': 'Accès refusé',
   'm1.route.deniedMessage': 'Cet écran n’est pas disponible pour votre rôle.',
+  'm1.menu.signOut': 'Se déconnecter',
 
   // ---- Forfait ----
   'm1.packageStatus.active': 'Actif',
@@ -336,6 +337,7 @@ const m1StringsEn = <String, String>{
   'm1.route.studentPackage': 'Student package',
   'm1.route.denied': 'Access denied',
   'm1.route.deniedMessage': 'This screen is not available for your role.',
+  'm1.menu.signOut': 'Sign out',
   'm1.packageStatus.active': 'Active',
   'm1.packageStatus.exhausted': 'Used up',
   'm1.packageStatus.expired': 'Expired',
@@ -607,6 +609,7 @@ const m1StringsAr = <String, String>{
   'm1.route.studentPackage': 'باقة المتعلم',
   'm1.route.denied': 'الوصول مرفوض',
   'm1.route.deniedMessage': 'هذه الشاشة غير متاحة لدورك.',
+  'm1.menu.signOut': 'تسجيل الخروج',
   'm1.packageStatus.active': 'نشطة',
   'm1.packageStatus.exhausted': 'مستنفدة',
   'm1.packageStatus.expired': 'منتهية',

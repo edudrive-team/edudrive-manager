@@ -35,14 +35,15 @@ String authFailureMessage(BuildContext context, DomainFailure failure) {
 
 /// Page centrée et défilante, comme l'activation TOTP.
 class AuthScaffold extends StatelessWidget {
-  const AuthScaffold({super.key, required this.title, required this.children});
+  const AuthScaffold({super.key, required this.title, required this.children, this.actions = const []});
 
   final String title;
+  final List<Widget> actions;
   final List<Widget> children;
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(title)),
+        appBar: AppBar(title: Text(title), actions: actions),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(

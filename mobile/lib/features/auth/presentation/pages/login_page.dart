@@ -15,9 +15,12 @@ import 'totp_enrollment_page.dart';
 /// L'écran ne navigue pas après la connexion : l'application écoute
 /// `AuthRepository.sessionChanges` et remplace ses écrans.
 class LoginPage extends StatefulWidget {
-  const LoginPage({super.key, required this.auth});
+  const LoginPage({super.key, required this.auth, this.actions = const []});
 
   final AuthUseCases auth;
+
+  /// Actions de la barre de titre (menu des langues de l'application).
+  final List<Widget> actions;
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -88,6 +91,7 @@ class _LoginPageState extends State<LoginPage> {
     final idle = !controller.busy && controller.step == LoginStep.credentials;
     return AuthScaffold(
       title: context.t('m1.login.title'),
+      actions: widget.actions,
       children: [
         Form(
           key: form,
