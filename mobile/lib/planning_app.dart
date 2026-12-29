@@ -3,6 +3,14 @@ import 'features/communication/presentation/widgets/m4_widgets.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'features/pedagogy/presentation/pages/badges_page.dart';
+import 'features/pedagogy/presentation/pages/my_sessions_page.dart';
+import 'features/exams/presentation/pages/driving_page.dart';
+
+
+import 'features/exams/presentation/pages/readiness_page.dart';
+import 'features/exams/presentation/pages/mock_exam_page.dart';
+import 'features/pedagogy/presentation/pages/learning_book_page.dart';
 import 'core/config/m1_dependencies.dart';
 import 'core/config/m2_dependencies.dart';
 import 'core/config/session_bridge.dart';
@@ -283,6 +291,8 @@ class _PlanningShellState extends State<_PlanningShell> {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
+
+              // Fonctionnalités de communication (M4)
               for (final path in m1MenuPaths(M1Scope.maybeOf(context)?.role))
                 ListTile(
                   title: Text(context.t(m1RouteTitle(path))),
@@ -306,6 +316,94 @@ class _PlanningShellState extends State<_PlanningShell> {
                   );
                 },
               ),
+
+              // Fonctionnalités pédagogiques
+              if (d.session.studentId != null) ...[
+                ListTile(
+                  title: const Text('Mon livret'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => LearningBookPage(
+                          studentId: d.session.studentId!,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  title: const Text('Examen blanc'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const MockExamPage(),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  title: const Text('Ma préparation'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => ReadinessPage(
+                          studentId: d.session.studentId!,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  title: const Text('Mes badges'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => BadgesPage(
+                          studentId: d.session.studentId!,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  title: const Text('Mes examens de conduite'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => DrivingPage(
+                          studentId: d.session.studentId!,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+
+              if (d.session.studentId != null ||
+                  d.session.instructorId != null)
+                ListTile(
+                  title: const Text('Mes séances'),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) => const MySessionsPage(),
+                      ),
+                    );
+                  },
+                ),
+
               for (final path in planningPaths.keys)
                 if (planningRouteAllowed(d.session, path))
                   ListTile(
