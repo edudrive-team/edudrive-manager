@@ -238,11 +238,12 @@ class _M4FormState extends State<_M4Form> {
       await widget.command(body, widget.commandKey);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           error = e;
           busy = false;
         });
+      }
     }
   }
 
@@ -289,10 +290,12 @@ class _M4FormState extends State<_M4Form> {
                             ),
                             onChanged: (v) => values[f.key] = v,
                             validator: (v) {
-                              if (v == null || v.trim().isEmpty)
+                              if (v == null || v.trim().isEmpty) {
                                 return f.optional ? null : m4t(context, 'save');
-                              if (f.number && num.tryParse(v) == null)
+                              }
+                              if (f.number && num.tryParse(v) == null) {
                                 return 'Invalid';
+                              }
                               return null;
                             },
                           ),
@@ -340,8 +343,9 @@ class M4List extends StatelessWidget {
     load: load,
     revision: revision,
     builder: (data) {
-      if (data is! List || data.isEmpty)
+      if (data is! List || data.isEmpty) {
         return Center(child: Text(m4t(context, 'empty')));
+      }
       return ListView(
         children: [
           for (final item in data)

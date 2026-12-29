@@ -9,5 +9,6 @@ import java.util.UUID;
 /** Accès à la persistance des notifications des destinataires pour le module M4. */
 public interface NotificationJpaRepository extends JpaRepository<NotificationEntity,UUID>{
     Optional<NotificationEntity> findByIdempotencyKey(String key);
+    Optional<NotificationEntity> findByIdAndRecipientId(UUID id, UUID recipientId);
     List<NotificationEntity> findTop100ByRecipientIdOrderByCreatedAtDesc(UUID recipientId);
 }

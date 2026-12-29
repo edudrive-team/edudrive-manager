@@ -8,6 +8,6 @@ import java.util.UUID;
 /** Accès à la persistance des incidents des véhicules pour le module M4. */
 public interface VehicleIncidentJpaRepository extends JpaRepository<VehicleIncidentEntity, UUID> {
     Optional<VehicleIncidentEntity> findByIdempotencyKey(String idempotencyKey);
-    java.util.List<VehicleIncidentEntity> findByVehicleIdOrderByReportedAtDesc(UUID vehicleId);
-    boolean existsByVehicleIdAndResolvedAtIsNull(UUID vehicleId);
+    java.util.List<VehicleIncidentEntity> findByVehicle_IdOrderByReportedAtDesc(UUID vehicleId);
+    boolean existsByVehicle_IdAndResolvedAtIsNull(UUID vehicleId);
 }

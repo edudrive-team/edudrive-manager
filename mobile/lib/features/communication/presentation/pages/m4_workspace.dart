@@ -29,8 +29,8 @@ class M4ManagementPage extends StatelessWidget {
       pages: [
         DashboardPage(api: HttpDashboardRepository(api)),
         FleetPage(api: HttpFleetRepository(api)),
-        NotificationsPage(api: HttpNotificationsRepository(api), actor: actor),
-        CommunicationPage(api: HttpCommunicationRepository(api), actor: actor),
+        NotificationsPage(api: HttpNotificationsRepository(api)),
+        CommunicationPage(api: HttpCommunicationRepository(api)),
       ],
     );
   }

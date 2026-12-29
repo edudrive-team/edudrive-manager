@@ -1,42 +1,45 @@
 package com.edudrive.notifications.web.controller;
 
+import com.edudrive.common.web.M4Access;
+import com.edudrive.security.AuthenticatedUser;
 import com.edudrive.notifications.application.service.NotificationCenterService;
 import com.edudrive.notifications.domain.model.NotificationChannel;
-import com.edudrive.notifications.infrastructure.persistence.entity.NotificationEntity;
-import com.edudrive.notifications.infrastructure.persistence.entity.NotificationPreferenceEntity;
-import com.edudrive.notifications.web.dto.NotificationResponse;
-import com.edudrive.notifications.web.dto.PreferenceRequest;
-import com.edudrive.notifications.web.dto.PreferenceResponse;
+import com.edudrive.notifications.web.dto.*;
 import jakarta.validation.Valid;
-import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
-/** Expose le centre de notifications et les préférences par API HTTP. */
+/** Le centre et les préférences appartiennent au compte authentifié. */
 @RestController @RequestMapping("/api/notifications")
 public class NotificationController {
     private final NotificationCenterService center;
-    public NotificationController(NotificationCenterService center){this.center=center;}
-    /** Retourne les notifications du destinataire. */
-    /** Marque une notification comme lue. */
-    @GetMapping public List<NotificationResponse> list(@RequestParam(name="userId") UUID userId){return center.list(userId).stream().map(NotificationResponse::from).toList();}
-    @PostMapping("/{id}/read") public NotificationResponse read(@RequestParam(name="userId") UUID userId,@PathVariable("id") UUID id){return NotificationResponse.from(center.markRead(userId,id));}
+    public NotificationController(NotificationCenterService center) { this.center = center; }
+    private UUID id(AuthenticatedUser me) { return M4Access.require(me).id(); }
+
+    @GetMapping public List<NotificationResponse> list(@AuthenticationPrincipal AuthenticatedUser me) {
+        return center.list(id(me)).stream().map(NotificationResponse::from).toList();
+    }
+    @PostMapping("/{id}/read") public NotificationResponse read(@PathVariable UUID id,
+            @AuthenticationPrincipal AuthenticatedUser me) {
+        return NotificationResponse.from(center.markRead(id(me), id));
+    }
     public record TypePreference(
-        /** Liste les préférences par type. */
         @jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Pattern(regexp="[A-Z_]{1,80}") String eventType,
         @jakarta.validation.constraints.NotNull NotificationChannel channel, boolean enabled) {}
-    @GetMapping("/preferences/types") public List<NotificationCenterService.TypeSetting> types(@RequestParam UUID userId) {
-        return center.typeSettings(userId);
+    @GetMapping("/preferences/types") public List<NotificationCenterService.TypeSetting> types(@AuthenticationPrincipal AuthenticatedUser me) {
+        return center.typeSettings(id(me));
     }
-    /** Met à jour une préférence par type. */
-    @PutMapping("/preferences/types") public NotificationCenterService.TypeSetting type(@RequestParam UUID userId,
-            @Valid @RequestBody TypePreference request) {
-        return center.setType(userId,request.eventType(),request.channel(),request.enabled());
+    @PutMapping("/preferences/types") public NotificationCenterService.TypeSetting type(
+            @AuthenticationPrincipal AuthenticatedUser me, @Valid @RequestBody TypePreference request) {
+        return center.setType(id(me), request.eventType(), request.channel(), request.enabled());
     }
-    /** Liste les préférences générales. */
-    /** Met à jour la préférence générale d'un canal. */
-    @GetMapping("/preferences") public List<PreferenceResponse> preferences(@RequestParam(name="userId") UUID userId){return center.preferences(userId).stream().map(PreferenceResponse::from).toList();}
-    @PutMapping("/preferences") public PreferenceResponse preference(@RequestParam(name="userId") UUID userId,@Valid @RequestBody PreferenceRequest request){
-        return PreferenceResponse.from(center.setPreference(userId,request.channel(),request.enabled()));
+    @GetMapping("/preferences") public List<PreferenceResponse> preferences(@AuthenticationPrincipal AuthenticatedUser me) {
+        return center.preferences(id(me)).stream().map(PreferenceResponse::from).toList();
+    }
+    @PutMapping("/preferences") public PreferenceResponse preference(@AuthenticationPrincipal AuthenticatedUser me,
+            @Valid @RequestBody PreferenceRequest request) {
+        return PreferenceResponse.from(center.setPreference(id(me), request.channel(), request.enabled()));
     }
 }

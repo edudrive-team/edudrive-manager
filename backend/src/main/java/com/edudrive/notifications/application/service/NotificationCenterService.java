@@ -8,6 +8,8 @@ import com.edudrive.notifications.infrastructure.persistence.entity.Notification
 import com.edudrive.notifications.infrastructure.persistence.repository.NotificationJpaRepository;
 import com.edudrive.notifications.infrastructure.persistence.repository.NotificationPreferenceJpaRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
@@ -36,8 +38,8 @@ public class NotificationCenterService {
     @Transactional(readOnly=true) public List<NotificationEntity> list(UUID userId){return notifications.findTop100ByRecipientIdOrderByCreatedAtDesc(userId);}
     @Transactional(readOnly=true) public List<NotificationPreferenceEntity> preferences(UUID userId){return preferences.findAllByUserId(userId);}
     @Transactional public NotificationEntity markRead(UUID userId,UUID notificationId){
-        NotificationEntity n=notifications.findById(notificationId).orElseThrow(()->new IllegalArgumentException("Notification introuvable"));
-        if(!n.getRecipientId().equals(userId))throw new IllegalArgumentException("Notification non autorisée");
+        NotificationEntity n=notifications.findByIdAndRecipientId(notificationId,userId)
+            .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
         n.markRead();return n;
     }
     @Transactional public NotificationPreferenceEntity setPreference(UUID userId,NotificationChannel channel,boolean enabled){
