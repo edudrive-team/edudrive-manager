@@ -169,7 +169,7 @@ class ErasureHttpTests extends PostgresTestSupport {
   }
 
   private List<String> actions(UUID entity) {
-    return jdbc.queryForList("select action from audit_logs where entity_id = ? order by occurred_at", String.class, entity.toString());
+    return jdbc.queryForList("select action from audit_logs where entity_id = ? order by occurred_at, seq", String.class, entity.toString());
   }
 
   @Test

@@ -145,7 +145,7 @@ class PackageHttpTests extends PostgresTestSupport {
   private List<Map<String, Object>> audit(Object entityId) {
     return jdbc.queryForList(
         "select action, actor_id, old_values::text as old_v, new_values::text as new_v"
-            + " from audit_logs where entity_id = ? order by occurred_at",
+            + " from audit_logs where entity_id = ? order by occurred_at, seq",
         entityId.toString());
   }
 
