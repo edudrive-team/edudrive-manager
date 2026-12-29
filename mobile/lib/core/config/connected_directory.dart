@@ -3,7 +3,9 @@ import '../../features/administration/domain/entities/accounts.dart';
 import '../../features/auth/domain/entities/user_role.dart';
 import '../../features/packages/data/datasources/package_remote_data_source.dart';
 import '../../features/packages/domain/entities/package_entities.dart';
-import '../network/api_transport.dart';
+import '../../features/auth/data/datasources/api_transport.dart';
+import '../../features/auth/domain/entities/failure.dart';
+import '../errors/api_failure.dart';
 import 'resource_directory.dart';
 import 'session_bridge.dart';
 
@@ -32,8 +34,10 @@ class ConnectedDirectory implements ResourceDirectory {
 
     final options = <ResourceOption>[];
     for (var page = 0; ; page++) {
-      final result = await accounts.searchStudents(
-        StudentSearch(page: page, status: StudentStatus.active),
+      final result = await _fromM1(
+        () => accounts.searchStudents(
+          StudentSearch(page: page, status: StudentStatus.active),
+        ),
       );
       options.addAll([
         for (final row in result.items)
@@ -46,7 +50,9 @@ class ConnectedDirectory implements ResourceDirectory {
 
   @override
   Future<List<ResourceOption>> instructors() async {
-    final rows = await api.request('GET', '/api/v1/instructors') as List;
+    final rows = await _fromM1(
+      () => api.callList(const ApiRequest.get('/api/v1/instructors')),
+    );
     return [
       for (final row in rows)
         ResourceOption(
@@ -59,15 +65,15 @@ class ConnectedDirectory implements ResourceDirectory {
 
   @override
   Future<List<ResourceOption>> vehicles() async {
-    // M4 expose une fiche de gestion complète. Le catalogue élève est à valider séparément.
-    if (!_backOffice) throw const DirectoryUnavailable();
-    final rows = await api.request('GET', '/api/fleet/vehicles') as List;
+    final rows = await _fromM1(
+      () => api.callList(const ApiRequest.get('/api/fleet/catalog')),
+    );
     return [
       for (final row in rows)
         ResourceOption(
           row['id'] as String,
-          row['registration'] as String,
-          subtitle: '${row['make']} ${row['model']}',
+          '${row['make']} ${row['model']}',
+          subtitle: '${row['licenseCategory']} · ${row['gearbox']}',
         ),
     ];
   }
@@ -76,9 +82,9 @@ class ConnectedDirectory implements ResourceDirectory {
   Future<PackageSummary?> packageFor(String studentId) async {
     final StudentPackage? pack;
     if (session.studentId == studentId) {
-      pack = await packages.myPackage();
+      pack = await _fromM1(packages.myPackage);
     } else if (_backOffice) {
-      pack = (await packages.studentPackages(studentId))
+      pack = (await _fromM1(() => packages.studentPackages(studentId)))
           .where((candidate) => candidate.status == PackageStatus.active)
           .firstOrNull;
     } else {
@@ -88,6 +94,18 @@ class ConnectedDirectory implements ResourceDirectory {
     return PackageSummary(
       availableMinutes: pack.availableMinutes,
       validUntil: pack.expiresOn,
+    );
+  }
+}
+
+Future<T> _fromM1<T>(Future<T> Function() load) async {
+  try {
+    return await load();
+  } on DomainFailure catch (error) {
+    throw ApiFailure(
+      error.isNetwork ? 0 : error.statusCode ?? 500,
+      error.code,
+      fields: error.fields,
     );
   }
 }

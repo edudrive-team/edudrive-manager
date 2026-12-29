@@ -152,6 +152,10 @@ def main():
         assert options, "Aucun créneau disponible"
         _, directory = call("GET", prefix + "/instructors", student_token)
         assert any(item["id"] == teacher and "email" not in item for item in directory)
+        _, catalog = call("GET", "/api/fleet/catalog", student_token)
+        assert any(item["id"] == car and "registration" not in item for item in catalog)
+        call("GET", "/api/fleet/catalog", expected=(401,))
+        call("GET", "/api/fleet/vehicles", student_token, expected=(403,))
 
     verify("créneaux avec véhicule et annuaire M1", slots)
 
@@ -263,8 +267,7 @@ def main():
             assert event["entityId"] == state["flash_lesson"], event
             deadline = time.monotonic() + 12
             while time.monotonic() < deadline:
-                _, notifications = call("GET", "/api/notifications", staff_token,
-                                        query={"userId": staff})
+                _, notifications = call("GET", "/api/notifications", staff_token)
                 if any(n["eventType"] == "FLEET_INCIDENT" for n in notifications):
                     return
                 time.sleep(0.5)
@@ -300,9 +303,54 @@ def main():
     verify("catalogue de gestion M4 protégé contre l’anonyme",
            lambda: call("GET", "/api/fleet/vehicles", expected=(401, 403)))
     verify("notifications privées M4 protégées contre l’anonyme",
-           lambda: call("GET", "/api/notifications", query={"userId": staff}, expected=(401, 403)))
+           lambda: call("GET", "/api/notifications", expected=(401, 403)))
     print(f"Scénarios en échec : {len(failures)}")
     return int(bool(failures))
+
+
+def android_fixture(output, device_port):
+    """Prépare une réservation Android et les codes du compte TOTP de démonstration."""
+    import base64
+    import hashlib
+    import hmac
+    from pathlib import Path
+
+    staff_token, _ = login("secretariat")
+    teacher_token, teacher = login("karim.moniteur")
+    _, lesson_type = call("POST", prefix + "/lesson-types", staff_token, {
+        "name": "Recette Android " + uuid.uuid4().hex[:6],
+        "licenseCategory": "B", "durationMinutes": 60,
+    }, (201,))
+    car = vehicle(staff_token, "B")
+    start = (datetime.now(timezone.utc) + timedelta(days=10)).replace(
+        hour=9, minute=0, second=0, microsecond=0
+    )
+    if start.weekday() == 6:
+        start += timedelta(days=1)
+    call("POST", prefix + "/availabilities", teacher_token, {
+        "instructorId": teacher, "startTime": stamp(start),
+        "endTime": stamp(start + timedelta(hours=3)),
+    }, (201,))
+    # Secret exclusivement issu de la fixture M1 et utilisé sur la base de recette.
+    secret = base64.b32decode("JBSWY3DPEHPK3PXP")
+    window = int(time.time() // 30)
+    codes = {}
+    for moment in range(window - 4, window + 120):
+        mac = hmac.new(secret, moment.to_bytes(8, "big"), hashlib.sha1).digest()
+        offset = mac[-1] & 15
+        number = int.from_bytes(mac[offset:offset + 4], "big") & 0x7fff_ffff
+        codes[str(moment)] = f"{number % 1000000:06d}"
+    device_url = f"http://127.0.0.1:{device_port}"
+    Path(output).write_text(json.dumps({
+        "EDUDRIVE_API_URL": device_url,
+        "EDUDRIVE_BACKEND_TEST_URL": device_url,
+        "EDUDRIVE_TEST_PASSWORD": password,
+        "EDUDRIVE_TEST_TOTP_CODES": json.dumps(codes),
+        "EDUDRIVE_ANDROID_FIXTURE": json.dumps({
+            "date": day(start), "instructorId": teacher, "vehicleId": car,
+            "lessonTypeId": lesson_type["id"],
+        }),
+    }), encoding="utf-8")
 
 
 def socket_renewal():
@@ -333,5 +381,7 @@ def socket_renewal():
 if __name__ == "__main__":
     if sys.argv[1:] == ["--socket-renewal"]:
         socket_renewal()
+    elif len(sys.argv) == 4 and sys.argv[1] == "--android-fixture":
+        android_fixture(sys.argv[2], int(sys.argv[3]))
     else:
         sys.exit(main())
