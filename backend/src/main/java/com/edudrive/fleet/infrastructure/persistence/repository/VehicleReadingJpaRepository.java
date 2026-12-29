@@ -8,5 +8,5 @@ import java.util.UUID;
 /** Accès à la persistance des relevés de flotte pour le module M4. */
 public interface VehicleReadingJpaRepository extends JpaRepository<VehicleReadingEntity, UUID> {
     java.util.Optional<VehicleReadingEntity> findByLessonReference(UUID lesson);
-    List<VehicleReadingEntity> findTop100ByVehicleIdOrderByRecordedAtDesc(UUID vehicleId);
+    List<VehicleReadingEntity> findTop100ByVehicle_IdOrderByRecordedAtDesc(UUID vehicleId);
 }

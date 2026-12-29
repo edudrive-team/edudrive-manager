@@ -57,6 +57,7 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
     }
 
     @Bean
+    @Primary
     Fleet testFleet() {
       return new Fleet();
     }

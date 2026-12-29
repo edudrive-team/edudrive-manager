@@ -64,6 +64,12 @@ public class FleetService {
         return vehicles.save(vehicle);
     }
 
+    /** Filtre les véhicules aptes à la réservation à la date demandée. */
+    @Transactional(readOnly = true)
+    public List<VehicleEntity> catalog(LocalDate date) {
+        return vehicles.findAll().stream().filter(v -> eligibility(v.getId(), date).isEmpty()).toList();
+    }
+
     @Transactional(readOnly = true)
     public List<VehicleEntity> list() { return vehicles.findAll(); }
 
@@ -71,7 +77,7 @@ public class FleetService {
     public VehicleEntity get(UUID id) { return requireVehicle(id); }
 
     @Transactional(readOnly=true)
-    public List<VehicleIncidentEntity> incidents(UUID vehicleId){requireVehicle(vehicleId);return incidents.findByVehicleIdOrderByReportedAtDesc(vehicleId);}
+    public List<VehicleIncidentEntity> incidents(UUID vehicleId){requireVehicle(vehicleId);return incidents.findByVehicle_IdOrderByReportedAtDesc(vehicleId);}
 
     /** Applique un changement d'état manuel en conservant les règles de retrait et de remise en service. */
     @Transactional
@@ -151,12 +157,12 @@ public class FleetService {
         incident.resolve(Instant.now());
         if(vehicle.getStatus()==VehicleStatus.RETIRED)return incident;
         // Un autre incident ou une échéance peut encore empêcher la remise en service.
-        boolean open=incidents.existsByVehicleIdAndResolvedAtIsNull(vehicleId);
+        boolean open=incidents.existsByVehicle_IdAndResolvedAtIsNull(vehicleId);
         // Une échéance datée ou kilométrique suffit à rendre l'entretien dû.
-        boolean maintenanceDue=maintenances.findByVehicleIdAndCompletedAtIsNull(vehicleId).stream().anyMatch(m->
+        boolean maintenanceDue=maintenances.findByVehicle_IdAndCompletedAtIsNull(vehicleId).stream().anyMatch(m->
                 (m.getDueDate()!=null&&!m.getDueDate().isAfter(LocalDate.now()))||(m.getDueOdometerKm()!=null&&m.getDueOdometerKm()<=vehicle.getOdometerKm()));
         boolean docsExpired=vehicle.getInsuranceValidFrom().isAfter(LocalDate.now())||vehicle.getInsuranceValidUntil().isBefore(LocalDate.now())||vehicle.getInspectionValidUntil().isBefore(LocalDate.now());
-        boolean repairOpen=repairs.existsByVehicleIdAndClosedAtIsNull(vehicleId);
+        boolean repairOpen=repairs.existsByVehicle_IdAndClosedAtIsNull(vehicleId);
         if(open||docsExpired)vehicle.setStatus(VehicleStatus.OUT_OF_SERVICE);
         else if(repairOpen)vehicle.setStatus(VehicleStatus.IN_MAINTENANCE);
         else if(maintenanceDue||vehicle.getOdometerKm()>=vehicle.getNextMaintenanceAtKm())vehicle.setStatus(VehicleStatus.IN_MAINTENANCE);
@@ -171,17 +177,17 @@ public class FleetService {
     @Transactional(readOnly = true)
     public List<VehicleReadingEntity> readings(UUID vehicleId) {
         requireVehicle(vehicleId);
-        return readings.findTop100ByVehicleIdOrderByRecordedAtDesc(vehicleId);
+        return readings.findTop100ByVehicle_IdOrderByRecordedAtDesc(vehicleId);
     }
 
     /** Retourne les motifs de blocage pour la date demandée. */
     @Transactional(readOnly = true)
     public List<String> eligibility(UUID vehicleId, LocalDate onDate) {
         VehicleEntity vehicle = requireVehicle(vehicleId);
-        boolean maintenanceDue=maintenances.findByVehicleIdAndCompletedAtIsNull(vehicleId).stream().anyMatch(m->
+        boolean maintenanceDue=maintenances.findByVehicle_IdAndCompletedAtIsNull(vehicleId).stream().anyMatch(m->
                 (m.getDueDate()!=null&&!m.getDueDate().isAfter(onDate))||(m.getDueOdometerKm()!=null&&m.getDueOdometerKm()<=vehicle.getOdometerKm()));
         return maintenancePolicy.eligibilityReasons(vehicle, onDate,
-                incidents.existsByVehicleIdAndResolvedAtIsNull(vehicleId),repairs.existsByVehicleIdAndClosedAtIsNull(vehicleId),maintenanceDue);
+                incidents.existsByVehicle_IdAndResolvedAtIsNull(vehicleId),repairs.existsByVehicle_IdAndClosedAtIsNull(vehicleId),maintenanceDue);
     }
 
     /** Vérifie périodiquement les échéances et les blocages de la flotte. */
@@ -193,9 +199,9 @@ public class FleetService {
             if (vehicle.getStatus() == VehicleStatus.RETIRED) continue;
             boolean docsExpired = !vehicle.isInspectionPassed() || vehicle.getInsuranceValidFrom().isAfter(today)||vehicle.getInsuranceValidUntil().isBefore(today)
                     || vehicle.getInspectionValidUntil().isBefore(today);
-            boolean openIncident = incidents.existsByVehicleIdAndResolvedAtIsNull(vehicle.getId());
-            boolean openRepair = repairs.existsByVehicleIdAndClosedAtIsNull(vehicle.getId());
-            boolean explicitMaintenanceDue=maintenances.findByVehicleIdAndCompletedAtIsNull(vehicle.getId()).stream().anyMatch(m->
+            boolean openIncident = incidents.existsByVehicle_IdAndResolvedAtIsNull(vehicle.getId());
+            boolean openRepair = repairs.existsByVehicle_IdAndClosedAtIsNull(vehicle.getId());
+            boolean explicitMaintenanceDue=maintenances.findByVehicle_IdAndCompletedAtIsNull(vehicle.getId()).stream().anyMatch(m->
                     (m.getDueDate()!=null&&!m.getDueDate().isAfter(today))||(m.getDueOdometerKm()!=null&&m.getDueOdometerKm()<=vehicle.getOdometerKm()));
             if (openIncident || docsExpired) vehicle.setStatus(VehicleStatus.OUT_OF_SERVICE);
             else if (openRepair||vehicle.getOdometerKm() >= vehicle.getNextMaintenanceAtKm()||explicitMaintenanceDue) vehicle.setStatus(VehicleStatus.IN_MAINTENANCE);

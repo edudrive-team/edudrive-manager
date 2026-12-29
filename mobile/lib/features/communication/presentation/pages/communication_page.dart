@@ -5,9 +5,8 @@ import '../widgets/m4_widgets.dart';
 
 /// Présente les conversations, les retours, les alertes et la météo.
 class CommunicationPage extends StatefulWidget {
-  const CommunicationPage({super.key, required this.api, required this.actor});
+  const CommunicationPage({super.key, required this.api});
   final CommunicationRepository api;
-  final String actor;
   @override
   State<CommunicationPage> createState() => _CommunicationPageState();
 }
@@ -42,29 +41,23 @@ class _CommunicationPageState extends State<CommunicationPage> {
     final ok = await m4Form(context, type, fields, (v, key) {
       if (type == 'message') {
         return widget.api.post(
-          '/api/communication/conversations/' +
-              v['contextType'].toString() +
-              '/' +
-              v['contextId'].toString() +
-              '/messages',
+          '/api/communication/conversations/${v['contextType']}/${v['contextId']}/messages',
           {
-            'senderId': widget.actor,
             'recipientId': v['recipientId'],
             'body': v['body'],
           },
           key: key,
         );
       }
-      if (type == 'feedback')
+      if (type == 'feedback') {
         return widget.api.post('/api/communication/feedback', {
-          'authorId': widget.actor,
           'targetId': v['targetId'],
           'lessonReference': v['contextId'],
           'rating': v['rating'],
           'comment': v['comment'],
         });
+      }
       return widget.api.post('/api/communication/alerts', {
-        'creatorId': widget.actor,
         'alertType': v['alertType'],
         'details': v['details'],
         'lessonReference': v['contextId'],
@@ -89,15 +82,12 @@ class _CommunicationPageState extends State<CommunicationPage> {
       (v, _) async {
         final path = type == 'weather'
             ? '/api/communication/weather'
-            : '/api/communication/conversations/' +
-                  v['contextType'].toString() +
-                  '/' +
-                  v['contextId'].toString();
+            : '/api/communication/conversations/${v['contextType']}/${v['contextId']}';
         final data = await widget.api.get(
           path,
           type == 'weather'
               ? {'area': v['area'].toString()}
-              : {'userId': widget.actor},
+              : null,
         );
         if (mounted) {
           await showDialog<void>(
@@ -123,14 +113,15 @@ class _CommunicationPageState extends State<CommunicationPage> {
   Future<void> update(String id, String state) async {
     try {
       await widget.api.post(
-        '/api/communication/alerts/' + id + '/' + state,
+        '/api/communication/alerts/$id/$state',
         {},
       );
       if (mounted) setState(() => revision++);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -156,15 +147,13 @@ class _CommunicationPageState extends State<CommunicationPage> {
       ),
       Expanded(
         child: M4List(
-          load: () => widget.api.get('/api/communication/alerts', {
-            'userId': widget.actor,
-          }),
+          load: () => widget.api.get('/api/communication/alerts'),
           revision: revision,
           row: (a) => Card(
             child: ListTile(
               title: Text(a['alertType'].toString()),
               subtitle: Text(
-                a['details'].toString() + ' · ' + a['status'].toString(),
+                '${a['details']} · ${a['status']}',
               ),
               trailing: a['status'] != 'RESOLVED'
                   ? IconButton(

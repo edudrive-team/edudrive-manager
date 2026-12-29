@@ -1,6 +1,9 @@
 package com.edudrive.fleet.web.controller;
 
 import com.edudrive.fleet.application.service.FleetService;
+import com.edudrive.security.AuthenticatedUser;
+import com.edudrive.common.web.M4Access;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import com.edudrive.fleet.domain.model.ReadingSource;
 import com.edudrive.fleet.infrastructure.persistence.entity.VehicleIncidentEntity;
 import com.edudrive.fleet.infrastructure.persistence.entity.VehicleReadingEntity;
@@ -23,6 +26,14 @@ public class FleetController {
     private final FleetService fleet;
     public FleetController(FleetService fleet){this.fleet=fleet;}
 
+    /** Catalogue réduit, accessible aux utilisateurs authentifiés. */
+    @GetMapping("/catalog")
+    public List<VehicleCatalogItem> catalog(@AuthenticationPrincipal AuthenticatedUser me,
+            @RequestParam(name="onDate", required=false) @DateTimeFormat(iso=DateTimeFormat.ISO.DATE) LocalDate date) {
+        M4Access.require(me);
+        return fleet.catalog(date == null ? LocalDate.now() : date).stream().map(VehicleCatalogItem::from).toList();
+    }
+
     /** Liste les véhicules de la flotte. */
     /** Retourne la fiche du véhicule demandé. */
     /** Crée une fiche véhicule. */
@@ -44,8 +55,8 @@ public class FleetController {
     /** Déclare un incident et transmet la clé de commande. */
     @PostMapping("/vehicles/{id}/incidents") @ResponseStatus(HttpStatus.CREATED)
     public IncidentResponse report(@PathVariable("id") UUID id,@Valid @RequestBody IncidentRequest request,
-                                        @RequestHeader("Idempotency-Key") String idempotencyKey){
-        return IncidentResponse.from(fleet.reportIncident(id,request.description(),null,request.lessonReference(),idempotencyKey,request.severity()));
+                                        @RequestHeader("Idempotency-Key") String idempotencyKey, @AuthenticationPrincipal AuthenticatedUser me){
+        return IncidentResponse.from(fleet.reportIncident(id,request.description(),M4Access.require(me).id(),request.lessonReference(),idempotencyKey,request.severity()));
     }
     /** Marque l'incident comme pris en charge. */
     @PostMapping("/vehicles/{vehicleId}/incidents/{incidentId}/claim")
