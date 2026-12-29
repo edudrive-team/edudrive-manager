@@ -33,5 +33,5 @@ class M4Api {
       transport.download(path, query: query);
 
   static String commandKey() =>
-      'm4-' + DateTime.now().toUtc().microsecondsSinceEpoch.toString();
+      'm4-${DateTime.now().toUtc().microsecondsSinceEpoch}';
 }

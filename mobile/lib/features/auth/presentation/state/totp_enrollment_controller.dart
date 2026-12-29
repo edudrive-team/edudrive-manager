@@ -43,6 +43,7 @@ class TotpEnrollmentController extends ChangeNotifier {
   TotpEnrollment? _enrollment;
   EnrollmentCompleted? _completed;
   String? _error;
+  DomainFailure? _failure;
   bool _busy = false;
   bool _codesSaved = false;
   bool _disposed = false;
@@ -51,6 +52,9 @@ class TotpEnrollmentController extends ChangeNotifier {
   TotpEnrollment? get enrollment => _enrollment;
   List<String> get recoveryCodes => _completed?.recoveryCodes ?? const [];
   String? get error => _error;
+
+  /// Refus à l'origine de [error], pour que l'écran l'affiche dans sa langue.
+  DomainFailure? get failure => _failure;
   bool get busy => _busy;
 
   /// L'administrateur confirme avoir conservé ses codes de secours.
@@ -65,7 +69,7 @@ class TotpEnrollmentController extends ChangeNotifier {
 
   Future<void> start() async {
     if (_busy) return;
-    if (_isExpired) return _set(EnrollmentPhase.expired, error: 'Session expirée : reconnectez-vous.');
+    if (_isExpired) return _expire();
     _busy = true;
     _set(EnrollmentPhase.loading);
     try {
@@ -80,7 +84,7 @@ class TotpEnrollmentController extends ChangeNotifier {
 
   Future<void> confirm(String code) async {
     if (_busy || _phase != EnrollmentPhase.scan) return;
-    if (_isExpired) return _set(EnrollmentPhase.expired, error: 'Session expirée : reconnectez-vous.');
+    if (_isExpired) return _expire();
     _busy = true;
     _set(EnrollmentPhase.scan);
     try {
@@ -110,21 +114,27 @@ class TotpEnrollmentController extends ChangeNotifier {
       _set(EnrollmentPhase.done);
     } on DomainFailure catch (e) {
       _busy = false;
-      _set(EnrollmentPhase.recoveryCodes, error: e.message);
+      _set(EnrollmentPhase.recoveryCodes, error: e.message, failure: e);
     }
   }
 
   bool get _isExpired => !_clock().isBefore(challenge.expiresAt);
 
+  static const _expired = DomainFailure(
+      code: 'CHALLENGE_EXPIRED', message: 'Session expirée : reconnectez-vous.', statusCode: 401);
+
+  void _expire() => _set(EnrollmentPhase.expired, error: _expired.message, failure: _expired);
+
   void _fail(DomainFailure e, EnrollmentPhase otherwise) {
     // 401 : jeton d'étape expiré, déjà utilisé ou verrouillé après trop d'essais.
-    if (e.isUnauthenticated) return _set(EnrollmentPhase.expired, error: e.message);
-    _set(otherwise, error: e.isNetwork ? 'Connexion impossible. Vérifiez le réseau.' : e.message);
+    if (e.isUnauthenticated) return _set(EnrollmentPhase.expired, error: e.message, failure: e);
+    _set(otherwise, error: e.isNetwork ? 'Connexion impossible. Vérifiez le réseau.' : e.message, failure: e);
   }
 
-  void _set(EnrollmentPhase phase, {String? error}) {
+  void _set(EnrollmentPhase phase, {String? error, DomainFailure? failure}) {
     _phase = phase;
     _error = error;
+    _failure = error == null ? null : failure;
     _notify();
   }
 

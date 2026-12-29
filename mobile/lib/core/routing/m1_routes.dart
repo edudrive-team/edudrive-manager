@@ -1,0 +1,101 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../config/m1_dependencies.dart';
+import '../localization/app_strings.dart';
+import '../../features/administration/domain/entities/audit.dart';
+import '../../features/administration/presentation/pages/audit_log_page.dart';
+import '../../features/administration/presentation/pages/student_create_page.dart';
+import '../../features/administration/presentation/pages/student_detail_page.dart';
+import '../../features/administration/presentation/pages/student_list_page.dart';
+import '../../features/auth/domain/entities/user_role.dart';
+import '../../features/packages/presentation/pages/my_ledger_page.dart';
+import '../../features/packages/presentation/pages/my_package_page.dart';
+import '../../features/packages/presentation/pages/student_package_page.dart';
+
+/// Routes nommées des écrans de M1, même principe que [planningPaths] : chaque chemin
+/// déclare qui peut l'ouvrir, et la garde refuse avant de construire la page. M1 raisonne
+/// par rôle, comme les règles du serveur (`SecurityConfig`).
+const m1Paths = <String, Set<UserRole>>{
+  '/packages/mine': {UserRole.student},
+  '/packages/mine/ledger': {UserRole.student},
+  '/admin/students': _backOffice,
+  '/admin/students/new': _backOffice,
+  '/admin/audit': {UserRole.admin},
+};
+
+const _backOffice = {UserRole.secretary, UserRole.admin};
+
+/// Fiche d'un élève : `/admin/students/<id>` ; son forfait : `/admin/students/<id>/package`.
+final _studentPath = RegExp(r'^/admin/students/([^/]+)$');
+final _studentPackagePath = RegExp(r'^/admin/students/([^/]+)/package$');
+
+bool isM1Path(String path) =>
+    m1Paths.containsKey(path) || _studentPath.hasMatch(path) || _studentPackagePath.hasMatch(path);
+
+bool m1RouteAllowed(UserRole? role, String path) {
+  if (role == null) return false;
+  final declared = m1Paths[path];
+  if (declared != null) return declared.contains(role);
+  if (_studentPath.hasMatch(path) || _studentPackagePath.hasMatch(path)) return _backOffice.contains(role);
+  return false;
+}
+
+/// Écrans de premier niveau, proposés dans le menu ; les autres s'ouvrent depuis eux.
+const _menu = ['/packages/mine', '/admin/students', '/admin/audit'];
+
+/// Chemins à proposer dans le menu, pour le rôle connecté uniquement.
+List<String> m1MenuPaths(UserRole? role) => [
+      for (final path in _menu)
+        if (m1RouteAllowed(role, path)) path,
+    ];
+
+/// Clé de traduction du titre (lue avec `context.t`).
+String m1RouteTitle(String path) => switch (path) {
+      '/packages/mine' => 'm1.route.myPackage',
+      '/packages/mine/ledger' => 'm1.route.myLedger',
+      '/admin/students' => 'm1.route.students',
+      '/admin/students/new' => 'm1.route.newStudent',
+      '/admin/audit' => 'm1.route.audit',
+      _ when _studentPath.hasMatch(path) => 'm1.route.student',
+      _ when _studentPackagePath.hasMatch(path) => 'm1.route.studentPackage',
+      _ => 'appName',
+    };
+
+Widget m1RoutePage(String path, Object? arguments) => switch (path) {
+      '/packages/mine' => const MyPackagePage(),
+      '/packages/mine/ledger' => const MyLedgerPage(),
+      '/admin/students' => const StudentListPage(),
+      '/admin/students/new' => const StudentCreatePage(),
+      '/admin/audit' => AuditLogPage(initial: arguments is AuditFilter ? arguments : const AuditFilter()),
+      _ when _studentPath.hasMatch(path) => StudentDetailPage(studentId: _studentPath.firstMatch(path)!.group(1)!),
+      _ when _studentPackagePath.hasMatch(path) =>
+        StudentPackagePage(studentId: _studentPackagePath.firstMatch(path)!.group(1)!),
+      _ => const SizedBox.shrink(),
+    };
+
+/// Construit la route, ou null si le chemin n'est pas à M1 (l'appelant essaie alors M2).
+Route<void>? m1Route(RouteSettings settings, M1Dependencies? dependencies) {
+  final path = settings.name ?? '';
+  if (!isM1Path(path)) return null;
+  if (!m1RouteAllowed(dependencies?.role, path)) {
+    return MaterialPageRoute<void>(
+      settings: settings,
+      builder: (context) => Scaffold(
+        appBar: AppBar(title: Text(context.t('m1.route.denied'))),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(context.t('m1.route.deniedMessage'), textAlign: TextAlign.center),
+          ),
+        ),
+      ),
+    );
+  }
+  return MaterialPageRoute<void>(
+    settings: settings,
+    builder: (context) => Scaffold(
+      appBar: AppBar(title: Text(context.t(m1RouteTitle(path)))),
+      body: SafeArea(child: m1RoutePage(path, settings.arguments)),
+    ),
+  );
+}
