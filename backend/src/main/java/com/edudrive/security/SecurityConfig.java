@@ -82,6 +82,15 @@ public class SecurityConfig {
                     // service (403 STUDENT_NOT_ACTIVE).
                     .requestMatchers(HttpMethod.GET, "/api/v1/instructors")
                     .authenticated()
+                    // M4 : M4RouteGuard détaille les rôles. Le catalogue de réservation reste ouvert aux
+                    // élèves : sa règle doit précéder celles de la flotte.
+                    .requestMatchers(HttpMethod.GET, "/api/fleet/catalog")
+                    .authenticated()
+                    .requestMatchers("/api/dashboard/**")
+                    .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
+                    .requestMatchers(
+                        "/api/fleet/**", "/api/notifications/**", "/api/communication/**")
+                    .authenticated()
                     // Les modules de M2 renvoient eux-mêmes 401/403 ; Swagger reste public.
                     .anyRequest()
                     .permitAll())
