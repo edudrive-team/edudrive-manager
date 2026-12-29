@@ -58,7 +58,7 @@ public class JdbcAuditLog implements AuditLog {
     List<AuditRecord> items =
         jdbc.query(
             COLUMNS + FROM + where
-                + " order by a.occurred_at desc, a.id desc limit :limit offset :offset",
+                + " order by a.occurred_at desc, a.seq desc limit :limit offset :offset",
             params,
             (rs, i) -> row(rs));
     return new AuditQuery.Page(items, total == null ? 0 : total, q.page(), q.size());

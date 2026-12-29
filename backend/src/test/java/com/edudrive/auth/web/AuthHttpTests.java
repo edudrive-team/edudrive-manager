@@ -67,7 +67,7 @@ class AuthHttpTests extends PostgresTestSupport {
 
   private List<String> auditActions() {
     return jdbc.queryForList(
-        "select action from audit_logs where entity_id = ? order by occurred_at",
+        "select action from audit_logs where entity_id = ? order by occurred_at, seq",
         String.class,
         id.toString());
   }
