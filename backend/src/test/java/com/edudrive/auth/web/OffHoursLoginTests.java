@@ -80,7 +80,7 @@ class OffHoursLoginTests extends PostgresTestSupport {
 
   private List<String> actions(UUID u) {
     return jdbc.queryForList(
-        "select action from audit_logs where entity_id = ? order by occurred_at", String.class, u.toString());
+        "select action from audit_logs where entity_id = ? order by occurred_at, seq", String.class, u.toString());
   }
 
   @Test

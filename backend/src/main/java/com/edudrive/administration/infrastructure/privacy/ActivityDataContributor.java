@@ -51,7 +51,7 @@ public class ActivityDataContributor implements PersonalDataContributor {
         jdbc.queryForList(
             "select occurred_at, module, action, (actor_id = ?) as by_me,"
                 + " case when actor_id = ? then actor_ip end as ip"
-                + " from audit_logs where actor_id = ? or entity_id = ? order by occurred_at",
+                + " from audit_logs where actor_id = ? or entity_id = ? order by occurred_at, seq",
             userId, userId, userId, userId.toString());
     return rows.isEmpty() ? Map.of() : Map.of("events", JdbcRows.clean(rows));
   }

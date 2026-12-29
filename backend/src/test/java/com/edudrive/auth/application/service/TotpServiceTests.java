@@ -59,7 +59,7 @@ class TotpServiceTests extends PostgresTestSupport {
 
   private List<String> actions() {
     return jdbc.queryForList(
-        "select action from audit_logs where entity_id = ? order by occurred_at", String.class, admin.toString());
+        "select action from audit_logs where entity_id = ? order by occurred_at, seq", String.class, admin.toString());
   }
 
   /** Active le TOTP et renvoie le secret, comme le ferait l'application d'authentification. */

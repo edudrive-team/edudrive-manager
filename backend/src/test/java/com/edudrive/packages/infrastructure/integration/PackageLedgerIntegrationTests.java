@@ -9,19 +9,25 @@ import com.edudrive.booking.domain.model.ChangeRequest;
 import com.edudrive.booking.domain.model.Lesson;
 import com.edudrive.booking.domain.model.LessonStatus;
 import com.edudrive.booking.domain.model.LessonType;
+import com.edudrive.booking.domain.port.FleetEligibility;
 import com.edudrive.booking.domain.port.PackageLedger;
 import com.edudrive.booking.domain.port.StudentAccess;
-import com.edudrive.booking.support.M2TestProviders.Fleet;
 import com.edudrive.booking.support.M2TestProviders.MutableClock;
 import com.edudrive.booking.support.PostgresTestSupport;
 import com.edudrive.booking.support.TestDatabaseGuard;
+import com.edudrive.fleet.application.service.BookingFleetEligibility;
+import com.edudrive.fleet.application.service.FleetService;
+import com.edudrive.fleet.domain.model.FuelType;
+import com.edudrive.fleet.web.dto.VehicleRequest;
 import com.edudrive.packages.application.service.OfferService;
 import com.edudrive.packages.application.service.OfferService.OfferDraft;
 import com.edudrive.packages.application.service.PackageService;
 import com.edudrive.planning.application.service.PlanningService;
 import com.edudrive.planning.domain.model.InstructorPeriod;
 import com.edudrive.users.infrastructure.integration.StudentAccessAdapter;
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.*;
 import java.util.concurrent.*;
@@ -38,9 +44,9 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Preuve d'intégration M1 + M2 : vraies réservations de M2 (BookingService) avec les vrais
- * adaptateurs M1 (StudentAccessAdapter + PackageLedgerAdapter). Seules la flotte (M4, absente de
- * cette branche) et l'horloge sont simulées, avec les classes de test de M2, non modifiées.
+ * Preuve d'intégration M1 + M2 + M4 : vraies réservations de M2 (BookingService) avec les vrais
+ * adaptateurs M1 (StudentAccessAdapter + PackageLedgerAdapter) et la vraie flotte de M4
+ * (BookingFleetEligibility). Seule l'horloge est simulée, avec la classe de test de M2.
  */
 @SpringBootTest(
     properties =
@@ -55,12 +61,6 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
     MutableClock testClock() {
       return new MutableClock();
     }
-
-    @Bean
-    @Primary
-    Fleet testFleet() {
-      return new Fleet();
-    }
   }
 
   private static final OffsetDateTime START = OffsetDateTime.parse("2030-01-04T10:00:00Z");
@@ -72,7 +72,8 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
   @Autowired PackageService packages;
   @Autowired PackageLedger ledger;
   @Autowired StudentAccess access;
-  @Autowired Fleet fleet;
+  @Autowired FleetService fleet;
+  @Autowired FleetEligibility eligibility;
   @Autowired MutableClock clock;
   @Autowired JdbcTemplate jdbc;
   @Autowired PlatformTransactionManager transactions;
@@ -93,6 +94,17 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
     return id;
   }
 
+  /** M4 juge l'état initial à la date réelle et l'aptitude à celle de la leçon : couvrir les deux. */
+  private UUID registerVehicle() {
+    return fleet
+        .register(
+            new VehicleRequest(
+                "T-" + UUID.randomUUID().toString().substring(0, 13), "Dacia", "Sandero", 2024, "B",
+                "MANUAL", FuelType.GASOLINE, new BigDecimal("50"), 0, 10_000,
+                LocalDate.of(2020, 1, 1), LocalDate.of(2099, 12, 31), LocalDate.of(2099, 12, 31)))
+        .getId();
+  }
+
   @BeforeEach
   void prepare() {
     clock.set(Instant.parse("2030-01-01T00:00:00Z"));
@@ -104,7 +116,7 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
     jdbc.update(
         "insert into instructor_categories (instructor_id, license_category) values (?, 'B')",
         instructor);
-    vehicle = fleet.register();
+    vehicle = registerVehicle();
     type = types.create(admin, "Ville " + UUID.randomUUID(), "B", 60);
     typeIds.add(type.getId());
     planning.create(
@@ -120,6 +132,7 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
         "delete from booking_commands where lesson_id in (select id from lessons where student_id = ?)",
         student);
     jdbc.update("delete from lessons where student_id = ?", student);
+    jdbc.update("delete from fleet_vehicle where id = ?", vehicle);
     jdbc.update("delete from instructor_periods where instructor_id = ?", instructor);
     for (UUID t : typeIds) jdbc.update("delete from lesson_types where id = ?", t);
     for (UUID u : users) {
@@ -202,6 +215,7 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
   void m2UsesTheRealM1Adapters() {
     assertThat(ledger).isInstanceOf(PackageLedgerAdapter.class);
     assertThat(access).isInstanceOf(StudentAccessAdapter.class);
+    assertThat(eligibility).isInstanceOf(BookingFleetEligibility.class);
   }
 
   // --- Parcours de réservation réels ---
