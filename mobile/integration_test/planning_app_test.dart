@@ -108,7 +108,7 @@ void main() {
     },
   );
   testWidgets(
-    'Android · Spring Boot réel refuse les opérations sans fournisseur M1',
+    'Android · Spring Boot réel refuse les opérations sans session M1',
     (tester) async {
       const base = String.fromEnvironment(
         'EDUDRIVE_BACKEND_TEST_URL',
@@ -125,8 +125,8 @@ void main() {
           api.get('/api/v1/planning/waitlist'),
           throwsA(
             isA<ApiFailure>()
-                .having((e) => e.status, 'status', 503)
-                .having((e) => e.code, 'code', 'PROVIDER_UNAVAILABLE'),
+                .having((e) => e.status, 'status', 401)
+                .having((e) => e.code, 'code', 'AUTHENTICATION_REQUIRED'),
           ),
         );
       } finally {

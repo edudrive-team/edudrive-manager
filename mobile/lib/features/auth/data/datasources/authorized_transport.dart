@@ -36,18 +36,45 @@ class AuthorizedTransport implements ApiTransport {
   }
 
   @override
-  Future<ApiResponse> send(ApiRequest request) async {
+  Future<ApiResponse> send(ApiRequest request) => _send(request);
+
+  /// Lie une opération privée à l'instance de session qui l'a initiée.
+  Future<ApiResponse> sendForAccount(
+    ApiRequest request, {
+    required String actorId,
+    required bool Function() isCurrent,
+  }) async {
+    void guard(Session? session) {
+      if (!isCurrent() || session?.user.id != actorId) {
+        throw const DomainFailure(
+          code: 'AUTHENTICATION_REQUIRED',
+          message: 'Session fermée.',
+          statusCode: 401,
+        );
+      }
+    }
+    if (!isCurrent()) guard(null);
+    return _send(request, guard: guard);
+  }
+
+  Future<ApiResponse> _send(ApiRequest request, {void Function(Session?)? guard}) async {
     var session = await _store.read();
+    guard?.call(session);
     if (session != null && session.expiresSoon(_clock())) session = await _renew(session);
+    guard?.call(session);
     var response = await _inner.send(_authorize(request, session));
+    guard?.call(session);
     if (response.statusCode != 401 || session == null) return response;
 
-    // 401 : si une autre requête a déjà renouvelé la session, on réessaie avec le nouveau jeton.
+    // Une requête 401 ne peut repartir que pour le compte qui l'a commencée.
     final current = await _store.read();
+    guard?.call(current);
     if (current == null || current.user.id != session.user.id) return response;
     final fresh = current.accessToken != session.accessToken ? current : await _renew(session);
+    guard?.call(fresh);
     if (fresh == null) return response;
     response = await _inner.send(_authorize(request, fresh));
+    guard?.call(fresh);
     return response;
   }
 

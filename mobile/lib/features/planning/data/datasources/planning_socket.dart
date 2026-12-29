@@ -74,7 +74,9 @@ class PlanningRealtime extends ChangeNotifier {
     state = PlanningConnectionState.connecting;
     notifyListeners();
     try {
-      final connection = await connector(uri, await headers());
+      final authentication = await headers();
+      if (!_active || generation != _generation) return;
+      final connection = await connector(uri, authentication);
       if (!_active || generation != _generation) {
         await connection.close();
         return;
