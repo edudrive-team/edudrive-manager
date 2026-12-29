@@ -90,8 +90,9 @@ class _FleetPageState extends State<FleetPage> {
         v,
         key: action == 'incident' ? key : null,
       );
-      if (action == 'incident' && result is Map)
+      if (action == 'incident' && result is Map) {
         incidentId = result['id']?.toString();
+      }
       return result;
     });
     if (ok && mounted) {
@@ -120,12 +121,14 @@ class _FleetPageState extends State<FleetPage> {
               source: ImageSource.gallery,
               imageQuality: 85,
             );
-            if (image != null)
+            if (image != null) {
               await widget.api.uploadIncidentPhoto(id, incidentId!, image.path);
+            }
           } catch (e) {
-            if (mounted)
+            if (mounted) {
               ScaffoldMessenger.of(context)
                   .showSnackBar(SnackBar(content: Text(e.toString())));
+            }
           }
         }
       }
@@ -136,7 +139,7 @@ class _FleetPageState extends State<FleetPage> {
   Future<void> history(String id, String path) async {
     try {
       final data = await widget.api.get(
-        '/api/fleet/vehicles/' + id + '/' + path,
+        '/api/fleet/vehicles/$id/$path',
       );
       if (!mounted) return;
       await showDialog<void>(
@@ -162,18 +165,17 @@ class _FleetPageState extends State<FleetPage> {
                               onPressed: () async {
                                 try {
                                   await widget.api.post(
-                                    '/api/fleet/vehicles/$id/$path/' +
-                                        item['id'].toString() +
-                                        '/complete',
+                                    '/api/fleet/vehicles/$id/$path/${item['id']}/complete',
                                     {},
                                   );
                                   if (ctx.mounted) Navigator.pop(ctx);
                                   if (mounted) setState(() => revision++);
                                 } catch (e) {
-                                  if (ctx.mounted)
+                                  if (ctx.mounted) {
                                     ScaffoldMessenger.of(ctx).showSnackBar(
                                       SnackBar(content: Text(e.toString())),
                                     );
+                                  }
                                 }
                               },
                             )
@@ -184,20 +186,17 @@ class _FleetPageState extends State<FleetPage> {
                               onPressed: () async {
                                 try {
                                   await widget.api.post(
-                                    '/api/fleet/vehicles/' +
-                                        id +
-                                        '/incidents/' +
-                                        item['id'].toString() +
-                                        '/resolve',
+                                    '/api/fleet/vehicles/$id/incidents/${item['id']}/resolve',
                                     {},
                                   );
                                   if (ctx.mounted) Navigator.pop(ctx);
                                   if (mounted) setState(() => revision++);
                                 } catch (e) {
-                                  if (ctx.mounted)
+                                  if (ctx.mounted) {
                                     ScaffoldMessenger.of(ctx).showSnackBar(
                                       SnackBar(content: Text(e.toString())),
                                     );
+                                  }
                                 }
                               },
                             )
@@ -215,9 +214,10 @@ class _FleetPageState extends State<FleetPage> {
         ),
       );
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -249,17 +249,10 @@ class _FleetPageState extends State<FleetPage> {
             child: ListTile(
               leading: const Icon(Icons.directions_car_outlined),
               title: Text(
-                v['registration'].toString() +
-                    ' · ' +
-                    v['make'].toString() +
-                    ' ' +
-                    v['model'].toString(),
+                '${v['registration']} · ${v['make']} ${v['model']}',
               ),
               subtitle: Text(
-                v['status'].toString() +
-                    ' · ' +
-                    v['odometerKm'].toString() +
-                    ' km',
+                '${v['status']} · ${v['odometerKm']} km',
               ),
               trailing: PopupMenuButton<String>(
                 onSelected: (a) {

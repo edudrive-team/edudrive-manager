@@ -13,10 +13,6 @@
       "value": ""
     },
     {
-      "key": "userId",
-      "value": ""
-    },
-    {
       "key": "recipientId",
       "value": ""
     },
@@ -27,6 +23,10 @@
     {
       "key": "commandKey",
       "value": ""
+    },
+    {
+      "key": "accessToken",
+      "value": ""
     }
   ],
   "item": [
@@ -36,6 +36,14 @@
         "method": "GET",
         "header": [],
         "url": "{{baseUrl}}/api/fleet/vehicles"
+      }
+    },
+    {
+      "name": "Catalogue de réservation",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/fleet/catalog"
       }
     },
     {
@@ -92,12 +100,16 @@
           {
             "key": "Idempotency-Key",
             "value": "{{commandKey}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{commandKey}}"
           }
         ],
         "url": "{{baseUrl}}/api/fleet/vehicles/{{vehicleId}}/incidents",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"description\": \"Pneu à remplacer\"\n}"
+          "raw": "{\n  \"description\": \"Pneu à remplacer\",\n  \"severity\": \"MEDIUM\"\n}"
         }
       }
     },
@@ -139,7 +151,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/api/notifications?userId={{userId}}"
+        "url": "{{baseUrl}}/api/notifications"
       }
     },
     {
@@ -152,7 +164,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{baseUrl}}/api/notifications/preferences/types?userId={{userId}}",
+        "url": "{{baseUrl}}/api/notifications/preferences/types",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"eventType\": \"WEATHER\",\n  \"channel\": \"EMAIL\",\n  \"enabled\": false\n}"
@@ -176,7 +188,7 @@
         "url": "{{baseUrl}}/api/communication/conversations/LESSON/{{lessonId}}/messages",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"senderId\": \"{{userId}}\",\n  \"recipientId\": \"{{recipientId}}\",\n  \"body\": \"Bonjour\"\n}"
+          "raw": "{\n  \"recipientId\": \"{{recipientId}}\",\n  \"body\": \"Bonjour\"\n}"
         }
       }
     },
@@ -188,5 +200,15 @@
         "url": "{{baseUrl}}/api/communication/weather?area=Casablanca"
       }
     }
-  ]
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{accessToken}}",
+        "type": "string"
+      }
+    ]
+  }
 }

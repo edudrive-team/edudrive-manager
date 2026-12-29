@@ -7,6 +7,9 @@ import com.edudrive.fleet.application.port.WeatherPort;
 import com.edudrive.notifications.application.service.NotificationDispatcher;
 import com.edudrive.notifications.application.service.StaffNotificationService;
 import org.springframework.stereotype.Service;import org.springframework.transaction.annotation.Transactional;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import java.util.List;import java.util.UUID;
 
 /** Orchestre les conversations, les retours, les annonces, les alertes et les demandes météo. */
@@ -20,14 +23,14 @@ public class CommunicationService {
 
     /** Enregistre le message dans son contexte et prévient le destinataire. */
     @Transactional
-    public MessageEntity sendMessage(String contextType,UUID contextId,MessageRequest request,String key){
+    public MessageEntity sendMessage(UUID sender,String contextType,UUID contextId,MessageRequest request,String key){
         String type=contextType.toUpperCase(java.util.Locale.ROOT);
         if(!List.of("DOSSIER","LESSON").contains(type))throw new IllegalArgumentException("Contexte autorisé : DOSSIER ou LESSON");
-        if(request.senderId().equals(request.recipientId()))throw new IllegalArgumentException("Un message doit avoir un autre destinataire");
+        if(sender.equals(request.recipientId()))throw new IllegalArgumentException("Un message doit avoir un autre destinataire");
         if(key==null||key.isBlank()||key.length()>152)throw new IllegalArgumentException("Clé d'idempotence requise (152 caractères maximum)");
         // Le rejeu d'un message retrouve l'enregistrement associé à la commande.
-        MessageEntity message=messages.findByIdempotencyKey(key).orElseGet(()->messages.save(new MessageEntity(request.senderId(),request.recipientId(),type,contextId,request.body().trim(),key)));
-        if(!message.getContextType().equals(type)||!message.getContextId().equals(contextId)||!message.getSenderId().equals(request.senderId())||!message.getRecipientId().equals(request.recipientId()))throw new IllegalArgumentException("Clé d'idempotence réutilisée pour une autre conversation");
+        MessageEntity message=messages.findByIdempotencyKey(key).orElseGet(()->messages.save(new MessageEntity(sender,request.recipientId(),type,contextId,request.body().trim(),key)));
+        if(!message.getContextType().equals(type)||!message.getContextId().equals(contextId)||!message.getSenderId().equals(sender)||!message.getRecipientId().equals(request.recipientId()))throw new IllegalArgumentException("Clé d'idempotence réutilisée pour une autre conversation");
         notifications.enqueue(request.recipientId(),"MESSAGE","Nouveau message",request.body().trim(),"message:"+key);
         return message;
     }
@@ -37,28 +40,25 @@ public class CommunicationService {
     public List<MessageEntity> conversation(String contextType,UUID contextId,UUID userId){
         String type=contextType.toUpperCase(java.util.Locale.ROOT);
         if(!List.of("DOSSIER","LESSON").contains(type))throw new IllegalArgumentException("Contexte autorisé : DOSSIER ou LESSON");
-        List<MessageEntity> all=messages.findTop200ByContextTypeAndContextIdOrderByCreatedAtAsc(type,contextId);
-        List<MessageEntity> visible=all.stream().filter(m->m.getSenderId().equals(userId)||m.getRecipientId().equals(userId)).toList();
-        if(visible.isEmpty()&&!all.isEmpty())throw new IllegalArgumentException("Conversation non autorisée");
-        return visible;
+        return messages.conversation(type, contextId, userId, PageRequest.of(0, 200));
     }
 
     @Transactional public MessageEntity markRead(UUID messageId,UUID userId){
-        MessageEntity message=messages.findById(messageId).orElseThrow(()->new IllegalArgumentException("Message introuvable"));
-        if(!message.getRecipientId().equals(userId))throw new IllegalArgumentException("Seul le destinataire peut lire ce message");
+        MessageEntity message=messages.findByIdAndRecipientId(messageId,userId)
+            .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
         message.markRead();return message;
     }
 
-    @Transactional public FeedbackEntity leaveFeedback(FeedbackRequest request){
-        if(request.authorId().equals(request.targetId()))throw new IllegalArgumentException("Le feedback doit viser un autre utilisateur");
-        return feedback.save(new FeedbackEntity(request.authorId(),request.targetId(),request.lessonReference(),request.rating(),request.comment()));
+    @Transactional public FeedbackEntity leaveFeedback(UUID author,FeedbackRequest request){
+        if(author.equals(request.targetId()))throw new IllegalArgumentException("Le feedback doit viser un autre utilisateur");
+        return feedback.save(new FeedbackEntity(author,request.targetId(),request.lessonReference(),request.rating(),request.comment()));
     }
     @Transactional(readOnly=true) public List<FeedbackEntity> feedbackForLesson(UUID lessonId){return feedback.findTop100ByLessonReferenceOrderByCreatedAtDesc(lessonId);}
 
-    @Transactional public AlertEntity createAlert(AlertRequest request){
+    @Transactional public AlertEntity createAlert(UUID creator,AlertRequest request){
         if ((request.latitude() == null) != (request.longitude() == null))
             throw new IllegalArgumentException("Les deux coordonnées sont requises ensemble.");
-        var alert = alerts.save(new AlertEntity(request.creatorId(), request.alertType(),
+        var alert = alerts.save(new AlertEntity(creator, request.alertType(),
             request.lessonReference(), request.details().trim(), request.latitude(), request.longitude()));
         // Les urgences et incidents sont transmis au secrétariat.
         if ("EMERGENCY".equals(request.alertType()) || "FLEET".equals(request.alertType()))

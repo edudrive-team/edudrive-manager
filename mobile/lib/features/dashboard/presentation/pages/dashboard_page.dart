@@ -53,14 +53,16 @@ class _DashboardPageState extends State<DashboardPage> {
         'format': format,
       });
       final dir = await getTemporaryDirectory();
-      final file = File(dir.path + '/edudrive-activite.' + format);
+      final file = File('${dir.path}/edudrive-activite.$format');
       await file.writeAsBytes(bytes, flush: true);
-      if (mounted)
+      if (mounted) {
         await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
+      }
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -71,11 +73,11 @@ class _DashboardPageState extends State<DashboardPage> {
         children: [
           TextButton(
             onPressed: () => pick(true),
-            child: Text(m4t(context, 'from') + ' ' + date(from)),
+            child: Text('${m4t(context, 'from')} ${date(from)}'),
           ),
           TextButton(
             onPressed: () => pick(false),
-            child: Text(m4t(context, 'to') + ' ' + date(to)),
+            child: Text('${m4t(context, 'to')} ${date(to)}'),
           ),
           PopupMenuButton<String>(
             tooltip: m4t(context, 'export'),
@@ -120,7 +122,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       'noShowPercent',
                     ])
                       Chip(
-                        label: Text(key + ' : ' + (a[key]?.toString() ?? '—')),
+                        label: Text('$key : ${a[key]?.toString() ?? '—'}'),
                       ),
                   ],
                 ),
@@ -137,15 +139,14 @@ class _DashboardPageState extends State<DashboardPage> {
                     ListTile(
                       title: Text(r['id'].toString()),
                       subtitle: Text(
-                        key + ' · ' + r['plannedMinutes'].toString() + ' min',
+                        '$key · ${r['plannedMinutes']} min',
                       ),
                       trailing: Text(
                         r['utilizationPercent'] == null
                             ? '—'
-                            : (r['utilizationPercent'] as num).toStringAsFixed(
+                            : '${(r['utilizationPercent'] as num).toStringAsFixed(
                                     1,
-                                  ) +
-                                  '%',
+                                  )}%',
                       ),
                     ),
               ],

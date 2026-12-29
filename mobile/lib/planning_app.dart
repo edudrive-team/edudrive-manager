@@ -11,9 +11,11 @@ import 'features/exams/presentation/pages/driving_page.dart';
 import 'features/exams/presentation/pages/readiness_page.dart';
 import 'features/exams/presentation/pages/mock_exam_page.dart';
 import 'features/pedagogy/presentation/pages/learning_book_page.dart';
+import 'core/config/m1_dependencies.dart';
 import 'core/config/m2_dependencies.dart';
 import 'core/config/session_bridge.dart';
 import 'core/localization/app_strings.dart';
+import 'core/routing/m1_routes.dart';
 import 'core/routing/planning_routes.dart';
 import 'core/theme/app_theme.dart';
 import 'features/planning/data/datasources/planning_socket.dart';
@@ -28,11 +30,21 @@ class EduDrivePlanningApp extends StatefulWidget {
     required this.sessions,
     required this.compose,
     this.onSignIn,
+    this.signIn,
+    this.composeM1,
+    this.onSignOut,
     this.initialLocale,
   });
   final SessionBridge sessions;
   final PlanningComposition compose;
   final VoidCallback? onSignIn;
+
+  /// Écran de connexion de M1, affiché sans session ; reçoit le menu des langues.
+  final Widget Function(BuildContext context, Widget languageMenu)? signIn;
+
+  /// Dépendances des écrans de M1, recomposées à chaque nouvelle session.
+  final M1Dependencies Function()? composeM1;
+  final Future<void> Function()? onSignOut;
   final Locale? initialLocale;
   @override
   State<EduDrivePlanningApp> createState() => _EduDrivePlanningAppState();
@@ -41,6 +53,7 @@ class EduDrivePlanningApp extends StatefulWidget {
 class _EduDrivePlanningAppState extends State<EduDrivePlanningApp>
     with WidgetsBindingObserver {
   M2Dependencies? dependencies;
+  M1Dependencies? m1;
   late Locale locale;
   GlobalKey<NavigatorState> navigator = GlobalKey();
   @override
@@ -55,6 +68,7 @@ class _EduDrivePlanningAppState extends State<EduDrivePlanningApp>
   void compose() {
     final session = widget.sessions.session;
     dependencies = session == null ? null : widget.compose(session);
+    m1 = session == null ? null : widget.composeM1?.call();
     dependencies?.realtime.start();
   }
 
@@ -98,7 +112,8 @@ class _EduDrivePlanningAppState extends State<EduDrivePlanningApp>
     builder: (context, child) {
       final d = dependencies;
       if (d == null) return child!;
-      return M2Scope(
+      final m1 = this.m1;
+      final content = M2Scope(
         dependencies: d,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -127,15 +142,28 @@ class _EduDrivePlanningAppState extends State<EduDrivePlanningApp>
           ],
         ),
       );
+      return m1 == null ? content : M1Scope(dependencies: m1, child: content);
     },
-    onGenerateRoute: (settings) => planningRoute(settings, dependencies),
+    onGenerateRoute: (settings) =>
+        m1Route(settings, m1) ?? planningRoute(settings, dependencies),
     home: dependencies == null
-        ? _Landing(
-            onSignIn: widget.onSignIn,
-            onLocale: (v) => setState(() => locale = v),
-            locale: locale,
-          )
+        ? widget.signIn == null
+              ? _Landing(
+                  onSignIn: widget.onSignIn,
+                  onLocale: (v) => setState(() => locale = v),
+                  locale: locale,
+                )
+              : Builder(
+                  builder: (context) => widget.signIn!(
+                    context,
+                    _LanguageMenu(
+                      locale: locale,
+                      onChanged: (v) => setState(() => locale = v),
+                    ),
+                  ),
+                )
         : _PlanningShell(
+            onSignOut: widget.onSignOut,
             locale: locale,
             onLocale: (v) => setState(() => locale = v),
           ),
@@ -214,7 +242,12 @@ class _Landing extends StatelessWidget {
 }
 
 class _PlanningShell extends StatefulWidget {
-  const _PlanningShell({required this.locale, required this.onLocale});
+  const _PlanningShell({
+    required this.locale,
+    required this.onLocale,
+    this.onSignOut,
+  });
+  final Future<void> Function()? onSignOut;
   final Locale locale;
   final ValueChanged<Locale> onLocale;
   @override
@@ -260,6 +293,14 @@ class _PlanningShellState extends State<_PlanningShell> {
               ),
 
               // Fonctionnalités de communication (M4)
+              for (final path in m1MenuPaths(M1Scope.maybeOf(context)?.role))
+                ListTile(
+                  title: Text(context.t(m1RouteTitle(path))),
+                  onTap: () {
+                    Navigator.pop(context);
+                    Navigator.pushNamed(context, path);
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.dashboard_outlined),
                 title: Text(m4t(context, 'workspace')),
@@ -372,6 +413,14 @@ class _PlanningShellState extends State<_PlanningShell> {
                       Navigator.pushNamed(context, path);
                     },
                   ),
+              if (widget.onSignOut != null) ...[
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.logout),
+                  title: Text(context.t('m1.menu.signOut')),
+                  onTap: widget.onSignOut,
+                ),
+              ],
             ],
           ),
         ),

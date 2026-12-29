@@ -49,22 +49,22 @@ public class FleetRecordsService {
     @Transactional public RepairEntity openRepair(UUID vehicleId,UUID incidentId,String description){
         VehicleEntity v=requireVehicle(vehicleId);VehicleIncidentEntity incident=incidentId==null?null:incidents.findById(incidentId).filter(i->i.getVehicle().getId().equals(vehicleId)).orElseThrow(()->new IllegalArgumentException("Incident introuvable"));
         if(v.getStatus()!=VehicleStatus.RETIRED){
-            v.setStatus(incidents.existsByVehicleIdAndResolvedAtIsNull(vehicleId)?VehicleStatus.OUT_OF_SERVICE:VehicleStatus.IN_MAINTENANCE);
+            v.setStatus(incidents.existsByVehicle_IdAndResolvedAtIsNull(vehicleId)?VehicleStatus.OUT_OF_SERVICE:VehicleStatus.IN_MAINTENANCE);
         }
         return repairs.save(new RepairEntity(v,incident,description));
     }
-    @Transactional(readOnly=true) public List<MaintenanceEntity> maintenance(UUID vehicleId){requireVehicle(vehicleId);return maintenance.findByVehicleIdOrderByCreatedAtDesc(vehicleId);}
-    @Transactional(readOnly=true) public List<InsuranceEntity> insurance(UUID vehicleId){requireVehicle(vehicleId);return insurance.findByVehicleIdOrderByValidUntilDesc(vehicleId);}
-    @Transactional(readOnly=true) public List<TechnicalInspectionEntity> inspections(UUID vehicleId){requireVehicle(vehicleId);return inspections.findByVehicleIdOrderByValidUntilDesc(vehicleId);}
-    @Transactional(readOnly=true) public List<RepairEntity> repairs(UUID vehicleId){requireVehicle(vehicleId);return repairs.findByVehicleIdOrderByOpenedAtDesc(vehicleId);}
+    @Transactional(readOnly=true) public List<MaintenanceEntity> maintenance(UUID vehicleId){requireVehicle(vehicleId);return maintenance.findByVehicle_IdOrderByCreatedAtDesc(vehicleId);}
+    @Transactional(readOnly=true) public List<InsuranceEntity> insurance(UUID vehicleId){requireVehicle(vehicleId);return insurance.findByVehicle_IdOrderByValidUntilDesc(vehicleId);}
+    @Transactional(readOnly=true) public List<TechnicalInspectionEntity> inspections(UUID vehicleId){requireVehicle(vehicleId);return inspections.findByVehicle_IdOrderByValidUntilDesc(vehicleId);}
+    @Transactional(readOnly=true) public List<RepairEntity> repairs(UUID vehicleId){requireVehicle(vehicleId);return repairs.findByVehicle_IdOrderByOpenedAtDesc(vehicleId);}
     @Transactional public RepairEntity closeRepair(UUID vehicleId,UUID repairId,java.math.BigDecimal cost){
         requireVehicle(vehicleId);RepairEntity repair=repairs.findById(repairId).filter(r->r.getVehicleId().equals(vehicleId)).orElseThrow(()->new IllegalArgumentException("Réparation introuvable"));
         if(cost!=null&&cost.signum()<0)throw new IllegalArgumentException("Le coût ne peut pas être négatif");
         repair.close(Instant.now(),cost);restoreIfReady(requireVehicle(vehicleId));return repair;
     }
     private void restoreIfReady(VehicleEntity v){
-        if(v.getStatus()==VehicleStatus.RETIRED||incidents.existsByVehicleIdAndResolvedAtIsNull(v.getId())||repairs.existsByVehicleIdAndClosedAtIsNull(v.getId()))return;
-        boolean maintenanceDue=v.getOdometerKm()>=v.getNextMaintenanceAtKm()||maintenance.findByVehicleIdAndCompletedAtIsNull(v.getId()).stream().anyMatch(m->
+        if(v.getStatus()==VehicleStatus.RETIRED||incidents.existsByVehicle_IdAndResolvedAtIsNull(v.getId())||repairs.existsByVehicle_IdAndClosedAtIsNull(v.getId()))return;
+        boolean maintenanceDue=v.getOdometerKm()>=v.getNextMaintenanceAtKm()||maintenance.findByVehicle_IdAndCompletedAtIsNull(v.getId()).stream().anyMatch(m->
                 (m.getDueDate()!=null&&!m.getDueDate().isAfter(LocalDate.now()))||(m.getDueOdometerKm()!=null&&m.getDueOdometerKm()<=v.getOdometerKm()));
         if(v.isInspectionPassed()&&!v.getInsuranceValidFrom().isAfter(LocalDate.now())&&!v.getInsuranceValidUntil().isBefore(LocalDate.now())&&!v.getInspectionValidUntil().isBefore(LocalDate.now())&&!maintenanceDue)v.setStatus(VehicleStatus.AVAILABLE);
     }

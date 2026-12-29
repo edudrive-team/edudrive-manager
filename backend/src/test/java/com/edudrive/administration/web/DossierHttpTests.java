@@ -127,7 +127,7 @@ class DossierHttpTests extends PostgresTestSupport {
   }
 
   private List<String> actions(UUID actor) {
-    return jdbc.queryForList("select action from audit_logs where actor_id = ? order by occurred_at", String.class, actor);
+    return jdbc.queryForList("select action from audit_logs where actor_id = ? order by occurred_at, seq", String.class, actor);
   }
 
   // --- Envoi ---

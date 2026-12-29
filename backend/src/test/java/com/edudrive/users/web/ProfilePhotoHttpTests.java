@@ -164,7 +164,7 @@ class ProfilePhotoHttpTests extends PostgresTestSupport {
     as(student, get(photoPath(student))).andExpect(status().isNotFound());
     as(student, get("/api/v1/me")).andExpect(jsonPath("$.photoPath").doesNotExist());
     as(student, delete("/api/v1/me/photo")).andExpect(status().isNoContent()); // idempotent
-    assertThat(jdbc.queryForList("select action from audit_logs where actor_id = ? order by occurred_at", String.class, student))
+    assertThat(jdbc.queryForList("select action from audit_logs where actor_id = ? order by occurred_at, seq", String.class, student))
         .containsExactly("PHOTO_UPDATED", "PHOTO_REMOVED");
   }
 }

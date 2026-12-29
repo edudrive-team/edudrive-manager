@@ -157,6 +157,16 @@ class AuditLogHttpTests extends PostgresTestSupport {
   }
 
   @Test
+  void tracesOfTheSameInstantKeepTheirWritingOrder() throws Exception {
+    var written = new ArrayList<String>();
+    for (int i = 0; i < 8; i++)
+      written.add(trace(secretary, T0, "USERS", "STUDENT_UPDATED", "s" + i, null, "{}").toString());
+    Collections.reverse(written);
+    searchAs(admin, "actorId", secretary.toString())
+        .andExpect(jsonPath("$.items[*].id").value(written));
+  }
+
+  @Test
   void resultsArePaginated() throws Exception {
     for (int i = 0; i < 5; i++)
       trace(secretary, T0.plusSeconds(i), "USERS", "STUDENT_UPDATED", "s" + i, null, "{}");

@@ -5,9 +5,8 @@ import '../../../communication/presentation/widgets/m4_widgets.dart';
 
 /// Affiche les notifications et permet de modifier les préférences.
 class NotificationsPage extends StatefulWidget {
-  const NotificationsPage({super.key, required this.api, required this.actor});
+  const NotificationsPage({super.key, required this.api});
   final NotificationsRepository api;
-  final String actor;
   @override
   State<NotificationsPage> createState() => _NotificationsPageState();
 }
@@ -27,7 +26,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
       (v, _) => widget.api.put(
         '/api/notifications/preferences',
         {'channel': v['channel'], 'enabled': v['enabled'] == 'true'},
-        query: {'userId': widget.actor},
       ),
     );
     if (ok && mounted) setState(() => revision++);
@@ -51,7 +49,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
           'channel': v['channel'],
           'enabled': v['enabled'] == 'true',
         },
-        query: {'userId': widget.actor},
       ),
     );
     if (ok && mounted) setState(() => revision++);
@@ -61,15 +58,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> read(String id) async {
     try {
       await widget.api.post(
-        '/api/notifications/' + id + '/read',
+        '/api/notifications/$id/read',
         {},
-        query: {'userId': widget.actor},
       );
       if (mounted) setState(() => revision++);
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -94,8 +91,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       ),
       Expanded(
         child: M4List(
-          load: () =>
-              widget.api.get('/api/notifications', {'userId': widget.actor}),
+          load: () => widget.api.get('/api/notifications'),
           revision: revision,
           row: (n) => Card(
             child: ListTile(

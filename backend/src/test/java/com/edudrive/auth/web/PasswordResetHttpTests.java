@@ -168,7 +168,7 @@ class PasswordResetHttpTests extends PostgresTestSupport {
     var rows =
         jdbc.queryForList(
             "select action, actor_id, new_values::text as v from audit_logs"
-                + " where entity_id = ? order by occurred_at",
+                + " where entity_id = ? order by occurred_at, seq",
             id.toString());
     assertThat(rows)
         .extracting(r -> r.get("action"))

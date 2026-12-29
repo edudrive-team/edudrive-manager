@@ -76,6 +76,9 @@ class EduDriveApi implements ApiTransport {
         }
       }
       return response;
+    } on ApiFailure {
+      outgoing?.abort();
+      rethrow;
     } on TimeoutException {
       outgoing?.abort();
       throw const ApiFailure(0, 'NETWORK_TIMEOUT');

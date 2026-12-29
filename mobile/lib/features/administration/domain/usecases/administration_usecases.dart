@@ -18,6 +18,14 @@ class SearchStudents {
   Future<Paged<StudentAccount>> call(StudentSearch search) => _repository.searchStudents(search);
 }
 
+/// Fiche d'un élève (secrétariat et admin).
+class GetStudent {
+  const GetStudent(this._repository);
+  final AccountAdminRepository _repository;
+
+  Future<StudentAccount> call(String id) => _repository.student(id);
+}
+
 /// Inscription au guichet : email ou téléphone obligatoire, mot de passe initial conforme.
 class RegisterStudentAtDesk {
   const RegisterStudentAtDesk(this._repository);
@@ -85,7 +93,10 @@ class BrowseAuditLog {
 
   Future<Paged<AuditRecord>> call(AuditFilter filter) {
     if (filter.from != null && filter.to != null && filter.to!.isBefore(filter.from!)) {
-      throw const DomainFailure(code: 'VALIDATION_FAILED', message: 'La date de fin précède la date de début.');
+      throw const DomainFailure(
+          code: 'VALIDATION_FAILED',
+          message: 'La date de fin précède la date de début.',
+          fields: {'to': 'La date de fin précède la date de début.'});
     }
     return _repository.search(filter);
   }

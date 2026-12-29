@@ -49,11 +49,11 @@ void main() {
     expect(transport.headers?['Idempotency-Key'], 'command-1');
     expect(transport.body?['description'], 'Panne');
   });
-  test('notification list forwards the selected recipient', () async {
+  test('notification list uses the authenticated session', () async {
     final transport = RecordingTransport();
     final notifications = HttpNotificationsRepository(M4Api(transport));
-    await notifications.get('/api/notifications', {'userId': 'example'});
+    await notifications.get('/api/notifications');
     expect(transport.method, 'GET');
-    expect(transport.query?['userId'], 'example');
+    expect(transport.query, isNull);
   });
 }
