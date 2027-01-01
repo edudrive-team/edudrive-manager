@@ -12,6 +12,8 @@ import '../../../auth/presentation/widgets/license_category_field.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/repositories/document_files.dart';
+import '../widgets/account_fields.dart';
+import '../widgets/pending_contacts_card.dart';
 
 /// Tous les rôles : photo, coordonnées, catégorie visée (élève), mot de passe et déverrouillage
 /// biométrique.
@@ -30,6 +32,7 @@ class MyProfilePage extends StatelessWidget {
           const SizedBox(height: 16),
           // Nouvelle version enregistrée : le formulaire repart des valeurs du serveur.
           _ProfileForm(key: ValueKey((profile.version, profile.student?.licenseCategoryLocked)), profile: profile, reload: reload),
+          PendingContactsCard(contacts: profile.pending, verification: d.verifyMyContact, onChanged: reload),
           const Divider(height: 40),
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -190,13 +193,14 @@ class _ProfileFormState extends State<_ProfileForm> {
   final form = GlobalKey<FormState>();
   late final firstName = TextEditingController(text: widget.profile.firstName),
       lastName = TextEditingController(text: widget.profile.lastName),
+      email = TextEditingController(text: widget.profile.email),
       phone = TextEditingController(text: widget.profile.phone);
   late String? category = widget.profile.student?.licenseCategory;
 
   @override
   void dispose() {
     controller.dispose();
-    for (final c in [firstName, lastName, phone]) {
+    for (final c in [firstName, lastName, email, phone]) {
       c.dispose();
     }
     super.dispose();
@@ -210,6 +214,7 @@ class _ProfileFormState extends State<_ProfileForm> {
           widget.profile,
           firstName: firstName.text,
           lastName: lastName.text,
+          email: email.text,
           phone: phone.text,
           licenseCategory: category,
         ));
@@ -230,17 +235,10 @@ class _ProfileFormState extends State<_ProfileForm> {
               children: [
                 NameField(controller: firstName, label: context.t('m1.create.firstName'), enabled: idle),
                 NameField(controller: lastName, label: context.t('m1.create.lastName'), enabled: idle),
-                PhoneField(controller: phone, enabled: idle, saved: p.phone),
+                EmailField(controller: email, enabled: idle, saved: p.email),
                 const SizedBox(height: 12),
-                InputDecorator(
-                  decoration: InputDecoration(
-                    label: FittedLabel(context.t('m1.create.email')),
-                    helperMaxLines: 6,
-                    helperText: context.t('m1.profile.emailHint'),
-                    suffixIcon: const Icon(Icons.lock_outline), // en lecture seule, mais lisible
-                  ),
-                  child: Text(p.email ?? context.t('m1.profile.noEmail')),
-                ),
+                PhoneField(controller: phone, enabled: idle, saved: p.phone),
+                const ContactChangeHint(),
                 if (student != null) ...[
                   const SizedBox(height: 12),
                   LicenseCategoryField(

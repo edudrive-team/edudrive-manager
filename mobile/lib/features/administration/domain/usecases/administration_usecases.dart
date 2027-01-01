@@ -1,10 +1,10 @@
 import '../../../auth/domain/entities/admin_permission.dart';
+import '../../../auth/domain/entities/contacts.dart';
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/failure.dart';
 import '../../../auth/domain/entities/paged.dart';
 import '../../../auth/domain/entities/person_rules.dart';
 import '../../../auth/domain/entities/user_role.dart';
-import '../../../auth/domain/usecases/auth_usecases.dart' show passwordProblems;
 import '../entities/accounts.dart';
 import '../entities/audit.dart';
 import '../entities/documents.dart';
@@ -30,7 +30,7 @@ class GetStudent {
   Future<StudentAccount> call(String id) => _repository.student(id);
 }
 
-/// Inscription au guichet : email ou téléphone obligatoire, mot de passe initial conforme.
+/// Inscription au guichet : email ou téléphone obligatoire, il reçoit l'invitation.
 class RegisterStudentAtDesk {
   const RegisterStudentAtDesk(this._repository);
   final AccountAdminRepository _repository;
@@ -38,7 +38,6 @@ class RegisterStudentAtDesk {
   Future<StudentAccount> call(NewStudent student) {
     requireContact(student.email, student.phone);
     _requireNames(student.firstName, student.lastName);
-    _requireStrongPassword(student.initialPassword);
     return _repository.createStudent(student);
   }
 }
@@ -91,7 +90,6 @@ class ManageStaff {
     }
     requireContact(member.email, member.phone);
     _requireNames(member.firstName, member.lastName);
-    _requireStrongPassword(member.initialPassword);
     return _repository.createStaff(member);
   }
 
@@ -107,6 +105,32 @@ class ManageStaff {
   Future<void> setAccountStatus(String userId, AccountStatus status) => _repository.setAccountStatus(userId, status);
 
   Future<void> resetTotp(String adminId) => _repository.resetTotp(adminId);
+}
+
+/// Invitation et contacts en attente d'un compte géré par l'école.
+class ManageAccountContacts {
+  const ManageAccountContacts(this._repository);
+  final AccountAdminRepository _repository;
+
+  Future<void> resendInvitation(AccountKind account, String id) => _repository.resendInvitation(account, id);
+
+  ContactVerification of(AccountKind account, String id) => _AccountContact(_repository, account, id);
+}
+
+class _AccountContact implements ContactVerification {
+  const _AccountContact(this._repository, this._account, this._id);
+  final AccountAdminRepository _repository;
+  final AccountKind _account;
+  final String _id;
+
+  @override
+  Future<void> sendCode(ContactKind kind) => _repository.sendContactCode(_account, _id, kind);
+
+  @override
+  Future<void> confirm(ContactKind kind, String code) => _repository.confirmContact(_account, _id, kind, code);
+
+  @override
+  Future<void> cancel(ContactKind kind) => _repository.cancelContact(_account, _id, kind);
 }
 
 // ---- Journal d'audit ----
@@ -299,12 +323,6 @@ void _requireNames(String firstName, String lastName) {
   requirePersonName(lastName, 'lastName');
 }
 
-void _requireStrongPassword(String password) {
-  final problems = passwordProblems(password);
-  if (problems.isNotEmpty) {
-    throw DomainFailure(code: 'WEAK_PASSWORD', message: 'Mot de passe : ${problems.join(', ')}.');
-  }
-}
 
 void _checkUpload(DocumentType type, LocalFile file, DateTime? expiresOn) {
   final allowed = type == DocumentType.idPhoto ? _imageTypes : _documentTypes;

@@ -1,11 +1,14 @@
 import 'dart:io';
 
 import 'package:edudrive_mobile/core/theme/app_theme.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/contacts.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'features/administration/presentation/contact_verification_test.dart' show withStudent;
 import 'support/auth_app.dart';
 import 'support/m1_pages.dart';
 
@@ -81,5 +84,33 @@ void main() {
         await expectNothingCut(tester);
       });
     }
+  }
+
+  for (final language in ['fr', 'en', 'ar']) {
+    testWidgets('invitation, contacts en attente et saisie du code ($language)', (tester) async {
+      onPhone(tester);
+      large(tester);
+      Future<void> open(AccountStatus status) async {
+        final f = withStudent(UserRole.admin,
+            status: status,
+            invitedAt: DateTime(2027, 1, 2, 9, 30),
+            pending: const PendingContacts(email: 'salma.berrada.nouvelle@exemple.ma', phone: '+212600000000'));
+        await tester.pumpWidget(KeyedSubtree(
+          key: UniqueKey(),
+          child: f.app('/admin/students/s-1', locale: Locale(language)),
+        ));
+        await tester.pumpAndSettle();
+      }
+
+      await open(AccountStatus.pending);
+      await expectNothingCut(tester);
+      await open(AccountStatus.active);
+      await tester.ensureVisible(find.byKey(const Key('confirm-email')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('confirm-email')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await expectNothingCut(tester);
+    });
   }
 }

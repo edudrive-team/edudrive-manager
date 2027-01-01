@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../entities/contacts.dart';
 import '../entities/license_categories.dart';
 import '../entities/failure.dart';
 import '../entities/login_outcome.dart';
@@ -204,18 +205,35 @@ class UpdateMyProfile {
     MyProfile current, {
     required String firstName,
     required String lastName,
+    required String email,
     required String phone,
     String? licenseCategory,
   }) {
-    requireContact(current.email, phone.trim(), savedEmail: current.email, savedPhone: current.phone);
+    requireContact(email.trim(), phone.trim(), savedEmail: current.email, savedPhone: current.phone);
     return _repository.updateMyProfile(
       expectedVersion: current.version,
       firstName: requirePersonName(firstName, 'firstName'),
       lastName: requirePersonName(lastName, 'lastName'),
+      email: email.trim(),
       phone: phone.trim(),
       licenseCategory: licenseCategory == current.student?.licenseCategory ? null : licenseCategory,
     );
   }
+}
+
+/// Confirmation de mon nouvel email ou téléphone.
+class VerifyMyContact implements ContactVerification {
+  const VerifyMyContact(this._repository);
+  final AuthRepository _repository;
+
+  @override
+  Future<void> sendCode(ContactKind kind) => _repository.sendContactCode(kind);
+
+  @override
+  Future<void> confirm(ContactKind kind, String code) => _repository.confirmContact(kind, code);
+
+  @override
+  Future<void> cancel(ContactKind kind) => _repository.cancelContact(kind);
 }
 
 /// Règles du mot de passe (cahier §3.1.1), les mêmes que `PasswordPolicy` côté serveur.

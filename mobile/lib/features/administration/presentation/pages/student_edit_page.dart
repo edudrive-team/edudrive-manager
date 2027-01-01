@@ -92,6 +92,7 @@ class _StudentFormState extends State<_StudentForm> {
                   EmailField(controller: email, enabled: idle, saved: saved.email),
                   const SizedBox(height: 12),
                   PhoneField(controller: phone, enabled: idle, saved: saved.phone),
+                  const ContactChangeHint(),
                   const SizedBox(height: 12),
                   LicenseCategoryField(
                     fieldKey: const Key('student-category'),

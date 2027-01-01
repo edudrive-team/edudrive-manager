@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import '../../domain/entities/admin_permission.dart';
+import '../../domain/entities/contacts.dart';
 import '../../domain/entities/login_outcome.dart';
 import '../../domain/entities/my_profile.dart';
 import '../../domain/entities/paged.dart';
@@ -89,6 +90,10 @@ class TotpEnrollmentModel {
   }
 }
 
+/// Contacts en attente, présents dans le profil et les fiches.
+PendingContacts pendingContacts(Map<String, dynamic> json) =>
+    PendingContacts(email: optStr(json, 'pendingEmail'), phone: optStr(json, 'pendingPhone'));
+
 class MyProfileModel {
   static MyProfile fromJson(Map<String, dynamic> json) {
     final student = json['student'] as Map<String, dynamic>?;
@@ -109,6 +114,7 @@ class MyProfileModel {
               licenseCategoryLocked: student['licenseCategoryLocked'] == true,
             ),
       photoPath: optStr(json, 'photoPath'),
+      pending: pendingContacts(json),
     );
   }
 }

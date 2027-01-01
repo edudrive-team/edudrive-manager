@@ -113,16 +113,18 @@ void main() {
 
     server.requests.clear();
     final update = UpdateMyProfile(repository);
-    await update(profile, firstName: ' Salma ', lastName: 'Berrada', phone: '', licenseCategory: 'B');
-    await update(profile, firstName: 'Salma', lastName: 'Berrada', phone: '0612345678', licenseCategory: 'A');
+    await update(profile, firstName: ' Salma ', lastName: 'Berrada', email: ' salma@exemple.ma', phone: '', licenseCategory: 'B');
+    await update(profile,
+        firstName: 'Salma', lastName: 'Berrada', email: 'autre@exemple.ma', phone: '0612345678', licenseCategory: 'A');
     expect([for (final r in server.requests) (r.method, r.path)],
         everyElement(('PUT', '/api/v1/me')));
     expect([for (final r in server.requests) r.json], [
-      {'expectedVersion': 3, 'firstName': 'Salma', 'lastName': 'Berrada', 'phone': ''},
+      {'expectedVersion': 3, 'firstName': 'Salma', 'lastName': 'Berrada', 'email': 'salma@exemple.ma', 'phone': ''},
       {
         'expectedVersion': 3,
         'firstName': 'Salma',
         'lastName': 'Berrada',
+        'email': 'autre@exemple.ma',
         'phone': '0612345678',
         'licenseCategory': 'A',
       },

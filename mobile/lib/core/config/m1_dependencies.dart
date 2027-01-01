@@ -37,6 +37,7 @@ class M1Dependencies {
         myProfile = GetMyProfile(auth),
         updateMyProfile = UpdateMyProfile(auth),
         changePassword = ChangePassword(auth),
+        verifyMyContact = VerifyMyContact(auth),
         offeredCategories = GetOfferedCategories(auth),
         profilePhoto = ManageProfilePhoto(dossiers),
         myPackage = GetMyPackage(packages),
@@ -54,6 +55,7 @@ class M1Dependencies {
         registerStudent = RegisterStudentAtDesk(accounts),
         searchStaff = SearchStaff(accounts),
         manageStaff = ManageStaff(accounts),
+        accountContacts = ManageAccountContacts(accounts),
         manageSettings = ManageSettings(settings),
         manageRoles = ManageRoles(settings),
         erasureRequests = DecideErasureRequests(privacy),
@@ -80,6 +82,7 @@ class M1Dependencies {
   final GetMyProfile myProfile;
   final UpdateMyProfile updateMyProfile;
   final ChangePassword changePassword;
+  final VerifyMyContact verifyMyContact;
   final GetOfferedCategories offeredCategories;
   final ManageProfilePhoto profilePhoto;
   final GetMyPackage myPackage;
@@ -97,6 +100,7 @@ class M1Dependencies {
   final RegisterStudentAtDesk registerStudent;
   final SearchStaff searchStaff;
   final ManageStaff manageStaff;
+  final ManageAccountContacts accountContacts;
   final ManageSettings manageSettings;
   final ManageRoles manageRoles;
   final DecideErasureRequests erasureRequests;

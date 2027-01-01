@@ -11,6 +11,8 @@ import '../../domain/entities/audit.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/repositories/document_files.dart';
 import '../widgets/account_status_button.dart';
+import '../widgets/invitation_status.dart';
+import '../widgets/pending_contacts_card.dart';
 import '../widgets/referent_dialog.dart';
 import '../widgets/student_labels.dart';
 
@@ -151,7 +153,22 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            _Identity(student: file.student, referent: _referent(context, file)),
+            _Identity(
+              student: file.student,
+              referent: _referent(context, file),
+              invitation: InvitationStatus(
+                status: file.student.accountStatus,
+                invitedAt: file.student.invitedAt,
+                resend: manage ? () => d.accountContacts.resendInvitation(AccountKind.student, widget.studentId) : null,
+                onChanged: reload,
+              ),
+            ),
+            PendingContactsCard(
+              contacts: file.student.pending,
+              verification: manage ? d.accountContacts.of(AccountKind.student, widget.studentId) : null,
+              activated: file.student.accountStatus != AccountStatus.pending,
+              onChanged: reload,
+            ),
             if (_unqualifiedReferent(file) case final referent?)
               Card(
                 key: const Key('referent-warning'),
@@ -267,9 +284,10 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
 }
 
 class _Identity extends StatelessWidget {
-  const _Identity({required this.student, required this.referent});
+  const _Identity({required this.student, required this.referent, required this.invitation});
   final StudentAccount student;
   final String referent;
+  final Widget invitation;
 
   @override
   Widget build(BuildContext context) {
@@ -287,10 +305,9 @@ class _Identity extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            Text(context.t('m1.detail.identityLine', {
-              'category': s.licenseCategory,
-              'status': accountStatusLabel(context, s.accountStatus),
-            })),
+            _line(Icons.badge_outlined, context.t('m1.detail.identityLine', {'category': s.licenseCategory})),
+            const SizedBox(height: 6),
+            invitation,
             if (s.email != null) _line(Icons.alternate_email, s.email!),
             if (s.phone != null) _line(Icons.phone_outlined, s.phone!),
             _line(Icons.person_pin_outlined, referent),

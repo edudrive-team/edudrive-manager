@@ -1,4 +1,5 @@
 import '../../../auth/domain/entities/admin_permission.dart';
+import '../../../auth/domain/entities/contacts.dart';
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/data/datasources/api_transport.dart';
 import '../../../auth/data/models/auth_models.dart';
@@ -48,7 +49,6 @@ class AccountAdminRemoteDataSource {
         'firstName': s.firstName,
         'lastName': s.lastName,
         'licenseCategory': s.licenseCategory,
-        'initialPassword': s.initialPassword,
         'referentInstructorId': s.referentInstructorId,
       })));
 
@@ -81,7 +81,6 @@ class AccountAdminRemoteDataSource {
         'phone': m.phone,
         'firstName': m.firstName,
         'lastName': m.lastName,
-        'initialPassword': m.initialPassword,
         'categories': m.categories.toList(),
       })));
 
@@ -97,6 +96,21 @@ class AccountAdminRemoteDataSource {
   Future<StaffMember> setCategories(String id, int expectedVersion, Set<String> categories) async =>
       AdminModels.staff(await _api.callObject(ApiRequest('PUT', '$_admin/staff/$id/categories',
           json: {'expectedVersion': expectedVersion, 'categories': categories.toList()})));
+
+  Future<void> resendInvitation(AccountKind account, String id) =>
+      _api.call(ApiRequest('POST', '$_admin/${account.path}/$id/invitation'));
+
+  static String _contact(AccountKind account, String id, ContactKind kind) =>
+      '$_admin/${account.path}/$id/contacts/${kind.apiName}';
+
+  Future<void> sendContactCode(AccountKind account, String id, ContactKind kind) =>
+      _api.call(ApiRequest('POST', '${_contact(account, id, kind)}/code'));
+
+  Future<void> confirmContact(AccountKind account, String id, ContactKind kind, String code) =>
+      _api.call(ApiRequest('POST', '${_contact(account, id, kind)}/confirm', json: {'code': code}));
+
+  Future<void> cancelContact(AccountKind account, String id, ContactKind kind) =>
+      _api.call(ApiRequest('DELETE', _contact(account, id, kind)));
 
   Future<void> setAccountStatus(String userId, AccountStatus status) =>
       _api.call(ApiRequest('PUT', '$_admin/accounts/$userId/status', json: {'status': status.apiName}));

@@ -1,3 +1,4 @@
+import '../../../auth/domain/entities/contacts.dart';
 import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/paged.dart';
@@ -39,6 +40,17 @@ class AccountAdminRepositoryImpl implements AccountAdminRepository {
   @override
   Future<StaffMember> setCategories(String instructorId, {required int expectedVersion, required Set<String> categories}) =>
       _remote.setCategories(instructorId, expectedVersion, categories);
+  @override
+  Future<void> resendInvitation(AccountKind account, String id) => _remote.resendInvitation(account, id);
+  @override
+  Future<void> sendContactCode(AccountKind account, String id, ContactKind kind) =>
+      _remote.sendContactCode(account, id, kind);
+  @override
+  Future<void> confirmContact(AccountKind account, String id, ContactKind kind, String code) =>
+      _remote.confirmContact(account, id, kind, code);
+  @override
+  Future<void> cancelContact(AccountKind account, String id, ContactKind kind) =>
+      _remote.cancelContact(account, id, kind);
   @override
   Future<void> setAccountStatus(String userId, AccountStatus status) => _remote.setAccountStatus(userId, status);
   @override

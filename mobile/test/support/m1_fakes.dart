@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:edudrive_mobile/features/auth/data/datasources/biometric_preferences.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/admin_permission.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/contacts.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/license_categories.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/my_profile.dart';
@@ -238,6 +239,8 @@ PackageOffer offer(String id, String name, {String category = 'B', int minutes =
         validityDays: 180,
         active: active);
 
+const wrongCode = DomainFailure(code: 'INVALID_CODE', message: 'x', statusCode: 400);
+
 class FakeAccounts extends Fake implements AccountAdminRepository {
   List<StudentAccount> students = [];
   final List<StudentSearch> searches = [];
@@ -315,6 +318,31 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
     return updated;
   }
 
+  /// Invitations et contacts : « students s-1 confirm phone 123456 »... Le bon code est 123456.
+  final List<String> contactActions = [];
+
+  @override
+  Future<void> resendInvitation(AccountKind account, String id) async {
+    _failOnce();
+    contactActions.add('${account.path} $id invite');
+  }
+
+  @override
+  Future<void> sendContactCode(AccountKind account, String id, ContactKind kind) async {
+    _failOnce();
+    contactActions.add('${account.path} $id send ${kind.name}');
+  }
+
+  @override
+  Future<void> confirmContact(AccountKind account, String id, ContactKind kind, String code) async {
+    contactActions.add('${account.path} $id confirm ${kind.name} $code');
+    if (code != '123456') throw wrongCode;
+  }
+
+  @override
+  Future<void> cancelContact(AccountKind account, String id, ContactKind kind) async =>
+      contactActions.add('${account.path} $id cancel ${kind.name}');
+
   List<StaffMember> staff = [];
   final List<NewStudent> created = [];
 
@@ -331,7 +359,8 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
       lastName: s.lastName,
       email: s.email,
       phone: s.phone,
-      accountStatus: AccountStatus.active,
+      accountStatus: AccountStatus.pending,
+      invitedAt: DateTime(2027, 1, 2, 9, 30),
       licenseCategory: s.licenseCategory,
       studentStatus: StudentStatus.active,
       referentInstructorId: s.referentInstructorId,
@@ -448,7 +477,40 @@ class FakeAuth extends Fake implements AuthRepository {
   Future<List<LicenseCategory>> offeredCategories() async => offered;
 
   late MyProfile profile;
-  final List<({String first, String last, String phone, String? category})> updates = [];
+  final List<({String first, String last, String email, String phone, String? category})> updates = [];
+
+  /// Actions sur mes contacts en attente : « confirm email 123456 »... Le bon code est 123456.
+  final List<String> contactActions = [];
+
+  @override
+  Future<void> sendContactCode(ContactKind kind) async {
+    _failOnce();
+    contactActions.add('send ${kind.name}');
+  }
+
+  @override
+  Future<void> confirmContact(ContactKind kind, String code) async {
+    contactActions.add('confirm ${kind.name} $code');
+    if (code != '123456') throw wrongCode;
+    final p = profile;
+    set(
+        role: p.role,
+        email: kind == ContactKind.email ? p.pending.email : p.email,
+        phone: kind == ContactKind.phone ? p.pending.phone : p.phone,
+        version: p.version + 1);
+  }
+
+  @override
+  Future<void> cancelContact(ContactKind kind) async {
+    contactActions.add('cancel ${kind.name}');
+    set(role: profile.role, email: profile.email, phone: profile.phone, version: profile.version);
+  }
+
+  void _failOnce() {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+  }
   Object? nextFailure;
 
   void set({
@@ -461,6 +523,7 @@ class FakeAuth extends Fake implements AuthRepository {
     bool locked = false,
     String? photoPath,
     int version = 1,
+    PendingContacts pending = PendingContacts.none,
   }) =>
       profile = MyProfile(
         id: 'u-1',
@@ -478,6 +541,7 @@ class FakeAuth extends Fake implements AuthRepository {
                 licenseCategoryLocked: locked)
             : null,
         photoPath: photoPath,
+        pending: pending,
       );
 
   @override
@@ -502,6 +566,7 @@ class FakeAuth extends Fake implements AuthRepository {
     required int expectedVersion,
     required String firstName,
     required String lastName,
+    required String email,
     required String phone,
     String? licenseCategory,
   }) async {
@@ -509,12 +574,18 @@ class FakeAuth extends Fake implements AuthRepository {
     nextFailure = null;
     if (failure != null) throw failure;
     if (expectedVersion != profile.version) throw stale;
-    updates.add((first: firstName, last: lastName, phone: phone, category: licenseCategory));
+    updates.add((first: firstName, last: lastName, email: email, phone: phone, category: licenseCategory));
     set(
         role: profile.role,
         first: firstName,
         last: lastName,
-        phone: phone.isEmpty ? null : phone,
+        // Comme le serveur : un nouveau contact attend sa confirmation, un contact vidé est retiré.
+        email: email.isEmpty ? null : profile.email,
+        phone: phone.isEmpty ? null : profile.phone,
+        pending: PendingContacts(
+          email: email.isEmpty || email == profile.email ? profile.pending.email : email,
+          phone: phone.isEmpty || phone == profile.phone ? profile.pending.phone : phone,
+        ),
         category: licenseCategory ?? profile.student?.licenseCategory ?? 'B',
         photoPath: profile.photoPath,
         version: profile.version + 1);

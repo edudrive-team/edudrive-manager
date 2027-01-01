@@ -1,3 +1,4 @@
+import '../../domain/entities/contacts.dart';
 import '../../domain/entities/license_categories.dart';
 import '../../domain/entities/login_outcome.dart';
 import '../../domain/entities/my_profile.dart';
@@ -83,6 +84,15 @@ class AuthRemoteDataSource {
 
   Future<MyProfile> updateMyProfile(Map<String, Object> body) async =>
       MyProfileModel.fromJson(await _authorized.callObject(ApiRequest('PUT', '/api/v1/me', json: body)));
+
+  Future<void> sendContactCode(ContactKind kind) =>
+      _authorized.call(ApiRequest('POST', '/api/v1/me/contacts/${kind.apiName}/code'));
+
+  Future<void> confirmContact(ContactKind kind, String code) => _authorized
+      .call(ApiRequest('POST', '/api/v1/me/contacts/${kind.apiName}/confirm', json: {'code': code}));
+
+  Future<void> cancelContact(ContactKind kind) =>
+      _authorized.call(ApiRequest('DELETE', '/api/v1/me/contacts/${kind.apiName}'));
 
   Future<TotpStatus> totpStatus() async {
     final json = await _authorized.callObject(const ApiRequest.get('/api/v1/me/totp'));

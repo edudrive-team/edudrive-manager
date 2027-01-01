@@ -20,6 +20,13 @@ String? failureKey(Object? error) {
   return switch (error.code) {
     'CONTACT_REQUIRED' => 'm1.error.contactRequired',
     'WEAK_PASSWORD' => 'm1.error.weakPassword',
+    'INVALID_CODE' => 'm1.auth.error.invalidCode',
+    'CODE_RECENTLY_SENT' => 'm1.contact.tooSoon',
+    'CONTACT_NOT_CONFIRMED' => 'm1.contact.notConfirmed',
+    'NO_PENDING_CONTACT' => 'm1.contact.nonePending',
+    'ACCOUNT_NOT_VERIFIED' => 'm1.invitation.notActivated',
+    'NOT_PENDING' => 'm1.invitation.notPending',
+    'CODE_DELIVERY_UNAVAILABLE' => 'm1.auth.error.deliveryUnavailable',
     'REASON_REQUIRED' => 'm1.error.reasonRequired',
     'FILE_TOO_LARGE' => 'm1.error.fileTooLarge',
     'UNSUPPORTED_FILE_TYPE' => 'm1.error.fileType',

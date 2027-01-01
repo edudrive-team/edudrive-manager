@@ -1,4 +1,5 @@
 import '../../../auth/domain/entities/admin_permission.dart';
+import '../../../auth/domain/entities/contacts.dart';
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/paged.dart';
 import '../../../auth/domain/entities/user_role.dart';
@@ -31,6 +32,16 @@ abstract interface class AccountAdminRepository {
   Future<StaffMember> updateStaff(String id, {required int expectedVersion, required StaffChanges changes});
 
   Future<StaffMember> setCategories(String instructorId, {required int expectedVersion, required Set<String> categories});
+
+  /// Nouveau lien pour choisir son mot de passe ; le précédent ne fonctionne plus.
+  Future<void> resendInvitation(AccountKind account, String id);
+
+  /// Confirmation d'un contact au guichet, avec le code que la personne a reçu.
+  Future<void> sendContactCode(AccountKind account, String id, ContactKind kind);
+
+  Future<void> confirmContact(AccountKind account, String id, ContactKind kind, String code);
+
+  Future<void> cancelContact(AccountKind account, String id, ContactKind kind);
 
   /// Activer, désactiver ou verrouiller un compte ; ses sessions sont fermées (admin).
   Future<void> setAccountStatus(String userId, AccountStatus status);

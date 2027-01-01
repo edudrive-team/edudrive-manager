@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../domain/entities/contacts.dart';
 import '../../domain/entities/license_categories.dart';
 import '../../domain/entities/login_outcome.dart';
 import '../../domain/entities/my_profile.dart';
@@ -118,6 +119,7 @@ class AuthRepositoryImpl implements AuthRepository {
     required int expectedVersion,
     required String firstName,
     required String lastName,
+    required String email,
     required String phone,
     String? licenseCategory,
   }) =>
@@ -125,9 +127,19 @@ class AuthRepositoryImpl implements AuthRepository {
         'expectedVersion': expectedVersion,
         'firstName': firstName,
         'lastName': lastName,
+        'email': email,
         'phone': phone,
         'licenseCategory': ?licenseCategory,
       });
+
+  @override
+  Future<void> sendContactCode(ContactKind kind) => _remote.sendContactCode(kind);
+
+  @override
+  Future<void> confirmContact(ContactKind kind, String code) => _remote.confirmContact(kind, code);
+
+  @override
+  Future<void> cancelContact(ContactKind kind) => _remote.cancelContact(kind);
 
   @override
   Future<TotpStatus> totpStatus() => _remote.totpStatus();

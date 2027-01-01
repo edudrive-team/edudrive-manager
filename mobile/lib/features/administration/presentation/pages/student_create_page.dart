@@ -9,8 +9,8 @@ import '../../domain/entities/accounts.dart';
 import '../state/student_registration_controller.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 
-/// Secrétariat et admin : inscription d'un élève au guichet. Le compte est actif tout de suite ;
-/// l'élève se connecte avec le mot de passe initial remis au guichet.
+/// Secrétariat et admin : inscription d'un élève au guichet. L'élève reçoit une invitation pour choisir
+/// son mot de passe, ce qui active son compte.
 class StudentCreatePage extends StatefulWidget {
   const StudentCreatePage({super.key});
 
@@ -24,10 +24,8 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
   final firstName = TextEditingController(),
       lastName = TextEditingController(),
       email = TextEditingController(),
-      phone = TextEditingController(),
-      password = TextEditingController();
+      phone = TextEditingController();
   String? referentId, category;
-  bool showPassword = false;
   Future<List<StaffMember>>? instructors;
 
   @override
@@ -44,7 +42,7 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
   @override
   void dispose() {
     controller?.dispose();
-    for (final c in [firstName, lastName, email, phone, password]) {
+    for (final c in [firstName, lastName, email, phone]) {
       c.dispose();
     }
     super.dispose();
@@ -59,7 +57,6 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
       email: orNull(email),
       phone: orNull(phone),
       licenseCategory: category!,
-      initialPassword: password.text,
       referentInstructorId: referentId,
     ));
     if (created == null || !mounted) return;
@@ -77,13 +74,12 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
       builder: (context, _) {
         String tr(String v) => StudentRegistrationController.isTranslationKey(v) ? context.t(v) : v;
         String? refusal(String apiField) => c.fieldErrors[apiField] == null ? null : tr(c.fieldErrors[apiField]!);
-        InputDecoration field(String labelKey, String apiField, {String? helper, Widget? suffix}) => InputDecoration(
+        InputDecoration field(String labelKey, String apiField, {String? helper}) => InputDecoration(
               label: FittedLabel(context.t(labelKey)),
               helperMaxLines: 6,
               helperText: helper,
               errorText: refusal(apiField),
               errorMaxLines: 3,
-              suffixIcon: suffix,
             );
         return Form(
           key: form,
@@ -145,25 +141,6 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                     ],
                     onChanged: c.busy ? null : (v) => setState(() => referentId = v),
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: password,
-                  readOnly: c.busy,
-                  obscureText: !showPassword,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  decoration: field(
-                    'm1.create.password',
-                    'initialPassword',
-                    helper: context.t('m1.create.passwordHint'),
-                    suffix: IconButton(
-                      tooltip: context.t(showPassword ? 'm1.create.hide' : 'm1.create.show'),
-                      icon: Icon(showPassword ? Icons.visibility_off : Icons.visibility),
-                      onPressed: () => setState(() => showPassword = !showPassword),
-                    ),
-                  ),
-                  validator: newPasswordValidator(context),
                 ),
                 if (c.error != null)
                   Padding(
