@@ -41,6 +41,15 @@ public class SchoolSettingsEntity {
   @Column(name = "expiring_within_days", nullable = false)
   private int expiringWithinDays;
 
+  /** Coordonnées gardées en nombres JSON. */
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "meeting_points", nullable = false)
+  private List<Map<String, Object>> meetingPoints;
+
+  @JdbcTypeCode(SqlTypes.JSON)
+  @Column(name = "reminder_days", nullable = false)
+  private List<Integer> reminderDays;
+
   @Column(name = "updated_at", nullable = false)
   private Instant updatedAt;
 
@@ -54,7 +63,8 @@ public class SchoolSettingsEntity {
   public void set(
       String name, String address, String phone, String email,
       Map<String, List<Map<String, String>>> openingHours, List<String> requiredDocuments,
-      int lowBalanceMinutes, int expiringWithinDays, Instant updatedAt, UUID updatedBy) {
+      int lowBalanceMinutes, int expiringWithinDays, List<Map<String, Object>> meetingPoints,
+      List<Integer> reminderDays, Instant updatedAt, UUID updatedBy) {
     this.name = name;
     this.address = address;
     this.phone = phone;
@@ -63,6 +73,8 @@ public class SchoolSettingsEntity {
     this.requiredDocuments = requiredDocuments;
     this.lowBalanceMinutes = lowBalanceMinutes;
     this.expiringWithinDays = expiringWithinDays;
+    this.meetingPoints = meetingPoints;
+    this.reminderDays = reminderDays;
     this.updatedAt = updatedAt;
     this.updatedBy = updatedBy;
   }
@@ -75,6 +87,8 @@ public class SchoolSettingsEntity {
   public List<String> getRequiredDocuments() { return requiredDocuments; }
   public int getLowBalanceMinutes() { return lowBalanceMinutes; }
   public int getExpiringWithinDays() { return expiringWithinDays; }
+  public List<Map<String, Object>> getMeetingPoints() { return meetingPoints; }
+  public List<Integer> getReminderDays() { return reminderDays; }
   public Instant getUpdatedAt() { return updatedAt; }
   public UUID getUpdatedBy() { return updatedBy; }
   public long getVersion() { return version; }

@@ -23,7 +23,7 @@ public class SettingsController {
   }
 
   @GetMapping("/api/v1/school")
-  @Operation(summary = "Informations publiques de l'auto-école (nom, contact, horaires)")
+  @Operation(summary = "Informations publiques de l'auto-école (nom, contact, horaires, lieux de rendez-vous)")
   public SchoolInfoView publicInfo() {
     return SchoolInfoView.of(settings.current());
   }
@@ -45,7 +45,7 @@ public class SettingsController {
             me.id(),
             new SchoolSettingsService.Draft(
                 in.name(), in.address(), in.phone(), in.email(), in.hours(), in.requiredDocuments(),
-                in.lowBalanceMinutes(), in.expiringWithinDays()),
+                in.lowBalanceMinutes(), in.expiringWithinDays(), in.points(), in.reminderDays()),
             in.expectedVersion()));
   }
 }

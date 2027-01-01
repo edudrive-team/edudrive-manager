@@ -56,7 +56,8 @@ class SettingsHttpTests extends PostgresTestSupport {
     student = user(UserRole.STUDENT);
     original = jdbc.queryForMap(
         "select name, address, phone, email, opening_hours::text as oh, required_documents::text as rd,"
-            + " low_balance_minutes, expiring_within_days from school_settings");
+            + " low_balance_minutes, expiring_within_days, meeting_points::text as mp, reminder_days::text as rem"
+            + " from school_settings");
   }
 
   @AfterEach
@@ -64,10 +65,11 @@ class SettingsHttpTests extends PostgresTestSupport {
     jdbc.update(
         "update school_settings set name = ?, address = ?, phone = ?, email = ?,"
             + " opening_hours = cast(? as jsonb), required_documents = cast(? as jsonb),"
-            + " low_balance_minutes = ?, expiring_within_days = ?, updated_by = null",
+            + " low_balance_minutes = ?, expiring_within_days = ?, meeting_points = cast(? as jsonb),"
+            + " reminder_days = cast(? as jsonb), updated_by = null",
         original.get("name"), original.get("address"), original.get("phone"), original.get("email"),
         original.get("oh"), original.get("rd"), original.get("low_balance_minutes"),
-        original.get("expiring_within_days"));
+        original.get("expiring_within_days"), original.get("mp"), original.get("rem"));
     for (UUID u : users) {
       jdbc.update("delete from audit_logs where actor_id = ?", u);
       jdbc.update("delete from users where id = ?", u);
@@ -184,6 +186,64 @@ class SettingsHttpTests extends PostgresTestSupport {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("STALE_VERSION"));
     assertThat(current().get("name").asText()).isEqualTo("Première");
+  }
+
+  private static Map<String, Object> point(String name, Object latitude, Object longitude) {
+    var p = new LinkedHashMap<String, Object>();
+    p.put("name", name);
+    p.put("address", " Avenue Hassan II ");
+    p.put("latitude", latitude);
+    p.put("longitude", longitude);
+    return p;
+  }
+
+  @Test
+  void meetingPointsKeepTheirIdAndArePublic() throws Exception {
+    put(admin, input(b -> b.put("meetingPoints", List.of(point(" Gare ", 33.5899, -7.5912)))))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.meetingPoints[0].name").value("Gare"))
+        .andExpect(jsonPath("$.meetingPoints[0].address").value("Avenue Hassan II"))
+        .andExpect(jsonPath("$.meetingPoints[0].latitude").value(33.5899));
+    String id = current().at("/meetingPoints/0/id").asText();
+    assertThat(UUID.fromString(id)).isNotNull();
+
+    var moved = point("Gare Sud", 33.5, -7.5);
+    moved.put("id", id);
+    put(admin, input(b -> b.put("meetingPoints", List.of(moved, point("Port", 33.6, -7.6)))))
+        .andExpect(jsonPath("$.meetingPoints[0].id").value(id))
+        .andExpect(jsonPath("$.meetingPoints.length()").value(2));
+    mvc.perform(get("/api/v1/school")).andExpect(jsonPath("$.meetingPoints[0].name").value("Gare Sud"));
+
+    var after =
+        json.readTree(
+            jdbc.queryForObject(
+                "select new_values::text from audit_logs where actor_id = ? order by occurred_at desc limit 1",
+                String.class, admin));
+    assertThat(after.at("/meetingPoints/0/name").asText()).isEqualTo("Gare Sud");
+
+    // Ancienne application : champs absents, donc inchangés.
+    put(admin, input(b -> b.put("lowBalanceMinutes", 90)))
+        .andExpect(jsonPath("$.meetingPoints.length()").value(2))
+        .andExpect(jsonPath("$.reminderDays[2]").value(7));
+  }
+
+  @Test
+  void theReminderCalendarIsSortedAndCanBeEmptied() throws Exception {
+    put(admin, input(b -> b.put("reminderDays", List.of(10, 0, 5))))
+        .andExpect(jsonPath("$.reminderDays").value(org.hamcrest.Matchers.contains(0, 5, 10)));
+    put(admin, input(b -> b.put("reminderDays", List.of()))).andExpect(jsonPath("$.reminderDays").isEmpty());
+    put(admin, input(b -> b.put("reminderDays", List.of(3, 3)))).andExpect(jsonPath("$.code").value("INVALID_REMINDER_DAYS"));
+    put(admin, input(b -> b.put("reminderDays", List.of(-1)))).andExpect(status().isBadRequest());
+    put(admin, input(b -> b.put("reminderDays", List.of(0, 1, 2, 3, 4, 5)))).andExpect(status().isBadRequest());
+  }
+
+  @Test
+  void invalidMeetingPointsAreRefused() throws Exception {
+    put(admin, input(b -> b.put("meetingPoints", List.of(point("Gare", 91, 0))))).andExpect(status().isBadRequest());
+    put(admin, input(b -> b.put("meetingPoints", List.of(point("Gare", 33.5, null))))).andExpect(status().isBadRequest());
+    put(admin, input(b -> b.put("meetingPoints", List.of(point(" ", 33.5, -7.5))))).andExpect(status().isBadRequest());
+    put(admin, input(b -> b.put("meetingPoints", List.of(point("Gare", 33.5, -7.5), point("GARE", 33.6, -7.6)))))
+        .andExpect(jsonPath("$.code").value("INVALID_MEETING_POINT"));
   }
 
   @Test

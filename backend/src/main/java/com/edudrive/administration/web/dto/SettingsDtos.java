@@ -1,6 +1,7 @@
 package com.edudrive.administration.web.dto;
 
 import com.edudrive.administration.domain.model.DocumentType;
+import com.edudrive.administration.domain.model.MeetingPoint;
 import com.edudrive.administration.domain.model.OpeningHours;
 import com.edudrive.administration.domain.model.SchoolSettings;
 import jakarta.validation.Valid;
@@ -16,6 +17,25 @@ public final class SettingsDtos {
 
   public record RangeDto(@NotNull LocalTime opens, @NotNull LocalTime closes) {}
 
+  /** id absent : nouveau lieu. */
+  public record MeetingPointDto(
+      UUID id,
+      @NotBlank @Size(max = 100) String name,
+      @Size(max = 255) String address,
+      @NotNull @DecimalMin("-90") @DecimalMax("90") Double latitude,
+      @NotNull @DecimalMin("-180") @DecimalMax("180") Double longitude) {
+    static MeetingPointDto of(MeetingPoint p) {
+      return new MeetingPointDto(p.id(), p.name(), p.address(), p.latitude(), p.longitude());
+    }
+
+    MeetingPoint toDomain() {
+      return new MeetingPoint(
+          id == null ? UUID.randomUUID() : id, name.trim(),
+          address == null || address.isBlank() ? null : address.trim(), latitude, longitude);
+    }
+  }
+
+  /** meetingPoints et reminderDays absents : inchangés. */
   public record SettingsInput(
       @NotBlank @Size(max = 150) String name,
       @Size(max = 255) String address,
@@ -25,7 +45,14 @@ public final class SettingsDtos {
       @NotNull Set<@NotNull DocumentType> requiredDocuments,
       @NotNull @Min(0) @Max(6000) Integer lowBalanceMinutes,
       @NotNull @Min(0) @Max(365) Integer expiringWithinDays,
+      @Size(max = MeetingPoint.MAX_PER_SCHOOL) List<@NotNull @Valid MeetingPointDto> meetingPoints,
+      @Size(max = SchoolSettings.MAX_REMINDERS)
+          List<@NotNull @Min(0) @Max(SchoolSettings.MAX_REMINDER_DAY) Integer> reminderDays,
       @NotNull Long expectedVersion) {
+
+    public List<MeetingPoint> points() {
+      return meetingPoints == null ? null : meetingPoints.stream().map(MeetingPointDto::toDomain).toList();
+    }
 
     public Map<DayOfWeek, List<OpeningHours.TimeRange>> hours() {
       var days = new EnumMap<DayOfWeek, List<OpeningHours.TimeRange>>(DayOfWeek.class);
@@ -58,6 +85,8 @@ public final class SettingsDtos {
       List<DocumentTypeView> documentTypes,
       int lowBalanceMinutes,
       int expiringWithinDays,
+      List<MeetingPointDto> meetingPoints,
+      List<Integer> reminderDays,
       Instant updatedAt,
       UUID updatedBy,
       long version) {
@@ -67,15 +96,18 @@ public final class SettingsDtos {
           Arrays.stream(DocumentType.values())
               .map(t -> new DocumentTypeView(t, t.label(), t.canExpire(), s.requiredDocuments().contains(t)))
               .toList(),
-          s.lowBalanceMinutes(), s.expiringWithinDays(), s.updatedAt(), s.updatedBy(), s.version());
+          s.lowBalanceMinutes(), s.expiringWithinDays(),
+          s.meetingPoints().stream().map(MeetingPointDto::of).toList(), s.reminderDays(), s.updatedAt(), s.updatedBy(), s.version());
     }
   }
 
   /** Informations publiques (écran de connexion, contact) : rien d'interne. */
   public record SchoolInfoView(
-      String name, String address, String phone, String email, Map<DayOfWeek, List<RangeDto>> openingHours) {
+      String name, String address, String phone, String email, Map<DayOfWeek, List<RangeDto>> openingHours,
+      List<MeetingPointDto> meetingPoints) {
     public static SchoolInfoView of(SchoolSettings s) {
-      return new SchoolInfoView(s.name(), s.address(), s.phone(), s.email(), hoursOf(s.openingHours()));
+      return new SchoolInfoView(s.name(), s.address(), s.phone(), s.email(), hoursOf(s.openingHours()),
+          s.meetingPoints().stream().map(MeetingPointDto::of).toList());
     }
   }
 }
