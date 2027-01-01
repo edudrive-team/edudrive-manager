@@ -89,8 +89,9 @@ class OAuthHttpTests extends PostgresTestSupport {
   }
 
   private List<String> audit(UUID id) {
+    // OFF_HOURS_ACCESS dépend de l'heure à laquelle les tests tournent.
     return jdbc.queryForList(
-        "select action from audit_logs where entity_id = ? order by occurred_at, seq", String.class, id.toString());
+        "select action from audit_logs where entity_id = ? and action <> 'OFF_HOURS_ACCESS' order by occurred_at, seq", String.class, id.toString());
   }
 
   private int links(UUID id) {
