@@ -166,6 +166,41 @@ Maven inclut ces fichiers sous `db/migration` dans le classpath et dans le JAR ;
 
 Pour arrêter PostgreSQL, exécuter `docker compose stop postgres` depuis la racine. Le volume conserve les données ; ne pas utiliser `docker compose down -v` pour un arrêt normal.
 
+## Emails et relances M1
+
+### Voir les emails en développement
+
+Mailpit reçoit tous les emails sans les transmettre à personne. Depuis la racine, avec les variables PostgreSQL ci-dessus :
+
+```powershell
+docker compose up -d --wait postgres
+docker compose up -d mailpit
+
+Set-Location backend
+$env:SPRING_PROFILES_ACTIVE = 'dev'
+.\mvnw.cmd spring-boot:run
+```
+
+Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code et lien), réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
+
+### Choisir l'envoi des codes
+
+| `CODE_DELIVERY` | Effet |
+| --- | --- |
+| vide (défaut) | Inscription et mot de passe oublié répondent 503 : aucun code ne peut partir. |
+| `log` | Codes écrits dans les journaux, pour une démonstration sans Mailpit. |
+| `smtp` | Emails réels. Le profil `dev` choisit `smtp` vers Mailpit. |
+
+Avec `smtp` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` et `MAIL_FROM`. `PUBLIC_URL` est l'adresse de l'API écrite dans le lien d'activation : sur un vrai téléphone, `http://localhost:8080` ne fonctionne pas, mettre l'adresse du PC sur le réseau.
+
+**Le téléphone est simulé.** Aucun SMS n'est envoyé : pour un compte identifié par son numéro, le code est écrit dans les journaux, **même avec `smtp`**. Ne pas ouvrir l'inscription par téléphone en production sans fournisseur de SMS.
+
+### Relances automatiques des élèves
+
+Chaque jour à 9 h (heure de l'école), M1 relance les élèves dont le forfait est faible, épuisé ou proche de l'expiration, ou dont une pièce manque ou expire bientôt. Les seuils et le calendrier (`reminderDays`, par défaut J, J+3 et J+7) se règlent dans la configuration de l'auto-école ; un calendrier vide arrête les relances. `STUDENT_REMINDER_CRON` change l'heure, `-` désactive la tâche.
+
+La première relance est prévue en push et les suivantes par email, mais le service de notification de M4 ne permet pas encore de choisir le canal : chaque relance part sur tous les canaux acceptés par l'élève, et les fournisseurs push et email de M4 sont simulés (journaux). Ces relances n'apparaissent donc pas dans Mailpit.
+
 ## Back-end métier M2 : réservation et planification
 
 Le module M2 fournit désormais les leçons, disponibilités, congés, réservations, calendriers et arbitrages. Les contrats M1/M4, les hypothèses, les endpoints et la collection Postman sont décrits dans [la documentation planning-core](docs/api/planning-core.md).

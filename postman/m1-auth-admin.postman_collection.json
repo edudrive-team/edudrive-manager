@@ -242,7 +242,7 @@
                 "request"
               ]
             },
-            "description": "Code envoyé par CodeSender (M4). En démo : lancer avec EDUDRIVE_SECURITY_CODE_LOG_DELIVERY=true, le code apparaît dans les journaux.",
+            "description": "Profil dev : email visible dans Mailpit (http://localhost:8025). Sans Mailpit : CODE_DELIVERY=log, le code apparaît dans les journaux. Téléphone : toujours dans les journaux.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"identifier\": \"salma.eleve@edudrive.demo\"\n}",
@@ -1172,6 +1172,84 @@
                 "admin",
                 "settings"
               ]
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Catégories proposées (public)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/school/license-categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "school",
+                "license-categories"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Toutes les catégories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/license-categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "license-categories"
+              ]
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Désactiver la catégorie D",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/license-categories/D",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "license-categories",
+                "D"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             }
           },
           "event": []
