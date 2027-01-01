@@ -97,6 +97,34 @@ void main() {
     expect(f.auth.updates, isEmpty);
   });
 
+  testWidgets('prénom et nom invalides : message sous chaque champ, aucun envoi', (tester) async {
+    final f = M1Fixture();
+    await open(tester, f);
+    await tester.enterText(field('Prénom'), 'Salma2');
+    await tester.enterText(field('Nom'), '@@');
+    await submit(tester);
+    expect(find.descendant(of: field('Prénom'), matching: find.text('Prénom invalide : lettres uniquement.')), findsOneWidget);
+    expect(find.descendant(of: field('Nom'), matching: find.text('Nom invalide : lettres uniquement.')), findsOneWidget);
+    expect(f.auth.updates, isEmpty);
+  });
+
+  for (final (apiField, label, message) in [
+    ('firstName', 'Prénom', 'Prénom invalide : lettres uniquement.'),
+    ('lastName', 'Nom', 'Nom invalide : lettres uniquement.'),
+  ]) {
+    testWidgets('INVALID_NAME du serveur sur $apiField : message sous ce champ seulement', (tester) async {
+      final f = M1Fixture();
+      await open(tester, f);
+      f.auth.nextFailure = DomainFailure(
+          code: 'INVALID_NAME', message: 'refus serveur', statusCode: 400, fields: {apiField: 'refus serveur'});
+      await submit(tester);
+      expect(find.descendant(of: field(label), matching: find.text(message)), findsOneWidget);
+      expect(find.textContaining('lettres uniquement'), findsOneWidget);
+      expect(find.byKey(const Key('auth-error')), findsNothing);
+      expect(find.text('refus serveur'), findsNothing);
+    });
+  }
+
   testWidgets('catégorie que l’école ne propose plus : gardée par l’élève', (tester) async {
     final f = M1Fixture()..auth.set(category: 'D');
     await open(tester, f);

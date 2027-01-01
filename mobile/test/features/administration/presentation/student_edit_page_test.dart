@@ -57,7 +57,7 @@ void main() {
     await tester.enterText(field('Email'), 'salma@exemple');
     await tester.enterText(field('Téléphone'), '0812345678');
     await submit(tester);
-    expect(find.textContaining('2 à 50 lettres'), findsOneWidget);
+    expect(find.descendant(of: field('Prénom'), matching: find.text('Prénom invalide : lettres uniquement.')), findsOneWidget);
     expect(find.text('Champ obligatoire.'), findsOneWidget);
     expect(find.textContaining('Adresse email invalide'), findsOneWidget);
     expect(find.textContaining('Numéro marocain attendu'), findsOneWidget);
@@ -70,6 +70,22 @@ void main() {
     expect(find.text('Email ou téléphone obligatoire.'), findsOneWidget);
     expect(f.accounts.studentUpdates, isEmpty);
   });
+
+  for (final (apiField, label, message) in [
+    ('firstName', 'Prénom', 'Prénom invalide : lettres uniquement.'),
+    ('lastName', 'Nom', 'Nom invalide : lettres uniquement.'),
+  ]) {
+    testWidgets('INVALID_NAME du serveur sur $apiField : message sous ce champ seulement', (tester) async {
+      final f = fixture(UserRole.secretary)..accounts.nextFailure = DomainFailure(
+          code: 'INVALID_NAME', message: 'refus serveur', statusCode: 400, fields: {apiField: 'refus serveur'});
+      await open(tester, f, '/admin/students/s-1/edit');
+      await submit(tester);
+      expect(find.descendant(of: field(label), matching: find.text(message)), findsOneWidget);
+      expect(find.textContaining('lettres uniquement'), findsOneWidget);
+      expect(find.byKey(const Key('auth-error')), findsNothing);
+      expect(find.text('refus serveur'), findsNothing);
+    });
+  }
 
   testWidgets('catégories proposées par l’école, celle de l’élève gardée même retirée', (tester) async {
     final f = fixture(UserRole.secretary)..auth.offered = const [LicenseCategory(code: 'A', label: 'Moto')];

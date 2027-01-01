@@ -105,15 +105,17 @@ class _RegisterPageState extends State<RegisterPage> {
               child: Column(
                 children: [
                   NameField(
+                    name: PersonName.first,
                     controller: firstName,
-                    label: context.t('m1.create.firstName'),
                     enabled: !controller.busy,
+                    errorText: PersonName.first.refusal(context, controller.failure),
                     autofillHint: AutofillHints.givenName,
                   ),
                   NameField(
+                    name: PersonName.last,
                     controller: lastName,
-                    label: context.t('m1.create.lastName'),
                     enabled: !controller.busy,
+                    errorText: PersonName.last.refusal(context, controller.failure),
                     autofillHint: AutofillHints.familyName,
                   ),
                   IdentifierField(controller: identifier, enabled: !controller.busy),
