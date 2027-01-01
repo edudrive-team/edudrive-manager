@@ -9,6 +9,7 @@ import '../../domain/entities/accounts.dart';
 import '../../domain/entities/audit.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/repositories/document_files.dart';
+import '../widgets/account_status_button.dart';
 import '../widgets/student_labels.dart';
 
 typedef StudentFile = ({StudentAccount student, Dossier dossier, Map<String, String> instructors});
@@ -152,6 +153,13 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                     ),
                     icon: const Icon(Icons.history_edu_outlined),
                     label: Text(context.t('m1.detail.audit')),
+                  ),
+                if (d.role == UserRole.admin)
+                  AccountStatusButton(
+                    userId: file.student.id,
+                    name: file.student.fullName,
+                    status: file.student.accountStatus,
+                    onChanged: reload,
                   ),
               ],
             ),

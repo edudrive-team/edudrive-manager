@@ -63,6 +63,8 @@ class ManageStaff {
   const ManageStaff(this._repository);
   final AccountAdminRepository _repository;
 
+  Future<StaffMember> member(String id) => _repository.staffMember(id);
+
   Future<StaffMember> create(NewStaffMember member) {
     if (member.role == UserRole.student) {
       throw const DomainFailure(code: 'VALIDATION_FAILED', message: 'Un élève s\'inscrit comme élève.');

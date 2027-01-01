@@ -4,6 +4,12 @@ import '../config/m1_dependencies.dart';
 import '../localization/app_strings.dart';
 import '../../features/administration/domain/entities/audit.dart';
 import '../../features/administration/presentation/pages/audit_log_page.dart';
+import '../../features/administration/presentation/pages/erasure_requests_page.dart';
+import '../../features/administration/presentation/pages/my_profile_page.dart';
+import '../../features/administration/presentation/pages/school_settings_page.dart';
+import '../../features/administration/presentation/pages/staff_create_page.dart';
+import '../../features/administration/presentation/pages/staff_detail_page.dart';
+import '../../features/administration/presentation/pages/staff_list_page.dart';
 import '../../features/administration/presentation/pages/student_create_page.dart';
 import '../../features/administration/presentation/pages/student_detail_page.dart';
 import '../../features/administration/presentation/pages/student_list_page.dart';
@@ -20,8 +26,15 @@ const m1Paths = <String, Set<UserRole>>{
   '/packages/mine/ledger': {UserRole.student},
   '/admin/students': _backOffice,
   '/admin/students/new': _backOffice,
-  '/admin/audit': {UserRole.admin},
+  '/admin/audit': _adminOnly,
+  '/admin/staff': _adminOnly,
+  '/admin/staff/new': _adminOnly,
+  '/admin/settings': _adminOnly,
+  '/admin/erasure-requests': _adminOnly,
+  '/profile': {UserRole.student, UserRole.instructor, UserRole.secretary, UserRole.admin},
 };
+
+const _adminOnly = {UserRole.admin};
 
 const _backOffice = {UserRole.secretary, UserRole.admin};
 
@@ -29,19 +42,34 @@ const _backOffice = {UserRole.secretary, UserRole.admin};
 final _studentPath = RegExp(r'^/admin/students/([^/]+)$');
 final _studentPackagePath = RegExp(r'^/admin/students/([^/]+)/package$');
 
+/// Fiche d'un membre du personnel : `/admin/staff/<id>`.
+final _staffPath = RegExp(r'^/admin/staff/([^/]+)$');
+
 bool isM1Path(String path) =>
-    m1Paths.containsKey(path) || _studentPath.hasMatch(path) || _studentPackagePath.hasMatch(path);
+    m1Paths.containsKey(path) ||
+    _studentPath.hasMatch(path) ||
+    _studentPackagePath.hasMatch(path) ||
+    _staffPath.hasMatch(path);
 
 bool m1RouteAllowed(UserRole? role, String path) {
   if (role == null) return false;
   final declared = m1Paths[path];
   if (declared != null) return declared.contains(role);
   if (_studentPath.hasMatch(path) || _studentPackagePath.hasMatch(path)) return _backOffice.contains(role);
+  if (_staffPath.hasMatch(path)) return _adminOnly.contains(role);
   return false;
 }
 
 /// Écrans de premier niveau, proposés dans le menu ; les autres s'ouvrent depuis eux.
-const _menu = ['/packages/mine', '/admin/students', '/admin/audit'];
+const _menu = [
+  '/packages/mine',
+  '/admin/students',
+  '/admin/staff',
+  '/admin/settings',
+  '/admin/erasure-requests',
+  '/admin/audit',
+  '/profile',
+];
 
 /// Chemins à proposer dans le menu, pour le rôle connecté uniquement.
 List<String> m1MenuPaths(UserRole? role) => [
@@ -56,8 +84,14 @@ String m1RouteTitle(String path) => switch (path) {
       '/admin/students' => 'm1.route.students',
       '/admin/students/new' => 'm1.route.newStudent',
       '/admin/audit' => 'm1.route.audit',
+      '/admin/staff' => 'm1.route.staff',
+      '/admin/staff/new' => 'm1.route.newStaff',
+      '/admin/settings' => 'm1.route.settings',
+      '/admin/erasure-requests' => 'm1.route.erasure',
+      '/profile' => 'm1.route.profile',
       _ when _studentPath.hasMatch(path) => 'm1.route.student',
       _ when _studentPackagePath.hasMatch(path) => 'm1.route.studentPackage',
+      _ when _staffPath.hasMatch(path) => 'm1.route.staffMember',
       _ => 'appName',
     };
 
@@ -66,10 +100,16 @@ Widget m1RoutePage(String path, Object? arguments) => switch (path) {
       '/packages/mine/ledger' => const MyLedgerPage(),
       '/admin/students' => const StudentListPage(),
       '/admin/students/new' => const StudentCreatePage(),
+      '/admin/staff' => const StaffListPage(),
+      '/admin/staff/new' => const StaffCreatePage(),
+      '/admin/settings' => const SchoolSettingsPage(),
+      '/admin/erasure-requests' => const ErasureRequestsPage(),
+      '/profile' => const MyProfilePage(),
       '/admin/audit' => AuditLogPage(initial: arguments is AuditFilter ? arguments : const AuditFilter()),
       _ when _studentPath.hasMatch(path) => StudentDetailPage(studentId: _studentPath.firstMatch(path)!.group(1)!),
       _ when _studentPackagePath.hasMatch(path) =>
         StudentPackagePage(studentId: _studentPackagePath.firstMatch(path)!.group(1)!),
+      _ when _staffPath.hasMatch(path) => StaffDetailPage(staffId: _staffPath.firstMatch(path)!.group(1)!),
       _ => const SizedBox.shrink(),
     };
 
