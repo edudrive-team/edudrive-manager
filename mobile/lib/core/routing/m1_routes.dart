@@ -15,10 +15,12 @@ import '../../features/administration/presentation/pages/student_detail_page.dar
 import '../../features/administration/presentation/pages/student_edit_page.dart';
 import '../../features/administration/presentation/pages/student_list_page.dart';
 import '../../features/auth/domain/entities/user_role.dart';
+import '../../features/auth/presentation/pages/change_password_page.dart';
 import '../../features/packages/presentation/pages/my_ledger_page.dart';
 import '../../features/packages/presentation/pages/my_package_page.dart';
 import '../../features/packages/presentation/pages/offer_form_page.dart';
 import '../../features/packages/presentation/pages/offer_list_page.dart';
+import '../../features/packages/presentation/pages/package_overview_page.dart';
 import '../../features/packages/presentation/pages/student_package_page.dart';
 
 /// Routes nommées des écrans de M1, même principe que [planningPaths] : chaque chemin
@@ -29,6 +31,7 @@ const m1Paths = <String, Set<UserRole>>{
   '/packages/mine/ledger': {UserRole.student},
   '/admin/students': _backOffice,
   '/admin/students/new': _backOffice,
+  '/admin/packages': _backOffice,
   '/admin/audit': _adminOnly,
   '/admin/staff': _adminOnly,
   '/admin/staff/new': _adminOnly,
@@ -36,8 +39,11 @@ const m1Paths = <String, Set<UserRole>>{
   '/admin/offers/new': _adminOnly,
   '/admin/settings': _adminOnly,
   '/admin/erasure-requests': _adminOnly,
-  '/profile': {UserRole.student, UserRole.instructor, UserRole.secretary, UserRole.admin},
+  '/profile': _everyone,
+  '/profile/password': _everyone,
 };
+
+const _everyone = {UserRole.student, UserRole.instructor, UserRole.secretary, UserRole.admin};
 
 const _adminOnly = {UserRole.admin};
 
@@ -77,6 +83,7 @@ bool m1RouteAllowed(UserRole? role, String path) {
 const _menu = [
   '/packages/mine',
   '/admin/students',
+  '/admin/packages',
   '/admin/staff',
   '/admin/offers',
   '/admin/settings',
@@ -97,6 +104,7 @@ String m1RouteTitle(String path) => switch (path) {
       '/packages/mine/ledger' => 'm1.route.myLedger',
       '/admin/students' => 'm1.route.students',
       '/admin/students/new' => 'm1.route.newStudent',
+      '/admin/packages' => 'm1.route.packages',
       '/admin/audit' => 'm1.route.audit',
       '/admin/staff' => 'm1.route.staff',
       '/admin/staff/new' => 'm1.route.newStaff',
@@ -105,6 +113,7 @@ String m1RouteTitle(String path) => switch (path) {
       '/admin/settings' => 'm1.route.settings',
       '/admin/erasure-requests' => 'm1.route.erasure',
       '/profile' => 'm1.route.profile',
+      '/profile/password' => 'm1.route.changePassword',
       _ when _studentPath.hasMatch(path) => 'm1.route.student',
       _ when _studentEditPath.hasMatch(path) => 'm1.route.editStudent',
       _ when _studentPackagePath.hasMatch(path) => 'm1.route.studentPackage',
@@ -124,7 +133,9 @@ Widget m1RoutePage(String path, Object? arguments) => switch (path) {
       '/admin/offers/new' => const OfferFormPage(),
       '/admin/settings' => const SchoolSettingsPage(),
       '/admin/erasure-requests' => const ErasureRequestsPage(),
+      '/admin/packages' => const PackageOverviewPage(),
       '/profile' => const MyProfilePage(),
+      '/profile/password' => const ChangePasswordPage(),
       '/admin/audit' => AuditLogPage(initial: arguments is AuditFilter ? arguments : const AuditFilter()),
       _ when _studentPath.hasMatch(path) => StudentDetailPage(studentId: _studentPath.firstMatch(path)!.group(1)!),
       _ when _studentEditPath.hasMatch(path) => StudentEditPage(studentId: _studentEditPath.firstMatch(path)!.group(1)!),

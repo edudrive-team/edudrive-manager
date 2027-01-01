@@ -84,6 +84,7 @@ class PasswordField extends StatefulWidget {
     required this.enabled,
     required this.label,
     this.isNew = false,
+    this.validator,
     this.onSubmitted,
   });
 
@@ -93,6 +94,9 @@ class PasswordField extends StatefulWidget {
 
   /// Nouveau mot de passe : le gestionnaire du téléphone propose d'en créer un.
   final bool isNew;
+
+  /// Remplace le contrôle habituel (confirmation du mot de passe).
+  final FormFieldValidator<String>? validator;
   final VoidCallback? onSubmitted;
 
   @override
@@ -120,10 +124,11 @@ class _PasswordFieldState extends State<PasswordField> {
             onPressed: () => setState(() => visible = !visible),
           ),
         ),
-        validator: widget.isNew
-            ? newPasswordValidator(context)
-            // Pas de trim : une espace fait partie du mot de passe.
-            : (value) => (value ?? '').isEmpty ? context.t('m1.create.required') : null,
+        validator: widget.validator ??
+            (widget.isNew
+                ? newPasswordValidator(context)
+                // Pas de trim : une espace fait partie du mot de passe.
+                : (value) => (value ?? '').isEmpty ? context.t('m1.create.required') : null),
         onFieldSubmitted: widget.onSubmitted == null ? null : (_) => widget.onSubmitted!(),
       );
 }

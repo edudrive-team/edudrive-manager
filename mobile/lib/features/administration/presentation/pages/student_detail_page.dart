@@ -10,9 +10,10 @@ import '../../domain/entities/audit.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/repositories/document_files.dart';
 import '../widgets/account_status_button.dart';
+import '../widgets/referent_dialog.dart';
 import '../widgets/student_labels.dart';
 
-typedef StudentFile = ({StudentAccount student, Dossier dossier, Map<String, String> instructors});
+typedef StudentFile = ({StudentAccount student, Dossier dossier, Map<String, StaffMember> instructors});
 
 /// Secrétariat et admin : fiche d'un élève, son dossier et ses pièces justificatives.
 ///
@@ -39,10 +40,10 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
   }
 
   /// Le nom du référent est un confort : la fiche s'affiche même sans l'annuaire.
-  static Future<Map<String, String>> _instructors(M1Dependencies d) async {
+  static Future<Map<String, StaffMember>> _instructors(M1Dependencies d) async {
     try {
       final page = await d.searchStaff(role: UserRole.instructor, size: 100);
-      return {for (final m in page.items) m.id: m.fullName};
+      return {for (final m in page.items) m.id: m};
     } catch (_) {
       return const {};
     }
@@ -126,6 +127,17 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
     if (saved == true && mounted) await reload();
   }
 
+  Future<void> _changeReferent(StudentAccount student, Future<void> Function() reload) async {
+    final d = M1Scope.of(context);
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (_) => ReferentDialog(student: student, staff: d.searchStaff, update: d.updateStudent),
+    );
+    if (saved != true || !mounted) return;
+    _toast('m1.referent.saved');
+    await reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = M1Scope.of(context);
@@ -138,6 +150,18 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
           padding: const EdgeInsets.all(16),
           children: [
             _Identity(student: file.student, referent: _referent(context, file)),
+            if (_unqualifiedReferent(file) case final referent?)
+              Card(
+                key: const Key('referent-warning'),
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: ListTile(
+                  leading: const Icon(Icons.warning_amber_rounded),
+                  title: Text(context.t('m1.referent.warning', {
+                    'name': referent.fullName,
+                    'category': file.student.licenseCategory,
+                  })),
+                ),
+              ),
             const SizedBox(height: 8),
             Wrap(
               spacing: 8,
@@ -152,6 +176,11 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                   onPressed: () => _edit(reload),
                   icon: const Icon(Icons.edit_outlined),
                   label: Text(context.t('m1.detail.edit')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _changeReferent(file.student, reload),
+                  icon: const Icon(Icons.person_pin_outlined),
+                  label: Text(context.t('m1.referent.change')),
                 ),
                 // Journal d'audit : administrateur seulement.
                 if (m1RouteAllowed(d.role, '/admin/audit'))
@@ -214,10 +243,17 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
     );
   }
 
+  /// Référent qui n'enseigne pas la catégorie de l'élève, par exemple après un changement de
+  /// catégorie : le serveur le garde, c'est au secrétariat d'en choisir un autre.
+  static StaffMember? _unqualifiedReferent(StudentFile file) {
+    final referent = file.instructors[file.student.referentInstructorId];
+    return referent == null || referent.categories.contains(file.student.licenseCategory) ? null : referent;
+  }
+
   static String _referent(BuildContext context, StudentFile file) {
     final id = file.student.referentInstructorId;
     if (id == null) return context.t('m1.detail.noReferent');
-    return context.t('m1.detail.referent', {'name': file.instructors[id] ?? context.t('m1.detail.referentUnknown')});
+    return context.t('m1.detail.referent', {'name': file.instructors[id]?.fullName ?? context.t('m1.detail.referentUnknown')});
   }
 }
 

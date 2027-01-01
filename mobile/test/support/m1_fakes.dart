@@ -116,6 +116,18 @@ class FakePackages extends Fake implements PackageRepository {
   Future<List<PackageOffer>> offers({bool activeOnly = false}) async =>
       catalog.where((o) => !activeOnly || o.active).toList();
 
+  /// Vue d'ensemble : lignes du serveur, et demandes reçues (alerte, page).
+  List<PackageOverviewItem> tracked = [];
+  final List<(PackageAlert?, int)> overviews = [];
+
+  @override
+  Future<Paged<PackageOverviewItem>> overview({PackageAlert? alert, int page = 0, int size = 20}) async {
+    overviews.add((alert, page));
+    if (failure != null) throw failure!;
+    final matching = tracked.where((i) => alert == null || i.package.alerts.contains(alert)).toList();
+    return Paged(items: matching.skip(page * size).take(size).toList(), total: matching.length, page: page, size: size);
+  }
+
   final List<(String?, OfferDraft)> savedOffers = [];
 
   /// Comme le serveur : deux offres actives d'une catégorie ne portent pas le même nom.
@@ -275,6 +287,29 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
       version: current.version + 1,
     );
     students = [for (final s in students) s.id == id ? updated : s];
+    return updated;
+  }
+
+  final List<(String, String?)> referents = [];
+
+  @override
+  Future<StudentAccount> setReferent(String studentId, String? instructorId) async {
+    _failOnce();
+    referents.add((studentId, instructorId));
+    final s = await student(studentId);
+    final updated = StudentAccount(
+      id: s.id,
+      firstName: s.firstName,
+      lastName: s.lastName,
+      email: s.email,
+      phone: s.phone,
+      accountStatus: s.accountStatus,
+      licenseCategory: s.licenseCategory,
+      studentStatus: s.studentStatus,
+      referentInstructorId: instructorId,
+      version: s.version + 1,
+    );
+    students = [for (final x in students) x.id == studentId ? updated : x];
     return updated;
   }
 
@@ -445,6 +480,20 @@ class FakeAuth extends Fake implements AuthRepository {
 
   @override
   Future<MyProfile> myProfile() async => profile;
+
+  final List<(String, String)> passwordChanges = [];
+  int logouts = 0;
+
+  @override
+  Future<void> changePassword({required String currentPassword, required String newPassword}) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    passwordChanges.add((currentPassword, newPassword));
+  }
+
+  @override
+  Future<void> logout() async => logouts++;
 
   @override
   Future<MyProfile> updateMyProfile({

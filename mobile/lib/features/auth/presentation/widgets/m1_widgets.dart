@@ -39,6 +39,8 @@ String? failureKey(Object? error) {
     'OFFER_NOT_FOUND' => 'm1.offer.notFound',
     'OFFER_NAME_TAKEN' => 'm1.error.offerName',
     'SAME_PASSWORD' => 'm1.error.samePassword',
+    'INVALID_PASSWORD' => 'm1.error.currentPassword',
+    'PASSWORD_CHANGED_ELSEWHERE' => 'm1.error.passwordElsewhere',
     'INVALID_PERIOD' => 'm1.error.datesOrder',
     'INVALID_EMAIL' => 'm1.create.invalidEmail',
     'UNKNOWN_CATEGORY' => 'm1.auth.error.unknownCategory',

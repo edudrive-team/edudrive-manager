@@ -13,7 +13,8 @@ import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/repositories/document_files.dart';
 
-/// Tous les rôles : photo, coordonnées, catégorie visée (élève) et déverrouillage biométrique.
+/// Tous les rôles : photo, coordonnées, catégorie visée (élève), mot de passe et déverrouillage
+/// biométrique.
 class MyProfilePage extends StatelessWidget {
   const MyProfilePage({super.key});
 
@@ -30,6 +31,13 @@ class MyProfilePage extends StatelessWidget {
           // Nouvelle version enregistrée : le formulaire repart des valeurs du serveur.
           _ProfileForm(key: ValueKey((profile.version, profile.student?.licenseCategoryLocked)), profile: profile, reload: reload),
           const Divider(height: 40),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.lock_outline),
+            title: Text(context.t('m1.route.changePassword')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pushNamed(context, '/profile/password'),
+          ),
           _BiometricOption(controller: d.biometrics),
         ],
       ),

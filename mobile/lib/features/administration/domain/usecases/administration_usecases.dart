@@ -61,6 +61,20 @@ class SearchStaff {
 
   Future<Paged<StaffMember>> call({UserRole? role, String? text, int page = 0, int size = 20}) =>
       _repository.searchStaff(role: role, text: text, page: page, size: size);
+
+  /// Moniteurs actifs qui enseignent [category] : les seuls que le serveur accepte comme référents.
+  Future<List<StaffMember>> qualifiedInstructors(String category) async {
+    final all = <StaffMember>[];
+    for (var page = 0;; page++) {
+      final result = await call(role: UserRole.instructor, page: page, size: 100);
+      all.addAll(result.items);
+      if (result.items.isEmpty || all.length >= result.total) break;
+    }
+    return [
+      for (final m in all)
+        if (m.accountStatus == AccountStatus.active && m.categories.contains(category)) m,
+    ];
+  }
 }
 
 class ManageStaff {

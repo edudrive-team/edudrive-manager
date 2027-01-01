@@ -100,7 +100,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Cet écran n’est pas disponible pour votre rôle.'), findsOneWidget);
     expect(f.audit.searches, isEmpty);
-    expect(m1MenuPaths(UserRole.secretary), ['/admin/students', '/profile']);
+    expect(m1MenuPaths(UserRole.secretary), ['/admin/students', '/admin/packages', '/profile']);
     expect(m1MenuPaths(UserRole.admin), containsAll(['/admin/students', '/admin/audit']));
     expect(m1MenuPaths(UserRole.student), ['/packages/mine', '/profile']);
     expect(m1MenuPaths(UserRole.instructor), ['/profile']);

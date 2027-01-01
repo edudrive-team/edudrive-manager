@@ -10,6 +10,8 @@ void main() {
   const admin = {UserRole.admin};
   const expected = {
     '/profile': everyone,
+    '/profile/password': everyone,
+    '/admin/packages': office,
     '/packages/mine': {UserRole.student},
     '/admin/students': office,
     '/admin/students/s-1': office,
@@ -37,7 +39,7 @@ void main() {
   });
 
   test('chemins inconnus ou trop longs : hors de M1', () {
-    for (final path in ['/admin', '/admin/staff/', '/admin/staff/i-1/autre', '/admin/settings/x', '/profile/x', '/admin/offers/o-1/x', '/admin/students/s-1/edit/x']) {
+    for (final path in ['/admin', '/admin/staff/', '/admin/staff/i-1/autre', '/admin/settings/x', '/profile/x', '/admin/packages/x', '/admin/offers/o-1/x', '/admin/students/s-1/edit/x']) {
       expect(isM1Path(path), isFalse, reason: path);
       expect(m1RouteAllowed(UserRole.admin, path), isFalse, reason: path);
     }
@@ -46,9 +48,10 @@ void main() {
   test('menu : profil pour tous, administration pour l’administrateur seul', () {
     expect(m1MenuPaths(UserRole.student), ['/packages/mine', '/profile']);
     expect(m1MenuPaths(UserRole.instructor), ['/profile']);
-    expect(m1MenuPaths(UserRole.secretary), ['/admin/students', '/profile']);
+    expect(m1MenuPaths(UserRole.secretary), ['/admin/students', '/admin/packages', '/profile']);
     expect(m1MenuPaths(UserRole.admin), [
       '/admin/students',
+      '/admin/packages',
       '/admin/staff',
       '/admin/offers',
       '/admin/settings',
@@ -75,6 +78,14 @@ void main() {
   }
 
   for (final role in [UserRole.student, UserRole.instructor]) {
+    testWidgets('suivi des forfaits refusé au rôle ${role.name}', (tester) async {
+      final f = M1Fixture(role: role);
+      await tester.pumpWidget(f.app('/admin/packages'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cet écran n’est pas disponible pour votre rôle.'), findsOneWidget);
+      expect(f.packages.overviews, isEmpty);
+    });
+
     testWidgets('modification d’un élève refusée au rôle ${role.name}', (tester) async {
       await tester.pumpWidget(M1Fixture(role: role).app('/admin/students/s-1/edit'));
       await tester.pumpAndSettle();

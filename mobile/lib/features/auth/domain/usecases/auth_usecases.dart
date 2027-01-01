@@ -173,16 +173,19 @@ class ResetPassword {
   }
 }
 
+/// Le serveur ferme toutes les sessions, celle-ci comprise : la session locale est fermée aussi, et
+/// l'application revient à la connexion.
 class ChangePassword {
   const ChangePassword(this._repository);
   final AuthRepository _repository;
 
-  Future<void> call({required String currentPassword, required String newPassword}) {
+  Future<void> call({required String currentPassword, required String newPassword}) async {
     final problems = passwordProblems(newPassword);
     if (problems.isNotEmpty) {
       throw DomainFailure(code: 'WEAK_PASSWORD', message: 'Mot de passe : ${problems.join(', ')}.');
     }
-    return _repository.changePassword(currentPassword: currentPassword, newPassword: newPassword);
+    await _repository.changePassword(currentPassword: currentPassword, newPassword: newPassword);
+    await _repository.logout();
   }
 }
 

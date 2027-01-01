@@ -72,6 +72,19 @@ void main() {
     expect(await store.read(), isNull);
   });
 
+  test('mot de passe changé : session locale fermée, comme celles du serveur', () async {
+    final handler = server.handler;
+    server.handler = (r) async => r.path == '/api/v1/me/password' ? jsonResponse(204, null) : handler(r);
+    await login();
+    await m1.compose().changePassword(currentPassword: 'Conduite#2026', newPassword: 'Nouveau#2027');
+    await pumpEventQueue();
+    final sent = server.requests.firstWhere((r) => r.path == '/api/v1/me/password');
+    expect(sent.method, 'PUT');
+    expect(sent.json, {'currentPassword': 'Conduite#2026', 'newPassword': 'Nouveau#2027'});
+    expect(bridge.session, isNull);
+    expect(await store.read(), isNull);
+  });
+
   test('session restaurée au démarrage', () async {
     await login();
     final other = SessionBridge();
@@ -199,10 +212,10 @@ void main() {
   });
 
   for (final (name, menu, hidden) in [
-    ('STUDENT', ['Mon forfait', 'Mon profil'], ['Élèves', 'Journal d’audit', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement']),
+    ('STUDENT', ['Mon forfait', 'Mon profil'], ['Élèves', 'Suivi des forfaits', 'Journal d’audit', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement']),
     ('INSTRUCTOR', ['Mon profil'], ['Mon forfait', 'Élèves', 'Journal d’audit', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement']),
-    ('SECRETARY', ['Élèves', 'Mon profil'], ['Mon forfait', 'Journal d’audit', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement']),
-    ('ADMIN', ['Élèves', 'Journal d’audit', 'Mon profil', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement'], ['Mon forfait']),
+    ('SECRETARY', ['Élèves', 'Suivi des forfaits', 'Mon profil'], ['Mon forfait', 'Journal d’audit', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement']),
+    ('ADMIN', ['Élèves', 'Suivi des forfaits', 'Journal d’audit', 'Mon profil', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement'], ['Mon forfait']),
   ]) {
     testWidgets('application complète, $name : connexion, menu M1, déconnexion', (tester) async {
       tester.view.physicalSize = const Size(800, 2000);

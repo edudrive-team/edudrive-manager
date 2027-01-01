@@ -33,12 +33,14 @@ class M1Dependencies {
     required this.files,
   })  : myProfile = GetMyProfile(auth),
         updateMyProfile = UpdateMyProfile(auth),
+        changePassword = ChangePassword(auth),
         offeredCategories = GetOfferedCategories(auth),
         profilePhoto = ManageProfilePhoto(dossiers),
         myPackage = GetMyPackage(packages),
         myLedger = GetMyLedger(packages),
         offers = GetOffers(packages),
         saveOffer = SaveOffer(packages),
+        packagesOverview = GetPackagesOverview(packages),
         studentPackages = GetStudentPackages(packages),
         assignPackage = AssignPackage(packages),
         adjustPackage = AdjustPackageMinutes(packages),
@@ -67,12 +69,14 @@ class M1Dependencies {
 
   final GetMyProfile myProfile;
   final UpdateMyProfile updateMyProfile;
+  final ChangePassword changePassword;
   final GetOfferedCategories offeredCategories;
   final ManageProfilePhoto profilePhoto;
   final GetMyPackage myPackage;
   final GetMyLedger myLedger;
   final GetOffers offers;
   final SaveOffer saveOffer;
+  final GetPackagesOverview packagesOverview;
   final GetStudentPackages studentPackages;
   final AssignPackage assignPackage;
   final AdjustPackageMinutes adjustPackage;
