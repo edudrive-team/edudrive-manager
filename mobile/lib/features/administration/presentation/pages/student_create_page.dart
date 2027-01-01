@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../auth/presentation/widgets/license_category_field.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../domain/entities/accounts.dart';
 import '../state/student_registration_controller.dart';
@@ -22,9 +23,8 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
       lastName = TextEditingController(),
       email = TextEditingController(),
       phone = TextEditingController(),
-      category = TextEditingController(text: 'B'),
       password = TextEditingController();
-  String? referentId;
+  String? referentId, category;
   bool showPassword = false;
   Future<List<StaffMember>>? instructors;
 
@@ -42,21 +42,21 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
   @override
   void dispose() {
     controller?.dispose();
-    for (final c in [firstName, lastName, email, phone, category, password]) {
+    for (final c in [firstName, lastName, email, phone, password]) {
       c.dispose();
     }
     super.dispose();
   }
 
   Future<void> submit() async {
-    if (!form.currentState!.validate()) return;
+    if (!form.currentState!.validate() || category == null) return;
     String? orNull(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final created = await controller!.submit(NewStudent(
       firstName: firstName.text.trim(),
       lastName: lastName.text.trim(),
       email: orNull(email),
       phone: orNull(phone),
-      licenseCategory: category.text.trim().toUpperCase(),
+      licenseCategory: category!,
       initialPassword: password.text,
       referentInstructorId: referentId,
     ));
@@ -124,14 +124,14 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                 decoration: field('m1.create.phone', 'phone'),
               ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: category,
-                readOnly: c.busy,
-                textCapitalization: TextCapitalization.characters,
+              LicenseCategoryField(
+                fieldKey: const Key('student-category'),
+                load: M1Scope.of(context).offeredCategories.call,
+                value: category,
                 decoration: field('m1.create.category', 'licenseCategory'),
-                validator: required,
-                maxLength: 5,
+                onChanged: c.busy ? null : (v) => setState(() => category = v),
               ),
+              const SizedBox(height: 12),
               FutureBuilder<List<StaffMember>>(
                 future: instructors,
                 builder: (context, snapshot) => DropdownButtonFormField<String?>(

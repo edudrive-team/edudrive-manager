@@ -1,3 +1,4 @@
+import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/failure.dart';
 import '../../../auth/domain/entities/paged.dart';
 import '../../../auth/domain/entities/user_role.dart';
@@ -126,6 +127,11 @@ class ManageSettings {
   final SettingsRepository _repository;
 
   Future<SchoolSettings> current() => _repository.settings();
+
+  Future<List<ManagedCategory>> categories() => _repository.licenseCategories();
+
+  Future<List<ManagedCategory>> setCategoryActive(String code, bool active) =>
+      _repository.setCategoryActive(code, active);
 
   Future<SchoolSettings> update(SchoolSettings current, SettingsChanges changes) {
     for (final entry in changes.openingHours.entries) {

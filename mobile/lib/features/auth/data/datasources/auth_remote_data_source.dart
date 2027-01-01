@@ -1,3 +1,4 @@
+import '../../domain/entities/license_categories.dart';
 import '../../domain/entities/login_outcome.dart';
 import '../../domain/entities/my_profile.dart';
 import '../../domain/entities/session.dart';
@@ -67,6 +68,11 @@ class AuthRemoteDataSource {
 
   Future<void> changePassword(String currentPassword, String newPassword) => _authorized.call(ApiRequest(
       'PUT', '/api/v1/me/password', json: {'currentPassword': currentPassword, 'newPassword': newPassword}));
+
+  Future<List<LicenseCategory>> offeredCategories() async => [
+        for (final c in await _public.callList(const ApiRequest.get('/api/v1/school/license-categories')))
+          LicenseCategory(code: str(c as Map<String, dynamic>, 'code'), label: str(c, 'label')),
+      ];
 
   Future<MyProfile> myProfile() async =>
       MyProfileModel.fromJson(await _authorized.callObject(const ApiRequest.get('/api/v1/me')));

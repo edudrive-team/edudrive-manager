@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../entities/license_categories.dart';
 import '../entities/failure.dart';
 import '../entities/login_outcome.dart';
 import '../entities/my_profile.dart';
@@ -14,7 +15,8 @@ class AuthUseCases {
         enrollTotp = EnrollTotp(repository),
         registerStudent = RegisterStudent(repository),
         activateAccount = ActivateAccount(repository),
-        resetPassword = ResetPassword(repository);
+        resetPassword = ResetPassword(repository),
+        offeredCategories = GetOfferedCategories(repository);
 
   final Login login;
   final VerifySecondFactor verifySecondFactor;
@@ -22,6 +24,15 @@ class AuthUseCases {
   final RegisterStudent registerStudent;
   final ActivateAccount activateAccount;
   final ResetPassword resetPassword;
+  final GetOfferedCategories offeredCategories;
+}
+
+/// Catégories de permis proposées par l'école (inscription, profil, personnel).
+class GetOfferedCategories {
+  const GetOfferedCategories(this._repository);
+  final AuthRepository _repository;
+
+  Future<List<LicenseCategory>> call() => _repository.offeredCategories();
 }
 
 /// Connexion par email ou téléphone. Un admin reçoit [SecondFactorRequired].

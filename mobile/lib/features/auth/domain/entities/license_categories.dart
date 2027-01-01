@@ -1,4 +1,16 @@
-/// Catégories de permis proposées par l'école (table `license_categories`). L'API n'a pas de
-/// liste à fournir ; le serveur refuse une catégorie inconnue (`UNKNOWN_CATEGORY`).
-/// Libellés traduits : `m1.category.<code>`.
-const licenseCategories = ['A', 'B', 'C', 'D'];
+/// Catégorie de permis proposée par l'école (`GET /api/v1/school/license-categories`).
+class LicenseCategory {
+  const LicenseCategory({required this.code, required this.label});
+
+  final String code;
+
+  /// Libellé du serveur, en français.
+  final String label;
+}
+
+/// Catégorie vue par l'administrateur ; [active] : proposée aux nouvelles inscriptions.
+class ManagedCategory extends LicenseCategory {
+  const ManagedCategory({required super.code, required super.label, required this.active});
+
+  final bool active;
+}

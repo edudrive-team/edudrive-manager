@@ -1,4 +1,6 @@
 import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
+import 'package:edudrive_mobile/features/administration/presentation/widgets/meeting_points_editor.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,6 +66,57 @@ void main() {
     expect(find.text('Champ obligatoire.'), findsOneWidget);
     expect(find.text('Nombre entre 0 et 365.'), findsOneWidget);
     expect(f.settings.updates, isEmpty);
+  });
+
+  testWidgets('lieux de rendez-vous et calendrier de relance', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Ajouter un lieu'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Nom du lieu'), 'gare');
+    await tester.enterText(field('Latitude, longitude'), '95, 0');
+    await tester.tap(find.byKey(const Key('meeting-ok')));
+    await tester.pumpAndSettle();
+    expect(find.text('Un autre lieu porte ce nom.'), findsOneWidget);
+    expect(find.text('Coordonnées invalides.'), findsOneWidget);
+    await tester.enterText(field('Nom du lieu'), 'Port');
+    await tester.enterText(field('Latitude, longitude'), '33.6, -7.62');
+    await tester.tap(find.byKey(const Key('meeting-ok')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(field('Jours de relance des élèves'), '0, 0');
+    await submit(tester);
+    expect(find.text('5 jours différents au maximum, de 0 à 90.'), findsOneWidget);
+    expect(f.settings.updates, isEmpty);
+    await tester.enterText(field('Jours de relance des élèves'), '10, 0');
+    await submit(tester);
+
+    final changes = f.settings.updates.single.$1;
+    expect(changes.reminderDays, [0, 10]);
+    expect([for (final p in changes.meetingPoints) (p.id, p.name, p.latitude)], [('p-1', 'Gare', 33.59), (null, 'Port', 33.6)]);
+  });
+
+  testWidgets('catégories : enregistrées aussitôt, refus affiché', (tester) async {
+    await open(tester);
+    Finder toggle(String code) =>
+        find.descendant(of: find.byKey(ValueKey('category-$code')), matching: find.byType(Switch));
+    await tester.tap(toggle('E'));
+    await tester.pumpAndSettle();
+    expect(f.settings.categories.last.active, isTrue);
+    expect(f.settings.updates, isEmpty);
+
+    f.settings.nextFailure = const DomainFailure(code: 'LAST_LICENSE_CATEGORY', message: 'x', statusCode: 409);
+    await tester.tap(toggle('B'));
+    await tester.pumpAndSettle();
+    expect(find.text('L’école doit proposer au moins une catégorie.'), findsOneWidget);
+    expect(tester.widget<Switch>(toggle('B')).value, isTrue);
+  });
+
+  test('coordonnées collées depuis une carte', () {
+    expect(parseCoordinates('33.5899, -7.5912'), (33.5899, -7.5912));
+    expect(parseCoordinates('33.5 -7.5'), (33.5, -7.5));
+    for (final bad in ['', '33.5', '91, 0', '0, 181', 'a, b']) {
+      expect(parseCoordinates(bad), isNull, reason: bad);
+    }
   });
 
   testWidgets('version périmée : proposition de recharger', (tester) async {

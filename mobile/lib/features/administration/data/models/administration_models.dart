@@ -1,3 +1,4 @@
+import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/data/datasources/api_transport.dart';
 import '../../../auth/data/models/json_read.dart';
 import '../../../auth/domain/entities/user_role.dart';
@@ -80,12 +81,30 @@ class AdminModels {
           ]
       };
 
+  /// Absents d'un serveur plus ancien.
+  static List<MeetingPoint> meetingPoints(Map<String, dynamic> j) => j['meetingPoints'] == null
+      ? const []
+      : [
+          for (final p in objects(j, 'meetingPoints'))
+            MeetingPoint(
+              id: str(p, 'id'),
+              name: str(p, 'name'),
+              address: optStr(p, 'address'),
+              latitude: (p['latitude'] as num).toDouble(),
+              longitude: (p['longitude'] as num).toDouble(),
+            ),
+        ];
+
+  static ManagedCategory category(Map<String, dynamic> j) =>
+      ManagedCategory(code: str(j, 'code'), label: str(j, 'label'), active: boolean(j, 'active'));
+
   static SchoolInfo schoolInfo(Map<String, dynamic> j) => SchoolInfo(
         name: str(j, 'name'),
         address: optStr(j, 'address'),
         phone: optStr(j, 'phone'),
         email: optStr(j, 'email'),
         openingHours: hours(j['openingHours'] as Map<String, dynamic>?),
+        meetingPoints: meetingPoints(j),
       );
 
   static SchoolSettings settings(Map<String, dynamic> j) => SchoolSettings(
@@ -94,6 +113,7 @@ class AdminModels {
         phone: optStr(j, 'phone'),
         email: optStr(j, 'email'),
         openingHours: hours(j['openingHours'] as Map<String, dynamic>?),
+        meetingPoints: meetingPoints(j),
         documentTypes: objects(j, 'documentTypes')
             .map((d) => DocumentTypeInfo(
                   type: DocumentType.fromApi(str(d, 'code')),
@@ -104,6 +124,7 @@ class AdminModels {
             .toList(),
         lowBalanceMinutes: integer(j, 'lowBalanceMinutes'),
         expiringWithinDays: integer(j, 'expiringWithinDays'),
+        reminderDays: [...(j['reminderDays'] as List? ?? const []).cast<int>()],
         updatedAt: optInstant(j, 'updatedAt'),
         version: integer(j, 'version'),
       );

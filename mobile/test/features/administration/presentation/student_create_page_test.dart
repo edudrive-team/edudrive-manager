@@ -22,6 +22,10 @@ Future<void> fill(WidgetTester tester, {String email = 'nadia@exemple.ma', Strin
   await tester.enterText(field('Nom'), 'Bennani');
   await tester.enterText(field('Email'), email);
   await tester.enterText(field('Mot de passe initial'), password);
+  await tester.tap(find.byKey(const Key('student-category')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('B – Voiture').last);
+  await tester.pumpAndSettle();
 }
 
 Future<void> send(WidgetTester tester) async {
@@ -41,7 +45,6 @@ void main() {
     expect(find.text('Nouvel élève'), findsOneWidget);
 
     await fill(tester);
-    await tester.enterText(field('Catégorie de permis'), 'b');
     await tester.tap(find.text('Aucun pour l’instant'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Karim Idrissi').last);

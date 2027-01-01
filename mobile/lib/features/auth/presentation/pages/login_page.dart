@@ -128,6 +128,7 @@ class _LoginPageState extends State<LoginPage> {
               ? () => _open<void>(RegisterPage(
                     registerStudent: widget.auth.registerStudent,
                     activateAccount: widget.auth.activateAccount,
+                    offeredCategories: widget.auth.offeredCategories,
                   ))
               : null,
           child: Text(context.t('m1.login.register')),

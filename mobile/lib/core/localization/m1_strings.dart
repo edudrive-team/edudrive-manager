@@ -396,6 +396,28 @@ const m1StringsFr = <String, String>{
   'm1.erasure.rejectReason': 'Motif du refus (communiqué à l’élève)',
   'm1.erasure.approved': 'Données effacées.',
   'm1.erasure.rejected': 'Demande refusée.',
+
+  // ---- Lieux, catégories et relances ----
+  'm1.settings.meetingPoints': 'Lieux de rendez-vous',
+  'm1.settings.categories': 'Catégories de permis proposées',
+  'm1.settings.categoriesHint': 
+      'Enregistré aussitôt. Une catégorie désactivée n’accepte plus d’inscription ; les élèves déjà inscrits la gardent.',
+  'm1.settings.lastCategory': 'L’école doit proposer au moins une catégorie.',
+  'm1.settings.reminderDays': 'Jours de relance des élèves',
+  'm1.settings.reminderDaysHint': 
+      'Jours après la détection, séparés par des virgules (0 = le jour même). Vide : aucune relance.',
+  'm1.settings.reminderDaysInvalid': '5 jours différents au maximum, de 0 à 90.',
+  'm1.meeting.none': 'Aucun lieu enregistré.',
+  'm1.meeting.add': 'Ajouter un lieu',
+  'm1.meeting.edit': 'Modifier le lieu',
+  'm1.meeting.remove': 'Retirer {name}',
+  'm1.meeting.name': 'Nom du lieu',
+  'm1.meeting.gps': 'Latitude, longitude',
+  'm1.meeting.gpsHint': 'À copier depuis une carte, par exemple 33.5899, -7.5912',
+  'm1.meeting.gpsInvalid': 'Coordonnées invalides.',
+  'm1.meeting.duplicate': 'Un autre lieu porte ce nom.',
+  'm1.meeting.invalid': 'Lieu de rendez-vous refusé : vérifiez les noms et les coordonnées.',
+  'm1.meeting.ok': 'Valider',
 };
 
 const m1StringsEn = <String, String>{
@@ -763,6 +785,27 @@ const m1StringsEn = <String, String>{
   'm1.erasure.rejectReason': 'Reason for refusal (shown to the student)',
   'm1.erasure.approved': 'Data erased.',
   'm1.erasure.rejected': 'Request rejected.',
+
+  // ---- Lieux, catégories et relances ----
+  'm1.settings.meetingPoints': 'Meeting points',
+  'm1.settings.categories': 'Licence categories offered',
+  'm1.settings.categoriesHint': 
+      'Saved immediately. A disabled category accepts no new registration; students already registered keep it.',
+  'm1.settings.lastCategory': 'The school must offer at least one category.',
+  'm1.settings.reminderDays': 'Student reminder days',
+  'm1.settings.reminderDaysHint': 'Days after detection, separated by commas (0 = same day). Empty: no reminder.',
+  'm1.settings.reminderDaysInvalid': 'At most 5 different days, from 0 to 90.',
+  'm1.meeting.none': 'No meeting point yet.',
+  'm1.meeting.add': 'Add a meeting point',
+  'm1.meeting.edit': 'Edit meeting point',
+  'm1.meeting.remove': 'Remove {name}',
+  'm1.meeting.name': 'Meeting point name',
+  'm1.meeting.gps': 'Latitude, longitude',
+  'm1.meeting.gpsHint': 'Copy from a map, for example 33.5899, -7.5912',
+  'm1.meeting.gpsInvalid': 'Invalid coordinates.',
+  'm1.meeting.duplicate': 'Another meeting point has this name.',
+  'm1.meeting.invalid': 'Meeting point refused: check names and coordinates.',
+  'm1.meeting.ok': 'OK',
 };
 
 const m1StringsAr = <String, String>{
@@ -1128,4 +1171,24 @@ const m1StringsAr = <String, String>{
   'm1.erasure.rejectReason': 'سبب الرفض (يُبلَّغ به المتعلم)',
   'm1.erasure.approved': 'تم محو البيانات.',
   'm1.erasure.rejected': 'تم رفض الطلب.',
+
+  // ---- Lieux, catégories et relances ----
+  'm1.settings.meetingPoints': 'أماكن اللقاء',
+  'm1.settings.categories': 'أصناف الرخص المقترحة',
+  'm1.settings.categoriesHint': 'يُحفظ فورًا. الصنف المعطَّل لا يقبل تسجيلات جديدة، ويحتفظ به المتعلمون المسجَّلون.',
+  'm1.settings.lastCategory': 'يجب أن تقترح المدرسة صنفًا واحدًا على الأقل.',
+  'm1.settings.reminderDays': 'أيام تذكير المتعلمين',
+  'm1.settings.reminderDaysHint': 'عدد الأيام بعد الرصد، مفصولة بفواصل (0 = اليوم نفسه). فارغ: دون تذكير.',
+  'm1.settings.reminderDaysInvalid': '5 أيام مختلفة كحد أقصى، من 0 إلى 90.',
+  'm1.meeting.none': 'لا يوجد أي مكان مسجّل.',
+  'm1.meeting.add': 'إضافة مكان',
+  'm1.meeting.edit': 'تعديل المكان',
+  'm1.meeting.remove': 'حذف {name}',
+  'm1.meeting.name': 'اسم المكان',
+  'm1.meeting.gps': 'خط العرض، خط الطول',
+  'm1.meeting.gpsHint': 'انسخها من خريطة، مثل 33.5899, -7.5912',
+  'm1.meeting.gpsInvalid': 'إحداثيات غير صالحة.',
+  'm1.meeting.duplicate': 'يوجد مكان آخر بهذا الاسم.',
+  'm1.meeting.invalid': 'تم رفض مكان اللقاء: تحقّق من الأسماء والإحداثيات.',
+  'm1.meeting.ok': 'تأكيد',
 };

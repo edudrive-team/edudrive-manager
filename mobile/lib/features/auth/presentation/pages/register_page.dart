@@ -4,6 +4,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../domain/usecases/auth_usecases.dart';
 import '../state/auth_form_controller.dart';
 import '../widgets/auth_form.dart';
+import '../widgets/license_category_field.dart';
 import '../widgets/password_rules.dart';
 import 'activation_page.dart';
 
@@ -12,10 +13,16 @@ import 'activation_page.dart';
 /// Le serveur répond de la même façon si le contact a déjà un compte : l'écran d'activation reste
 /// donc neutre (« si ce contact n'a pas déjà un compte... »).
 class RegisterPage extends StatefulWidget {
-  const RegisterPage({super.key, required this.registerStudent, required this.activateAccount});
+  const RegisterPage({
+    super.key,
+    required this.registerStudent,
+    required this.activateAccount,
+    required this.offeredCategories,
+  });
 
   final RegisterStudent registerStudent;
   final ActivateAccount activateAccount;
+  final GetOfferedCategories offeredCategories;
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -27,26 +34,26 @@ class _RegisterPageState extends State<RegisterPage> {
   final firstName = TextEditingController(),
       lastName = TextEditingController(),
       identifier = TextEditingController(),
-      category = TextEditingController(text: 'B'),
       password = TextEditingController();
+  String? category;
 
   @override
   void dispose() {
     controller.dispose();
-    for (final c in [firstName, lastName, identifier, category, password]) {
+    for (final c in [firstName, lastName, identifier, password]) {
       c.dispose();
     }
     super.dispose();
   }
 
   Future<void> submit() async {
-    if (!form.currentState!.validate()) return;
+    if (!form.currentState!.validate() || category == null) return;
     final done = await controller.run(() => widget.registerStudent(
           identifier: identifier.text,
           password: password.text,
           firstName: firstName.text,
           lastName: lastName.text,
-          licenseCategory: category.text.trim().toUpperCase(),
+          licenseCategory: category!,
         ));
     if (!done || !mounted) return;
     await Navigator.pushReplacement(
@@ -68,7 +75,7 @@ class _RegisterPageState extends State<RegisterPage> {
         readOnly: controller.busy,
         textCapitalization: caps,
         textInputAction: TextInputAction.next,
-        autofillHints: [if (hint.isNotEmpty) hint],
+        autofillHints: [hint],
         maxLength: max,
         decoration: InputDecoration(labelText: context.t(label)),
         validator: requiredField(context),
@@ -90,7 +97,14 @@ class _RegisterPageState extends State<RegisterPage> {
                   _text(lastName, 'm1.create.lastName', AutofillHints.familyName, TextCapitalization.words, 100),
                   IdentifierField(controller: identifier, enabled: !controller.busy),
                   const SizedBox(height: 12),
-                  _text(category, 'm1.create.category', '', TextCapitalization.characters, 5),
+                  LicenseCategoryField(
+                    fieldKey: const Key('register-category'),
+                    load: widget.offeredCategories.call,
+                    value: category,
+                    decoration: InputDecoration(labelText: context.t('m1.create.category')),
+                    onChanged: controller.busy ? null : (v) => setState(() => category = v),
+                  ),
+                  const SizedBox(height: 12),
                   PasswordField(
                     controller: password,
                     enabled: !controller.busy,

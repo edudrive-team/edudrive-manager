@@ -9,6 +9,8 @@ import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/entities/school.dart';
 import '../widgets/account_fields.dart';
+import '../widgets/license_category_switches.dart';
+import '../widgets/meeting_points_editor.dart';
 
 /// Administrateur : coordonnées, horaires, pièces obligatoires et seuils d'alerte de l'école.
 class SchoolSettingsPage extends StatelessWidget {
@@ -20,6 +22,16 @@ class SchoolSettingsPage extends StatelessWidget {
         builder: (context, settings, reload) =>
             _SettingsForm(key: ValueKey(settings.version), settings: settings, reload: reload),
       );
+}
+
+/// Jours de relance saisis (« 0, 3, 7 ») ; vide : aucune relance ; null : saisie refusée.
+List<int>? parseReminderDays(String text) {
+  if (text.trim().isEmpty) return const [];
+  final days = [for (final part in text.split(',')) int.tryParse(part.trim())];
+  if (days.length > 5 || days.toSet().length != days.length || days.any((d) => d == null || d < 0 || d > 90)) {
+    return null;
+  }
+  return days.cast<int>()..sort();
 }
 
 class _SettingsForm extends StatefulWidget {
@@ -41,7 +53,9 @@ class _SettingsFormState extends State<_SettingsForm> {
       phone = TextEditingController(text: widget.settings.phone),
       email = TextEditingController(text: widget.settings.email),
       lowBalance = TextEditingController(text: '${widget.settings.lowBalanceMinutes}'),
-      expiring = TextEditingController(text: '${widget.settings.expiringWithinDays}');
+      expiring = TextEditingController(text: '${widget.settings.expiringWithinDays}'),
+      reminders = TextEditingController(text: widget.settings.reminderDays.join(', '));
+  late List<MeetingPoint> meetingPoints = widget.settings.meetingPoints;
   late final WeeklyHours hours = {
     for (var day = 1; day <= 7; day++) day: [...?widget.settings.openingHours[day]],
   };
@@ -50,7 +64,7 @@ class _SettingsFormState extends State<_SettingsForm> {
   @override
   void dispose() {
     controller.dispose();
-    for (final c in [name, address, phone, email, lowBalance, expiring]) {
+    for (final c in [name, address, phone, email, lowBalance, expiring, reminders]) {
       c.dispose();
     }
     super.dispose();
@@ -94,6 +108,8 @@ class _SettingsFormState extends State<_SettingsForm> {
             requiredDocuments: required,
             lowBalanceMinutes: int.parse(lowBalance.text),
             expiringWithinDays: int.parse(expiring.text),
+            meetingPoints: meetingPoints,
+            reminderDays: parseReminderDays(reminders.text)!,
           ),
         ));
     if (!ok) return;
@@ -150,6 +166,11 @@ class _SettingsFormState extends State<_SettingsForm> {
                   EmailField(controller: email, enabled: idle),
                   _title('m1.settings.hours'),
                   for (var day = 1; day <= 7; day++) _day(day, idle),
+                  _title('m1.settings.meetingPoints'),
+                  MeetingPointsEditor(
+                    points: meetingPoints,
+                    onChanged: idle ? (v) => setState(() => meetingPoints = v) : null,
+                  ),
                   _title('m1.settings.documents'),
                   for (final type in DocumentType.values.where((t) => t != DocumentType.other))
                     CheckboxListTile(
@@ -164,9 +185,25 @@ class _SettingsFormState extends State<_SettingsForm> {
                   _number(lowBalance, 'm1.settings.lowBalance', 6000),
                   const SizedBox(height: 12),
                   _number(expiring, 'm1.settings.expiring', 365),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: reminders,
+                    readOnly: !idle,
+                    textDirection: TextDirection.ltr,
+                    decoration: InputDecoration(
+                      labelText: context.t('m1.settings.reminderDays'),
+                      helperText: context.t('m1.settings.reminderDaysHint'),
+                      helperMaxLines: 3,
+                    ),
+                    validator: (v) =>
+                        parseReminderDays(v ?? '') == null ? context.t('m1.settings.reminderDaysInvalid') : null,
+                  ),
                   AuthSubmit(controller: controller, label: context.t('m1.save'), onPressed: submit),
                   if (controller.failure?.code == 'STALE_VERSION')
                     TextButton(onPressed: widget.reload, child: Text(context.t('m1.reload'))),
+                  const Divider(height: 40),
+                  Text(context.t('m1.settings.categories'), style: Theme.of(context).textTheme.titleMedium),
+                  const LicenseCategorySwitches(),
                 ],
               ),
             ),

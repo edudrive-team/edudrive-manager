@@ -120,7 +120,11 @@ class _StaffFormState extends State<_StaffForm> {
                 PhoneField(controller: phone, enabled: idle),
                 if (saved.role == UserRole.instructor) ...[
                   const SizedBox(height: 16),
-                  CategoryChips(selected: categories, onChanged: idle ? (v) => setState(() => categories = v) : null),
+                  CategoryChips(
+                    load: M1Scope.of(context).offeredCategories.call,
+                    selected: categories,
+                    onChanged: idle ? (v) => setState(() => categories = v) : null,
+                  ),
                 ],
                 AuthSubmit(controller: controller, label: context.t('m1.save'), onPressed: submit),
                 if (controller.failure?.code == 'STALE_VERSION')

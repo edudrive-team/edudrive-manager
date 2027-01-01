@@ -33,6 +33,7 @@ class M1Dependencies {
     required this.files,
   })  : myProfile = GetMyProfile(auth),
         updateMyProfile = UpdateMyProfile(auth),
+        offeredCategories = GetOfferedCategories(auth),
         profilePhoto = ManageProfilePhoto(dossiers),
         myPackage = GetMyPackage(packages),
         myLedger = GetMyLedger(packages),
@@ -64,6 +65,7 @@ class M1Dependencies {
 
   final GetMyProfile myProfile;
   final UpdateMyProfile updateMyProfile;
+  final GetOfferedCategories offeredCategories;
   final ManageProfilePhoto profilePhoto;
   final GetMyPackage myPackage;
   final GetMyLedger myLedger;

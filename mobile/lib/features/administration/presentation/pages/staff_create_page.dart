@@ -90,7 +90,11 @@ class _StaffCreatePageState extends State<StaffCreatePage> {
                   PhoneField(controller: phone, enabled: idle),
                   const SizedBox(height: 16),
                   if (role == UserRole.instructor) ...[
-                    CategoryChips(selected: categories, onChanged: idle ? (v) => setState(() => categories = v) : null),
+                    CategoryChips(
+                      load: M1Scope.of(context).offeredCategories.call,
+                      selected: categories,
+                      onChanged: idle ? (v) => setState(() => categories = v) : null,
+                    ),
                     const SizedBox(height: 12),
                   ],
                   PasswordField(

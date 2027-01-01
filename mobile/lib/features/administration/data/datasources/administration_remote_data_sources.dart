@@ -1,3 +1,4 @@
+import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/data/datasources/api_transport.dart';
 import '../../../auth/data/models/auth_models.dart';
 import '../../../auth/data/models/json_read.dart';
@@ -152,8 +153,22 @@ class SettingsRemoteDataSource {
         'requiredDocuments': [for (final d in c.requiredDocuments) d.apiName],
         'lowBalanceMinutes': c.lowBalanceMinutes,
         'expiringWithinDays': c.expiringWithinDays,
+        'meetingPoints': [
+          for (final p in c.meetingPoints)
+            {'id': ?p.id, 'name': p.name, 'address': p.address, 'latitude': p.latitude, 'longitude': p.longitude}
+        ],
+        'reminderDays': c.reminderDays,
         'expectedVersion': expectedVersion,
       })));
+
+  Future<List<ManagedCategory>> categories() async =>
+      _categories(await _api.callList(const ApiRequest.get('$_admin/license-categories')));
+
+  Future<List<ManagedCategory>> setCategoryActive(String code, bool active) async => _categories(await _api.callList(
+      ApiRequest('PUT', '$_admin/license-categories/${Uri.encodeComponent(code)}', json: {'active': active})));
+
+  static List<ManagedCategory> _categories(List<dynamic> json) =>
+      [for (final c in json) AdminModels.category(c as Map<String, dynamic>)];
 }
 
 /// Pièces justificatives et photo de profil.

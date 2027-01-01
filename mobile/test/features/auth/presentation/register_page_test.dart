@@ -8,11 +8,22 @@ import '../../../support/auth_app.dart';
 import '../../../support/fake_transport.dart';
 
 void main() {
-  Future<AuthFixture> open(WidgetTester tester) async {
-    final f = AuthFixture();
+  Future<void> choose(WidgetTester tester, String category) async {
+    await tester.tap(find.byKey(const Key('register-category')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(category).last);
+    await tester.pumpAndSettle();
+  }
+
+  Future<AuthFixture> open(WidgetTester tester, {AuthFixture? fixture}) async {
+    final f = fixture ?? AuthFixture();
     await f.open(
       tester,
-      RegisterPage(registerStudent: RegisterStudent(f.repository), activateAccount: ActivateAccount(f.repository)),
+      RegisterPage(
+        registerStudent: RegisterStudent(f.repository),
+        activateAccount: ActivateAccount(f.repository),
+        offeredCategories: GetOfferedCategories(f.repository),
+      ),
     );
     await tester.enterText(field('Prénom'), 'Salma');
     await tester.enterText(field('Nom'), 'Berrada');
@@ -30,7 +41,7 @@ void main() {
 
   testWidgets('inscription puis activation préremplie', (tester) async {
     final f = await open(tester);
-    await tester.enterText(field('Catégorie de permis'), 'a');
+    await choose(tester, 'A – Moto');
     await tester.enterText(field('Mot de passe'), 'Conduite#2026');
     await submit(tester);
 
@@ -57,14 +68,41 @@ void main() {
     expect(find.byKey(const Key('rule-special-missing')), findsOneWidget);
     expect(find.byKey(const Key('rule-maxBytes-ok')), findsNothing);
 
+    await choose(tester, 'A – Moto');
     await submit(tester);
     expect(find.textContaining('Mot de passe trop faible'), findsOneWidget);
-    expect(f.server.requests, isEmpty);
+    expect(f.requests, isEmpty);
+  });
+
+  testWidgets('catégories du serveur : choix obligatoire, libellé du serveur sans traduction', (tester) async {
+    final f = await open(tester);
+    await tester.enterText(field('Mot de passe'), 'Conduite#2026');
+    await submit(tester);
+    expect(find.text('Champ obligatoire.'), findsOneWidget);
+    expect(f.requests, isEmpty);
+    await choose(tester, 'E – Remorque');
+    await submit(tester);
+    expect(f.lastBody['licenseCategory'], 'E');
+  });
+
+  testWidgets('catégories indisponibles : rien n’est envoyé, nouvel essai possible', (tester) async {
+    final f = AuthFixture();
+    final working = f.categories;
+    f.categories = () => apiError(503, 'UNAVAILABLE');
+    await open(tester, fixture: f);
+    await tester.enterText(field('Mot de passe'), 'Conduite#2026');
+    await submit(tester);
+    expect(f.requests, isEmpty);
+    f.categories = working;
+    await tester.tap(find.text('Réessayer'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('register-category')), findsOneWidget);
   });
 
   testWidgets('refus du serveur traduit, saisie conservée', (tester) async {
     final f = await open(tester);
     f.replies['register'] = (_) => apiError(400, 'UNKNOWN_CATEGORY', 'refus serveur');
+    await choose(tester, 'A – Moto');
     await tester.enterText(field('Mot de passe'), 'Conduite#2026');
     await submit(tester);
     expect(find.text('Catégorie de permis non proposée.'), findsOneWidget);

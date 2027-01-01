@@ -92,6 +92,14 @@ void main() {
     expect(f.auth.updates, isEmpty);
   });
 
+  testWidgets('catégorie que l’école ne propose plus : gardée par l’élève', (tester) async {
+    final f = M1Fixture()..auth.set(category: 'D');
+    await open(tester, f);
+    expect(find.text('D – Transport en commun'), findsOneWidget);
+    await submit(tester);
+    expect(f.auth.updates.single.category, isNull);
+  });
+
   testWidgets('personnel : pas de catégorie visée', (tester) async {
     final f = M1Fixture(role: UserRole.instructor);
     await open(tester, f);

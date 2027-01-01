@@ -12,15 +12,22 @@ import 'fake_transport.dart';
 class AuthFixture {
   /// Réponse par fin de chemin (`login`, `password-reset/request`...) ; 202 vide par défaut.
   final Map<String, ApiReply> replies = {};
+  /// Liste publique des catégories ; ses appels ne figurent pas dans [requests].
+  ApiResponse Function() categories = () => jsonResponse(200, [
+        {'code': 'A', 'label': 'Moto'},
+        {'code': 'E', 'label': 'Remorque'},
+      ]);
   final store = InMemorySessionStore();
   late final server = FakeTransport((r) async {
+    if (r.path == '/api/v1/school/license-categories') return categories();
     final reply = replies[r.path.replaceFirst('/api/v1/auth/', '')];
     return reply == null ? jsonResponse(202, {'message': 'ok'}) : reply(r.json! as Map);
   });
   late final repository =
       AuthRepositoryImpl(remote: AuthRemoteDataSource(public: server, authorized: server), store: store);
 
-  List<String> get paths => [for (final r in server.requests) r.path.replaceFirst('/api/v1/auth/', '')];
+  List<ApiRequest> get requests => [for (final r in server.requests) if (r.path.startsWith('/api/v1/auth/')) r];
+  List<String> get paths => [for (final r in requests) r.path.replaceFirst('/api/v1/auth/', '')];
   Map<Object?, Object?> get lastBody => server.requests.last.json! as Map;
 
   /// [page] est ouverte depuis un accueil, pour vérifier aussi sa fermeture et son résultat.

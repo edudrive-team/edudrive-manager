@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../domain/entities/license_categories.dart';
 import '../../domain/entities/login_outcome.dart';
 import '../../domain/entities/my_profile.dart';
 import '../../domain/entities/session.dart';
@@ -101,6 +102,9 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<MyProfile> myProfile() => _remote.myProfile();
+
+  @override
+  Future<List<LicenseCategory>> offeredCategories() => _remote.offeredCategories();
 
   @override
   Future<MyProfile> updateMyProfile({

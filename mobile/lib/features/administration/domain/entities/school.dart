@@ -39,15 +39,35 @@ class TimeRange {
 /// Horaires par jour (1 = lundi ... 7 = dimanche, comme `DateTime.weekday`). Jour absent : fermé.
 typedef WeeklyHours = Map<int, List<TimeRange>>;
 
+/// Lieu de rendez-vous ; [id] null tant qu'il n'est pas enregistré.
+class MeetingPoint {
+  const MeetingPoint({this.id, required this.name, this.address, required this.latitude, required this.longitude});
+
+  final String? id;
+  final String name;
+  final String? address;
+  final double latitude;
+  final double longitude;
+}
+
 /// Informations publiques de l'auto-école (`GET /api/v1/school`).
 class SchoolInfo {
-  const SchoolInfo({required this.name, this.address, this.phone, this.email, required this.openingHours});
+  const SchoolInfo({
+    required this.name,
+    this.address,
+    this.phone,
+    this.email,
+    required this.openingHours,
+    this.meetingPoints = const [],
+  });
 
   final String name;
   final String? address;
   final String? phone;
   final String? email;
   final WeeklyHours openingHours;
+
+  final List<MeetingPoint> meetingPoints;
 
   /// Ouvert à cette heure locale ?
   bool isOpenAt(DateTime local) {
@@ -74,6 +94,8 @@ class SchoolSettings extends SchoolInfo {
     super.phone,
     super.email,
     required super.openingHours,
+    super.meetingPoints,
+    this.reminderDays = const [],
     required this.documentTypes,
     required this.lowBalanceMinutes,
     required this.expiringWithinDays,
@@ -86,6 +108,9 @@ class SchoolSettings extends SchoolInfo {
   /// Seuils des alertes de forfait.
   final int lowBalanceMinutes;
   final int expiringWithinDays;
+
+  /// Jours des relances après la détection (0 = le jour même) ; vide : aucune relance.
+  final List<int> reminderDays;
   final DateTime? updatedAt;
   final int version;
 
@@ -103,6 +128,8 @@ class SettingsChanges {
     required this.requiredDocuments,
     required this.lowBalanceMinutes,
     required this.expiringWithinDays,
+    required this.meetingPoints,
+    required this.reminderDays,
   });
 
   final String name;
@@ -113,4 +140,6 @@ class SettingsChanges {
   final Set<DocumentType> requiredDocuments;
   final int lowBalanceMinutes;
   final int expiringWithinDays;
+  final List<MeetingPoint> meetingPoints;
+  final List<int> reminderDays;
 }

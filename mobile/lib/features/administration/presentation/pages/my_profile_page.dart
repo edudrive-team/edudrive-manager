@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/config/m1_dependencies.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../auth/domain/entities/failure.dart';
-import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/my_profile.dart';
 import '../../../auth/presentation/state/auth_form_controller.dart';
 import '../../../auth/presentation/state/biometric_controller.dart';
 import '../../../auth/presentation/widgets/auth_form.dart';
 import '../../../auth/presentation/widgets/biometric_widgets.dart';
+import '../../../auth/presentation/widgets/license_category_field.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/repositories/document_files.dart';
@@ -230,19 +230,15 @@ class _ProfileFormState extends State<_ProfileForm> {
                 ),
                 if (student != null) ...[
                   const SizedBox(height: 12),
-                  DropdownButtonFormField<String>(
-                    key: const Key('profile-category'),
-                    initialValue: category,
-                    isExpanded: true,
+                  LicenseCategoryField(
+                    fieldKey: const Key('profile-category'),
+                    load: student.licenseCategoryLocked ? () async => const [] : M1Scope.of(context).offeredCategories.call,
+                    value: category,
                     decoration: InputDecoration(
                       labelText: context.t('m1.profile.category'),
                       helperText: student.licenseCategoryLocked ? context.t('m1.profile.categoryLocked') : null,
                       helperMaxLines: 3,
                     ),
-                    items: [
-                      for (final code in {...licenseCategories, student.licenseCategory})
-                        DropdownMenuItem(value: code, child: Text(categoryLabel(context, code))),
-                    ],
                     onChanged: student.licenseCategoryLocked || !idle ? null : (v) => setState(() => category = v),
                   ),
                 ],

@@ -12,6 +12,7 @@ import 'dart:typed_data';
 
 import 'package:edudrive_mobile/features/auth/data/datasources/biometric_preferences.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/license_categories.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/my_profile.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/paged.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
@@ -316,8 +317,19 @@ StaffMember staffMemberOf(String id, String first, String last,
         categories: categories,
         version: version);
 
+const offeredByDefault = [
+  LicenseCategory(code: 'A', label: 'Moto'),
+  LicenseCategory(code: 'B', label: 'Voiture'),
+  LicenseCategory(code: 'C', label: 'Poids lourd'),
+];
+
 /// Profil de l'utilisateur connecté, avec version et verrou de catégorie comme le serveur.
 class FakeAuth extends Fake implements AuthRepository {
+  List<LicenseCategory> offered = offeredByDefault;
+
+  @override
+  Future<List<LicenseCategory>> offeredCategories() async => offered;
+
   late MyProfile profile;
   final List<({String first, String last, String phone, String? category})> updates = [];
   Object? nextFailure;
@@ -380,6 +392,24 @@ class FakeAuth extends Fake implements AuthRepository {
 }
 
 class FakeSettings extends Fake implements SettingsRepository {
+  List<ManagedCategory> categories = const [
+    ManagedCategory(code: 'B', label: 'Voiture', active: true),
+    ManagedCategory(code: 'E', label: 'Remorque', active: false),
+  ];
+
+  @override
+  Future<List<ManagedCategory>> licenseCategories() async => categories;
+
+  @override
+  Future<List<ManagedCategory>> setCategoryActive(String code, bool active) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    return categories = [
+      for (final c in categories) c.code == code ? ManagedCategory(code: code, label: c.label, active: active) : c,
+    ];
+  }
+
   SchoolSettings current = SchoolSettings(
     name: 'Auto-école Atlas',
     address: 'Rabat',
@@ -394,6 +424,8 @@ class FakeSettings extends Fake implements SettingsRepository {
     ],
     lowBalanceMinutes: 120,
     expiringWithinDays: 15,
+    meetingPoints: const [MeetingPoint(id: 'p-1', name: 'Gare', latitude: 33.59, longitude: -7.61)],
+    reminderDays: const [0, 3, 7],
     updatedAt: null,
     version: 4,
   );

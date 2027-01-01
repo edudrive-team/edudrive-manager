@@ -1,3 +1,4 @@
+import '../entities/license_categories.dart';
 import '../entities/login_outcome.dart';
 import '../entities/my_profile.dart';
 import '../entities/session.dart';
@@ -10,6 +11,9 @@ abstract interface class AuthRepository {
   /// Émet la nouvelle session après connexion ou renouvellement, et null après déconnexion
   /// ou session expirée (refresh refusé) : la présentation revient alors à l'écran de connexion.
   Stream<Session?> get sessionChanges;
+
+  /// Catégories de permis proposées à l'inscription ; public, sans connexion.
+  Future<List<LicenseCategory>> offeredCategories();
 
   Future<LoginOutcome> login({required String identifier, required String password});
 
