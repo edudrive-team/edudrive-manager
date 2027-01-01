@@ -83,6 +83,43 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('available-minutes'))).data, '2 h 30');
   });
 
+  testWidgets('ajustement : bornes des minutes, retrait limité au disponible, motif de 255 caractères', (tester) async {
+    tall(tester);
+    final f = fixture(packages: [package()]);
+    await tester.pumpWidget(f.app('/admin/students/s-1/package'));
+    await tester.pumpAndSettle();
+    await openAdjust(tester);
+    final minutes = find.widgetWithText(TextFormField, 'Minutes');
+    final reason = find.widgetWithText(TextFormField, 'Motif (tracé dans le journal d’audit)');
+    await tester.enterText(reason, 'x' * 300);
+    expect(tester.widget<TextFormField>(reason).controller!.text, hasLength(255));
+
+    Future<void> refused(String value, Finder message) async {
+      await tester.enterText(minutes, value);
+      await tester.tap(find.text('Enregistrer'));
+      await tester.pumpAndSettle();
+      expect(message, findsOneWidget, reason: value);
+    }
+
+    await refused('0', find.text('Nombre de minutes positif.'));
+    await refused('60001', find.text('Nombre entre 1 et 60000.'));
+    await tester.tap(find.text('Retirer'));
+    await refused('50000', find.textContaining('Retrait impossible'));
+    expect(f.packages.adjustments, isEmpty);
+  });
+
+  testWidgets('attribution : seules les offres de la catégorie de l’élève', (tester) async {
+    tall(tester);
+    await tester.pumpWidget(fixture().app('/admin/students/s-1/package'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Attribuer un forfait'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Formule 20 h'), findsWidgets);
+    expect(find.textContaining('Poids lourd'), findsNothing);
+  });
+
   testWidgets('réseau coupé : le nouvel essai reprend la même clé ; une autre saisie en prend une nouvelle',
       (tester) async {
     tall(tester);

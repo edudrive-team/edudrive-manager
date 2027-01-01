@@ -406,7 +406,7 @@ class _RejectDialogState extends State<_RejectDialog> {
           child: TextFormField(
             controller: reason,
             autofocus: true,
-            maxLength: 500,
+            maxLength: 255,
             maxLines: 3,
             decoration: InputDecoration(labelText: context.t('m1.reject.reason')),
             validator: (v) => (v ?? '').trim().isEmpty ? context.t('m1.error.reasonRequired') : null,
@@ -477,11 +477,12 @@ class _UploadDialogState extends State<_UploadDialog> {
                     : context.t('m1.detail.validUntil', {'date': formatDate(expiresOn!)})),
                 trailing: TextButton(
                   onPressed: () async {
+                    // Une pièce qui expire aujourd'hui est refusée par le serveur.
                     final today = DateUtils.dateOnly(DateTime.now());
                     final picked = await showDatePicker(
                       context: context,
                       initialDate: expiresOn ?? today.add(const Duration(days: 365)),
-                      firstDate: today,
+                      firstDate: today.add(const Duration(days: 1)),
                       lastDate: today.add(const Duration(days: 3650)),
                     );
                     if (picked != null) setState(() => expiresOn = picked);
