@@ -27,6 +27,8 @@ import 'package:edudrive_mobile/features/packages/domain/repositories/package_re
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'auth_app.dart' show FakeGoogleIdentity;
+
 /// Faux dépôts en mémoire pour les écrans de M1 : les écrans passent par les vrais cas d'usage.
 
 StudentPackage package({
@@ -479,6 +481,9 @@ class FakeAuth extends Fake implements AuthRepository {
   late MyProfile profile;
   final List<({String first, String last, String email, String phone, String? category})> updates = [];
 
+  /// Preuve d'identité jointe à chaque envoi du profil.
+  final List<({String? password, String? google})> proofs = [];
+
   /// Actions sur mes contacts en attente : « confirm email 123456 »... Le bon code est 123456.
   final List<String> contactActions = [];
 
@@ -524,6 +529,7 @@ class FakeAuth extends Fake implements AuthRepository {
     String? photoPath,
     int version = 1,
     PendingContacts pending = PendingContacts.none,
+    bool hasPassword = true,
   }) =>
       profile = MyProfile(
         id: 'u-1',
@@ -542,6 +548,7 @@ class FakeAuth extends Fake implements AuthRepository {
             : null,
         photoPath: photoPath,
         pending: pending,
+        hasPassword: hasPassword,
       );
 
   @override
@@ -569,7 +576,10 @@ class FakeAuth extends Fake implements AuthRepository {
     required String email,
     required String phone,
     String? licenseCategory,
+    String? currentPassword,
+    String? googleIdToken,
   }) async {
+    proofs.add((password: currentPassword, google: googleIdToken));
     final failure = nextFailure;
     nextFailure = null;
     if (failure != null) throw failure;
@@ -588,6 +598,7 @@ class FakeAuth extends Fake implements AuthRepository {
         ),
         category: licenseCategory ?? profile.student?.licenseCategory ?? 'B',
         photoPath: profile.photoPath,
+        hasPassword: profile.hasPassword,
         version: profile.version + 1);
     return profile;
   }
@@ -953,6 +964,7 @@ class M1Fixture {
   late final auth = FakeAuth()..set(role: role);
   final settings = FakeSettings();
   final privacy = FakePrivacy();
+  final google = FakeGoogleIdentity();
   final authenticator = FakeAuthenticator();
   final biometricPreferences = InMemoryBiometricPreferences();
   late final biometrics = BiometricController(
@@ -976,6 +988,7 @@ class M1Fixture {
     audit: audit,
     picker: device,
     files: device,
+    google: google,
   );
 
   /// Application minimale : portée M1 et routes nommées gardées, comme l'app commune.

@@ -2,6 +2,7 @@ package com.edudrive.users.application.service;
 
 import static com.edudrive.users.application.service.AccountRules.*;
 
+import com.edudrive.security.ApiException;
 import com.edudrive.users.application.service.AccountAudit.Diff;
 import com.edudrive.users.domain.model.*;
 import com.edudrive.users.domain.model.ContactIdentifier.Type;
@@ -109,6 +110,12 @@ public class StaffAdminService {
           var before = get(id).account();
           adminAccounts.check(actor, before.role());
           var wanted = contact(firstName, lastName, email, phone, before);
+          // Sinon un administrateur contournerait le mot de passe exigé par son propre profil.
+          if (actor.equals(id) && contacts.changes(before, wanted))
+            throw new ApiException(
+                ApiException.Kind.CONFLICT,
+                "OWN_CONTACT_IN_PROFILE",
+                "Modifier son propre email ou téléphone depuis son profil.");
           var contact = contacts.apply(actor, before, expectedVersion, wanted);
           var diff =
               new Diff()

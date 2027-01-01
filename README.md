@@ -192,6 +192,7 @@ Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : act
 - **Compte créé par l'école** (élève au guichet, personnel) : il reste en attente. La personne reçoit un lien à usage unique, valable 7 jours (`edudrive.security.code.invitation-ttl`), pour choisir son mot de passe, ce qui active le compte. L'invitation se renvoie depuis la fiche ; le lien précédent ne fonctionne alors plus. Un administrateur ne peut pas activer à la main un compte jamais vérifié.
 - **Email et téléphone donnés ensemble** : l'invitation part par email, le téléphone reste à confirmer.
 - **Changement d'email ou de téléphone** (profil ou secrétariat) : la nouvelle valeur reste en attente jusqu'à la saisie du code envoyé au nouveau contact, par la personne dans son profil ou par le secrétariat au guichet. D'ici là, l'ancien contact sert à la connexion et aux envois. L'ancien email est ensuite prévenu.
+- **Identité redemandée dans le profil** : changer ou retirer un contact exige le mot de passe actuel, avec le même compteur d'essais et le même blocage que la connexion. Un compte ouvert avec Google, sans mot de passe choisi, présente à la place une connexion Google de moins de 5 minutes. Au secrétariat, aucun mot de passe : la pièce d'identité fait foi et l'action est auditée au nom de son auteur. Un membre du personnel change ses propres contacts depuis son profil seulement.
 
 ### Choisir l'envoi des codes
 

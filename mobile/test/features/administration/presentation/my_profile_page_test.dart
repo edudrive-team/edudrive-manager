@@ -34,6 +34,8 @@ void main() {
 
     await tester.enterText(field('Prénom'), ' Salma  Zineb ');
     await tester.enterText(field('Téléphone'), '06 98 76 54 32');
+    await tester.pump();
+    await tester.enterText(field('Mot de passe actuel'), 'Secret123!');
     await choose(tester, 'A – Moto');
     await submit(tester);
     expect(f.auth.updates.single, (first: 'Salma Zineb', last: 'Berrada', email: 'salma@exemple.ma', phone: '06 98 76 54 32', category: 'A'));
@@ -89,6 +91,7 @@ void main() {
     await submit(tester);
     expect(find.textContaining('Numéro marocain attendu'), findsOneWidget);
     await tester.enterText(field('Téléphone'), '');
+    await tester.pump();
     await submit(tester);
     expect(find.text('Email ou téléphone obligatoire.'), findsOneWidget);
     expect(f.auth.updates, isEmpty);

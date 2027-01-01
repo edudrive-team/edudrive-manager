@@ -43,6 +43,10 @@ public class UserEntity {
   @Column(nullable = false)
   private boolean unverified;
 
+  /** Faux : compte ouvert avec Google, sans mot de passe choisi par son titulaire. */
+  @Column(name = "has_password", nullable = false)
+  private boolean hasPassword = true;
+
   /** Laissée à la base à la création (DEFAULT now()), mise à jour à chaque modification. */
   @Column(name = "updated_at", insertable = false)
   private Instant updatedAt;

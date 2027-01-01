@@ -80,6 +80,32 @@ public class LoginAttemptService {
     return true;
   }
 
+  public enum Confirmation {
+    ACCEPTED,
+    REFUSED,
+    LOCKED
+  }
+
+  /**
+   * Mot de passe redemandé à un utilisateur déjà connecté : mêmes essais et même blocage que la
+   * connexion, sans ouvrir de session.
+   */
+  @Transactional
+  public Confirmation confirm(UUID userId, boolean passwordValid) {
+    var user = users.findForUpdate(userId).orElseThrow();
+    if (locked(user)) {
+      audit.reauthenticationFailed(userId, "TEMPORARILY_LOCKED");
+      return Confirmation.LOCKED;
+    }
+    if (!passwordValid) {
+      audit.reauthenticationFailed(userId, "BAD_PASSWORD");
+      return failed(userId) ? Confirmation.LOCKED : Confirmation.REFUSED;
+    }
+    // Admin : seul le second facteur remet le compteur à zéro, comme à la connexion.
+    if (user.role() != UserRole.ADMIN) succeeded(userId);
+    return Confirmation.ACCEPTED;
+  }
+
   /** Connexion complète ou compte activé : le compteur repart de zéro. */
   @Transactional
   public void succeeded(UUID userId) {

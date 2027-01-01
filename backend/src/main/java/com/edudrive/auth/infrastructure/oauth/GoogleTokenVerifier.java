@@ -92,7 +92,9 @@ public class GoogleTokenVerifier implements OAuthTokenVerifier {
             // Booléen, ou texte « true » selon les jetons.
             "true".equals(jwt.getClaimAsString("email_verified")),
             jwt.getClaimAsString("given_name"),
-            jwt.getClaimAsString("family_name")));
+            jwt.getClaimAsString("family_name"),
+            // auth_time n'est pas toujours fourni ; le jeton est émis au moment de la connexion.
+            jwt.hasClaim("auth_time") ? jwt.getClaimAsInstant("auth_time") : jwt.getIssuedAt()));
   }
 
   private static ApiException unavailable(String code, String message) {

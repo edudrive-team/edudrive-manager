@@ -115,6 +115,7 @@ class MyProfileModel {
             ),
       photoPath: optStr(json, 'photoPath'),
       pending: pendingContacts(json),
+      hasPassword: json['hasPassword'] != false,
     );
   }
 }

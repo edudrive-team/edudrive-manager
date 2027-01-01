@@ -4,6 +4,7 @@ import '../../../../core/config/m1_dependencies.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../auth/domain/entities/failure.dart';
 import '../../../auth/domain/entities/my_profile.dart';
+import '../../../auth/domain/usecases/auth_usecases.dart';
 import '../../../auth/presentation/state/auth_form_controller.dart';
 import '../../../auth/presentation/state/biometric_controller.dart';
 import '../../../auth/presentation/widgets/auth_form.dart';
@@ -194,13 +195,19 @@ class _ProfileFormState extends State<_ProfileForm> {
   late final firstName = TextEditingController(text: widget.profile.firstName),
       lastName = TextEditingController(text: widget.profile.lastName),
       email = TextEditingController(text: widget.profile.email),
-      phone = TextEditingController(text: widget.profile.phone);
+      phone = TextEditingController(text: widget.profile.phone),
+      password = TextEditingController();
+
+  /// Sans aucun contact, l'envoi sera refusé : inutile de demander le mot de passe.
+  bool get contactChanged =>
+      (email.text.trim().isNotEmpty || phone.text.trim().isNotEmpty) &&
+      UpdateMyProfile.changesContact(widget.profile, email: email.text, phone: phone.text);
   late String? category = widget.profile.student?.licenseCategory;
 
   @override
   void dispose() {
     controller.dispose();
-    for (final c in [firstName, lastName, email, phone]) {
+    for (final c in [firstName, lastName, email, phone, password]) {
       c.dispose();
     }
     super.dispose();
@@ -217,11 +224,33 @@ class _ProfileFormState extends State<_ProfileForm> {
           email: email.text,
           phone: phone.text,
           licenseCategory: category,
+          currentPassword: password.text,
         ));
     if (!saved) return;
     messenger.showSnackBar(SnackBar(content: Text(done)));
     await widget.reload();
   }
+
+  /// Un téléphone laissé ouvert ne doit pas suffire à détourner le compte.
+  Widget _identityCheck(BuildContext context, bool idle) => Padding(
+        key: const Key('identity-check'),
+        padding: const EdgeInsets.only(top: 12),
+        child: widget.profile.hasPassword
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(context.t('m1.identity.passwordHint')),
+                  const SizedBox(height: 8),
+                  PasswordField(
+                    controller: password,
+                    enabled: idle,
+                    label: context.t('m1.changePassword.current'),
+                    onSubmitted: submit,
+                  ),
+                ],
+              )
+            : Text(context.t('m1.identity.googleHint')),
+      );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -239,6 +268,10 @@ class _ProfileFormState extends State<_ProfileForm> {
                 const SizedBox(height: 12),
                 PhoneField(controller: phone, enabled: idle, saved: p.phone),
                 const ContactChangeHint(),
+                ListenableBuilder(
+                  listenable: Listenable.merge([email, phone]),
+                  builder: (context, _) => contactChanged ? _identityCheck(context, idle) : const SizedBox.shrink(),
+                ),
                 if (student != null) ...[
                   const SizedBox(height: 12),
                   LicenseCategoryField(

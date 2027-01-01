@@ -6,6 +6,7 @@ import '../../features/administration/domain/usecases/administration_usecases.da
 import '../../features/auth/domain/entities/admin_permission.dart';
 import '../../features/auth/domain/entities/user_role.dart';
 import '../../features/auth/domain/repositories/auth_repository.dart';
+import '../../features/auth/domain/repositories/google_identity.dart';
 import '../../features/auth/domain/usecases/auth_usecases.dart';
 import '../../features/auth/presentation/state/biometric_controller.dart';
 import '../../features/auth/presentation/widgets/biometric_widgets.dart';
@@ -33,9 +34,10 @@ class M1Dependencies {
     required PrivacyRepository privacy,
     required this.picker,
     required this.files,
+    GoogleIdentity google = const NoGoogleIdentity(),
   })  : permissions = permissions ?? AdminPermission.defaultsOf(role),
         myProfile = GetMyProfile(auth),
-        updateMyProfile = UpdateMyProfile(auth),
+        updateMyProfile = UpdateMyProfile(auth, google),
         changePassword = ChangePassword(auth),
         verifyMyContact = VerifyMyContact(auth),
         offeredCategories = GetOfferedCategories(auth),

@@ -152,8 +152,13 @@ class ContactVerificationHttpTests extends PostgresTestSupport {
   }
 
   private ResultActions changeMe(UUID me, String email, String phone) throws Exception {
+    return changeMe(me, email, phone, PASSWORD);
+  }
+
+  private ResultActions changeMe(UUID me, String email, String phone, String password) throws Exception {
     var p = person(email, phone);
     p.put("expectedVersion", jdbc.queryForObject("select version from users where id = ?", Long.class, me));
+    if (password != null) p.put("currentPassword", password);
     return as(me, with(put("/api/v1/me"), p));
   }
 
@@ -464,6 +469,81 @@ class ContactVerificationHttpTests extends PostgresTestSupport {
     changeMe(me, "", null).andExpect(jsonPath("$.email").doesNotExist());
     assertThat(sender.emailChanges).hasSize(1);
     login(phone).andExpect(status().isOk());
+  }
+
+  // --- Mot de passe exigé dans le profil ---
+
+  private int failures(UUID id) {
+    return jdbc.queryForObject("select failed_login_attempts from users where id = ?", Integer.class, id);
+  }
+
+  @Test
+  void theProfileAsksForTheCurrentPasswordToChangeOrRemoveAContact() throws Exception {
+    String phone = phone(), next = email();
+    UUID me = activeStudent(email, null);
+    as(me, get("/api/v1/me")).andExpect(jsonPath("$.hasPassword").value(true));
+    for (String change : List.of(next, ""))
+      changeMe(me, change, phone, null)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("PASSWORD_REQUIRED"));
+    changeMe(me, next, null, "Faux1234!")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_PASSWORD"))
+        .andExpect(jsonPath("$.fields.currentPassword").exists());
+    assertThat(sender.sent).isEmpty();
+    assertThat(failures(me)).isEqualTo(1);
+
+    changeMe(me, next, null).andExpect(status().isOk()).andExpect(jsonPath("$.pendingEmail").value(next));
+    assertThat(failures(me)).isZero();
+    // Le reste du profil, et une demande déjà faite, ne redemandent rien.
+    changeMe(me, null, null, null).andExpect(status().isOk());
+    changeMe(me, next, null, null).andExpect(status().isOk());
+    assertThat(actions(me)).containsSubsequence("REAUTHENTICATION_FAILED", "CONTACT_CHANGE_REQUESTED");
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from audit_logs where entity_id = ? and (old_values::text || new_values::text) like '%Faux1234%'",
+                Integer.class, me.toString()))
+        .isZero();
+  }
+
+  @Test
+  void profileAndLoginShareTheSameAttempts() throws Exception {
+    UUID me = activeStudent(email, null);
+    for (int i = 0; i < 2; i++)
+      auth("login", Map.of("identifier", email, "password", "Faux1234!")).andExpect(status().isUnauthorized());
+    for (int i = 0; i < 2; i++)
+      changeMe(me, email(), null, "Faux1234!").andExpect(jsonPath("$.code").value("INVALID_PASSWORD"));
+    changeMe(me, email(), null, "Faux1234!")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("TEMPORARILY_LOCKED"));
+    // Bloqué des deux côtés, même avec le bon mot de passe ; la session ouverte reste utilisable.
+    changeMe(me, email(), null).andExpect(status().isTooManyRequests());
+    login(email).andExpect(status().isUnauthorized());
+    as(me, get("/api/v1/me")).andExpect(status().isOk()).andExpect(jsonPath("$.pendingEmail").doesNotExist());
+    assertThat(actions(me)).contains("ACCOUNT_LOCKED").doesNotContain("CONTACT_CHANGE_REQUESTED");
+  }
+
+  @Test
+  void theDeskNeedsNoPasswordButLeavesATrace() throws Exception {
+    UUID id = activeStudent(email, null);
+    changeStudent(secretary, id, email(), null).andExpect(status().isOk());
+    assertThat(
+            jdbc.queryForList(
+                "select actor_id from audit_logs where entity_id = ? and action = 'CONTACT_CHANGE_REQUESTED'",
+                UUID.class, id.toString()))
+        .containsExactly(secretary);
+  }
+
+  /** L'écran du personnel n'est pas un moyen d'éviter le mot de passe de son propre profil. */
+  @Test
+  void ownContactIsNotChangedFromTheStaffScreen() throws Exception {
+    var p = person(email(), null);
+    p.put("expectedVersion", 0);
+    as(admin, with(put(STAFF + "/" + admin), p))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("OWN_CONTACT_IN_PROFILE"));
+    p.put("email", admin + "@contact.test");
+    as(admin, with(put(STAFF + "/" + admin), p)).andExpect(status().isOk());
   }
 
   @Test

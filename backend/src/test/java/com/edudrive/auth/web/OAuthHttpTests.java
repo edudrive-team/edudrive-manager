@@ -3,16 +3,20 @@ package com.edudrive.auth.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 import com.edudrive.auth.domain.model.OAuthIdentity;
 import com.edudrive.auth.domain.model.OAuthProvider;
+import com.edudrive.auth.support.FakeCodeSender;
 import com.edudrive.auth.support.FakeOAuthTokenVerifier;
 import com.edudrive.booking.support.PostgresTestSupport;
 import com.edudrive.booking.support.TestDatabaseGuard;
 import com.edudrive.users.infrastructure.privacy.AccountDataContributor;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 import org.junit.jupiter.api.*;
@@ -32,7 +36,7 @@ import org.springframework.test.web.servlet.ResultActions;
     properties =
         "spring.datasource.url=${TEST_DB_URL:jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:5432}/edudrive_test}")
 @AutoConfigureMockMvc
-@Import({TestDatabaseGuard.class, FakeOAuthTokenVerifier.Config.class})
+@Import({TestDatabaseGuard.class, FakeOAuthTokenVerifier.Config.class, FakeCodeSender.Config.class})
 class OAuthHttpTests extends PostgresTestSupport {
   private static final String PASSWORD = "Secret123!";
   private static final String HASH = new BCryptPasswordEncoder(4).encode(PASSWORD);
@@ -42,6 +46,7 @@ class OAuthHttpTests extends PostgresTestSupport {
   @Autowired JdbcTemplate jdbc;
   @Autowired FakeOAuthTokenVerifier google;
   @Autowired AccountDataContributor privacy;
+  @Autowired FakeCodeSender sender;
 
   private String email;
   private String subject;
@@ -63,7 +68,8 @@ class OAuthHttpTests extends PostgresTestSupport {
   }
 
   private void allow(String token, String sub, String mail, boolean verified, String first, String last) {
-    google.tokens.put(token, new OAuthIdentity(OAuthProvider.GOOGLE, sub, mail, verified, first, last));
+    google.tokens.put(
+        token, new OAuthIdentity(OAuthProvider.GOOGLE, sub, mail, verified, first, last, Instant.now()));
   }
 
   private UUID user(String role, String status) {
@@ -237,6 +243,105 @@ class OAuthHttpTests extends PostgresTestSupport {
       pool.shutdownNow();
     }
     assertThat(jdbc.queryForObject("select count(*) from users where email = ?", Integer.class, email)).isEqualTo(1);
+  }
+
+  // --- Changement de contact : identité redemandée ---
+
+  private JsonNode me(String bearer) throws Exception {
+    return body(mvc.perform(get("/api/v1/me").header("Authorization", bearer)).andExpect(status().isOk()));
+  }
+
+  private ResultActions changeEmail(String bearer, String newEmail, String proof, String value) throws Exception {
+    var change = new HashMap<String, Object>();
+    change.put("expectedVersion", me(bearer).get("version").asLong());
+    change.put("firstName", "Salma");
+    change.put("lastName", "Berrada");
+    change.put("email", newEmail);
+    if (proof != null) change.put(proof, value);
+    return mvc.perform(
+        put("/api/v1/me")
+            .header("Authorization", bearer)
+            .contentType("application/json")
+            .content(json.writeValueAsString(change)));
+  }
+
+  private void allowAged(String token, String sub, Duration age) {
+    google.tokens.put(
+        token,
+        new OAuthIdentity(OAuthProvider.GOOGLE, sub, email, true, "Salma", "Berrada", Instant.now().minus(age)));
+  }
+
+  @Test
+  void accountWithoutPasswordChangesItsEmailAfterARecentGoogleLogin() throws Exception {
+    JsonNode session = body(login("jeton").andExpect(status().isOk()));
+    UUID id = UUID.fromString(session.at("/user/id").asText());
+    String bearer = "Bearer " + session.get("accessToken").asText(), next = "g-suite-" + subject + "@oauth.test";
+    assertThat(me(bearer).get("hasPassword").asBoolean(true)).isFalse();
+
+    changeEmail(bearer, next, null, null)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("GOOGLE_REAUTH_REQUIRED"));
+    changeEmail(bearer, next, "currentPassword", PASSWORD)
+        .andExpect(jsonPath("$.code").value("GOOGLE_REAUTH_REQUIRED"));
+
+    allowAged("ancien", subject, Duration.ofMinutes(6));
+    allowAged("futur", subject, Duration.ofMinutes(-10));
+    allowAged("autre", "g-autre-" + subject, Duration.ZERO);
+    google.tokens.put(
+        "sans-date", new OAuthIdentity(OAuthProvider.GOOGLE, subject, email, true, "Salma", "Berrada", null));
+    for (String refused : List.of("ancien", "futur", "autre", "sans-date", "inconnu"))
+      changeEmail(bearer, next, "googleIdToken", refused)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("GOOGLE_REAUTH_FAILED"));
+    assertThat(me(bearer).has("pendingEmail") && !me(bearer).get("pendingEmail").isNull()).isFalse();
+    assertThat(audit(id)).filteredOn("REAUTHENTICATION_FAILED"::equals).hasSize(5);
+
+    allowAged("recent", subject, Duration.ofMinutes(4));
+    changeEmail(bearer, next, "googleIdToken", "recent")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.email").value(email))
+        .andExpect(jsonPath("$.pendingEmail").value(next));
+  }
+
+  @Test
+  void temporaryLockAlsoBlocksTheGoogleProof() throws Exception {
+    JsonNode session = body(login("jeton").andExpect(status().isOk()));
+    jdbc.update(
+        "update users set failed_login_attempts = 5, locked_until = now() + interval '10 minutes' where id = ?",
+        UUID.fromString(session.at("/user/id").asText()));
+    changeEmail("Bearer " + session.get("accessToken").asText(), "g-x-" + email, "googleIdToken", "jeton")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("TEMPORARILY_LOCKED"));
+  }
+
+  /** « Mot de passe oublié » donne un vrai mot de passe à un compte Google : c'est lui qui est demandé ensuite. */
+  @Test
+  void onceAPasswordIsChosenGoogleNoLongerReplacesIt() throws Exception {
+    String bearer = "Bearer " + body(login("jeton").andExpect(status().isOk())).get("accessToken").asText();
+    sender.reset();
+    send("password-reset/request", Map.of("identifier", email)).andExpect(status().isAccepted());
+    send("password-reset/confirm", Map.of("identifier", email, "code", sender.last().code(), "newPassword", "Choisi#2027"))
+        .andExpect(status().is2xxSuccessful());
+    assertThat(me(bearer).get("hasPassword").asBoolean()).isTrue();
+    changeEmail(bearer, "g-y-" + email, "googleIdToken", "jeton")
+        .andExpect(jsonPath("$.code").value("PASSWORD_REQUIRED"));
+    changeEmail(bearer, "g-y-" + email, "currentPassword", "Choisi#2027").andExpect(status().isOk());
+  }
+
+  /** Compte à mot de passe, puis lié à Google : le mot de passe reste demandé. Inscription reprise : non. */
+  @Test
+  void linkingGoogleKeepsAnExistingPasswordButATakeoverDoesNot() throws Exception {
+    UUID id = user("STUDENT", "ACTIVE");
+    login("jeton").andExpect(status().isOk());
+    assertThat(hasPassword(id)).isTrue();
+    jdbc.update("delete from oauth_identities where user_id = ?", id);
+    jdbc.update("update users set status = 'PENDING' where id = ?", id);
+    login("jeton").andExpect(status().isOk());
+    assertThat(hasPassword(id)).isFalse();
+  }
+
+  private boolean hasPassword(UUID id) {
+    return jdbc.queryForObject("select has_password from users where id = ?", Boolean.class, id);
   }
 
   @Test

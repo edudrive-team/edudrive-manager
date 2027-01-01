@@ -131,6 +131,17 @@ public class ContactService {
     return saved;
   }
 
+  /** Vrai si cette modification demande un nouveau contact ou en retire un. */
+  boolean changes(UserAccount before, ContactChange wanted) {
+    ContactState state = pending.of(before.id());
+    for (Type type : Type.values()) {
+      String value = value(wanted, type);
+      if (!Objects.equals(value, value(before, type))
+          && (value == null || !value.equals(state.pending(type)))) return true;
+    }
+    return false;
+  }
+
   /** Compte jamais activé : un seul contact, qui reçoit l'invitation ; l'autre attend. */
   private static ContactChange invitable(ContactChange wanted) {
     return wanted.email() == null

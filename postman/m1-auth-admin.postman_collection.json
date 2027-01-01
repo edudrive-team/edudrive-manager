@@ -3336,7 +3336,7 @@
                 "me"
               ]
             },
-            "description": "Envoyer d'abord « Mon profil (élève) ». email, phone ou licenseCategory absent : inchangé ; email ou phone vide : retiré. Un nouveau contact reste en attente (pendingEmail, pendingPhone) jusqu'au code. Catégorie verrouillée après une leçon confirmée (409 LICENSE_CATEGORY_LOCKED).",
+            "description": "Envoyer d'abord « Mon profil (élève) ». email, phone ou licenseCategory absent : inchangé ; email ou phone vide : retiré. Un nouveau contact reste en attente (pendingEmail, pendingPhone) jusqu'au code. Catégorie verrouillée après une leçon confirmée (409 LICENSE_CATEGORY_LOCKED). Changer ou retirer un contact exige currentPassword (400 PASSWORD_REQUIRED ou INVALID_PASSWORD, 429 TEMPORARILY_LOCKED) ou, pour un compte Google sans mot de passe (hasPassword faux), googleIdToken de moins de 5 minutes (400 GOOGLE_REAUTH_REQUIRED ou GOOGLE_REAUTH_FAILED).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"expectedVersion\": {{meVersion}},\n  \"firstName\": \"Salma\",\n  \"lastName\": \"Berrada\",\n  \"phone\": \"0611111111\",\n  \"licenseCategory\": \"B\"\n}",

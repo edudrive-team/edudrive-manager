@@ -198,9 +198,24 @@ class GetMyProfile {
 }
 
 class UpdateMyProfile {
-  const UpdateMyProfile(this._repository);
+  const UpdateMyProfile(this._repository, [this._google = const NoGoogleIdentity()]);
   final AuthRepository _repository;
+  final GoogleIdentity _google;
 
+  /// Vrai si l'email ou le téléphone change ou disparaît : le serveur redemande alors l'identité.
+  /// Un contact déjà en attente n'est pas une nouvelle demande.
+  static bool changesContact(MyProfile current, {required String email, required String phone}) =>
+      _changed(email, current.email, current.pending.email, normalizeEmail) ||
+      _changed(phone, current.phone, current.pending.phone, normalizeMoroccanPhone);
+
+  static bool _changed(String typed, String? saved, String? pending, String? Function(String) normalize) {
+    final raw = typed.trim(), value = normalize(raw) ?? raw;
+    if (raw == (saved ?? '') || value == saved) return false;
+    return value.isEmpty || value != pending;
+  }
+
+  /// [currentPassword] : seulement si [changesContact]. Un compte sans mot de passe se reconnecte avec
+  /// Google, une fois la saisie contrôlée.
   Future<MyProfile> call(
     MyProfile current, {
     required String firstName,
@@ -208,16 +223,29 @@ class UpdateMyProfile {
     required String email,
     required String phone,
     String? licenseCategory,
-  }) {
+    String? currentPassword,
+  }) async {
     requireContact(email.trim(), phone.trim(), savedEmail: current.email, savedPhone: current.phone);
+    final first = requirePersonName(firstName, 'firstName'), last = requirePersonName(lastName, 'lastName');
+    final sensitive = changesContact(current, email: email, phone: phone);
     return _repository.updateMyProfile(
       expectedVersion: current.version,
-      firstName: requirePersonName(firstName, 'firstName'),
-      lastName: requirePersonName(lastName, 'lastName'),
+      firstName: first,
+      lastName: last,
       email: email.trim(),
       phone: phone.trim(),
       licenseCategory: licenseCategory == current.student?.licenseCategory ? null : licenseCategory,
+      currentPassword: sensitive && current.hasPassword ? currentPassword : null,
+      googleIdToken: sensitive && !current.hasPassword ? await _googleProof() : null,
     );
+  }
+
+  Future<String> _googleProof() async {
+    if (!_google.isAvailable) {
+      throw const DomainFailure(code: 'GOOGLE_REAUTH_UNAVAILABLE', message: 'Google indisponible sur cet appareil.');
+    }
+    return await _google.idToken() ??
+        (throw const DomainFailure(code: 'GOOGLE_CANCELLED', message: 'Connexion avec Google annulée.'));
   }
 }
 

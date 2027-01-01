@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'features/administration/presentation/contact_verification_test.dart' show withStudent;
 import 'support/auth_app.dart';
+import 'support/m1_fakes.dart';
 import 'support/m1_pages.dart';
 
 /// Écrans de M1 sur un petit téléphone, texte à 200 % (cahier §3.5.9) : rien ne déborde, rien n'est
@@ -87,6 +88,22 @@ void main() {
   }
 
   for (final language in ['fr', 'en', 'ar']) {
+    testWidgets('profil : identité redemandée ($language)', (tester) async {
+      onPhone(tester);
+      large(tester);
+      for (final hasPassword in [true, false]) {
+        final f = M1Fixture()..auth.set(hasPassword: hasPassword);
+        await tester.pumpWidget(KeyedSubtree(key: UniqueKey(), child: f.app('/profile', locale: Locale(language))));
+        await tester.pumpAndSettle();
+        final email = find.widgetWithText(TextFormField, 'salma@exemple.ma');
+        await tester.ensureVisible(email);
+        await tester.enterText(email, 'autre@exemple.ma');
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('identity-check')), findsOneWidget);
+        await expectNothingCut(tester);
+      }
+    });
+
     testWidgets('invitation, contacts en attente et saisie du code ($language)', (tester) async {
       onPhone(tester);
       large(tester);

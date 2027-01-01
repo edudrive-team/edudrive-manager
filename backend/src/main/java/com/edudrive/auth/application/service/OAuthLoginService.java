@@ -144,6 +144,7 @@ public class OAuthLoginService {
                 name(identity.familyName(), DEFAULT_LAST_NAME),
                 students.defaultCategory()),
             UserStatus.ACTIVE);
+    users.forgetPassword(created.id());
     audit.registered(created.id());
     link(identity, created.id());
     return created.id();
@@ -161,6 +162,7 @@ public class OAuthLoginService {
         unknownPasswordHash,
         invited ? pending.firstName() : name(identity.givenName(), pending.firstName()),
         invited ? pending.lastName() : name(identity.familyName(), pending.lastName()));
+    users.forgetPassword(pending.id());
     users.activate(pending.id());
     audit.activated(pending.id());
   }

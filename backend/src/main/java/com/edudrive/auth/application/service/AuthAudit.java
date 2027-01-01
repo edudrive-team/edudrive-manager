@@ -44,6 +44,11 @@ public class AuthAudit {
     record(null, "LOGIN_FAILED", userId, Map.of("reason", reason));
   }
 
+  /** Identité redemandée à un utilisateur connecté. Auteur vide : c'est justement lui qui n'est pas prouvé. */
+  void reauthenticationFailed(UUID userId, String reason) {
+    record(null, "REAUTHENTICATION_FAILED", userId, Map.of("reason", reason));
+  }
+
   void accountLocked(UUID userId, int attempts, Instant until) {
     record(
         null,

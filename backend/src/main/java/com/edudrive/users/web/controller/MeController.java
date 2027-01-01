@@ -7,6 +7,7 @@ import com.edudrive.users.application.service.ProfileService;
 import com.edudrive.users.application.service.ProfileService.MyProfile;
 import com.edudrive.users.application.service.ProfileService.ProfileChange;
 import com.edudrive.users.domain.model.ContactIdentifier;
+import com.edudrive.users.domain.port.Reauthentication.Proof;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -38,7 +39,9 @@ public class MeController {
           "Modifier mon nom, mes contacts et, avant toute leçon confirmée, ma catégorie visée",
       description =
           "Un nouvel email ou téléphone reste en attente (pendingEmail, pendingPhone) jusqu'à la saisie"
-              + " du code qui lui est envoyé ; l'ancien sert d'ici là.")
+              + " du code qui lui est envoyé ; l'ancien sert d'ici là. Changer ou retirer un contact exige"
+              + " currentPassword (mêmes essais que la connexion) ou, si hasPassword est faux, googleIdToken"
+              + " issu d'une connexion Google de moins de 5 minutes.")
   public MeView update(
       @AuthenticationPrincipal AuthenticatedUser me, @Valid @RequestBody UpdateMeInput in) {
     return view(
@@ -50,7 +53,8 @@ public class MeController {
                 in.lastName(),
                 in.email(),
                 in.phone(),
-                in.licenseCategory())));
+                in.licenseCategory(),
+                new Proof(in.currentPassword(), in.googleIdToken()))));
   }
 
   @PostMapping("/contacts/{type}/code")
@@ -88,6 +92,7 @@ public class MeController {
         a.phone(),
         p.contacts().pendingEmail(),
         p.contacts().pendingPhone(),
+        p.hasPassword(),
         a.version(),
         p.student()
             .map(

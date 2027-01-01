@@ -494,6 +494,7 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     change.put("expectedVersion", profile.get("version").asLong());
     change.put("firstName", "Yasmine");
     change.put("lastName", tag);
+    change.put("currentPassword", PASSWORD);
     change.put("phone", phone);
     change.put("licenseCategory", category);
     return change;

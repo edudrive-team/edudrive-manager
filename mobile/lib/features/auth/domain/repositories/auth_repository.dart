@@ -55,7 +55,8 @@ abstract interface class AuthRepository {
 
   Future<MyProfile> myProfile();
 
-  /// [email] ou [phone] vide : retiré ; nouveau : en attente de confirmation. [licenseCategory] null : inchangée (et toujours pour le personnel).
+  /// [email] ou [phone] vide : retiré ; nouveau : en attente de confirmation. [licenseCategory] null : inchangée
+  /// (et toujours pour le personnel). Changer un contact exige [currentPassword] ou [googleIdToken].
   Future<MyProfile> updateMyProfile({
     required int expectedVersion,
     required String firstName,
@@ -63,6 +64,8 @@ abstract interface class AuthRepository {
     required String email,
     required String phone,
     String? licenseCategory,
+    String? currentPassword,
+    String? googleIdToken,
   });
 
   /// Code envoyé au contact en attente, à saisir avec [confirmContact].

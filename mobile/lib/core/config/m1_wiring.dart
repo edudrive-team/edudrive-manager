@@ -132,6 +132,7 @@ class M1Wiring {
       privacy: PrivacyRepositoryImpl(PrivacyRemoteDataSource(authorized)),
       picker: NativeDocumentPicker(),
       files: NativeDocumentFiles(),
+      google: _google,
     );
   }
 

@@ -27,6 +27,12 @@ public interface UserAccounts {
   /** Vrai si l'école a envoyé une invitation pour ce compte. */
   boolean invited(UUID id);
 
+  /** Faux si le titulaire se connecte avec Google et n'a jamais choisi de mot de passe. */
+  boolean hasPassword(UUID id);
+
+  /** Le mot de passe enregistré n'est connu de personne ; {@link #updatePassword} en définit un vrai. */
+  void forgetPassword(UUID id);
+
   /** PENDING vers ACTIVE uniquement ; le contact est désormais confirmé. */
   void activate(UUID id);
 

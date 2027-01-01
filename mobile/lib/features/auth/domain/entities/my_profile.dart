@@ -14,6 +14,7 @@ class MyProfile {
     required this.student,
     required this.photoPath,
     this.pending = PendingContacts.none,
+    this.hasPassword = true,
   });
 
   final String id;
@@ -34,6 +35,9 @@ class MyProfile {
 
   /// Email ou téléphone à confirmer.
   final PendingContacts pending;
+
+  /// Faux pour un compte ouvert avec Google dont le titulaire n'a pas choisi de mot de passe.
+  final bool hasPassword;
 }
 
 class StudentInfo {

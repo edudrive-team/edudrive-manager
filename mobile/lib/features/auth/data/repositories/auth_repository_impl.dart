@@ -122,6 +122,8 @@ class AuthRepositoryImpl implements AuthRepository {
     required String email,
     required String phone,
     String? licenseCategory,
+    String? currentPassword,
+    String? googleIdToken,
   }) =>
       _remote.updateMyProfile({
         'expectedVersion': expectedVersion,
@@ -130,6 +132,8 @@ class AuthRepositoryImpl implements AuthRepository {
         'email': email,
         'phone': phone,
         'licenseCategory': ?licenseCategory,
+        'currentPassword': ?currentPassword,
+        'googleIdToken': ?googleIdToken,
       });
 
   @override

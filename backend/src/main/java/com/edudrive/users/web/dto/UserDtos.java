@@ -63,7 +63,15 @@ public final class UserDtos {
       @NotBlank @Size(max = 100) String lastName,
       @Size(max = 255) String email,
       @Size(max = 30) String phone,
-      @Size(min = 1, max = 30) String licenseCategory) {}
+      @Size(min = 1, max = 30) String licenseCategory,
+      @Size(max = 200) String currentPassword,
+      @Size(max = 10_000) String googleIdToken) {
+    /** Aucun secret dans un journal. */
+    @Override
+    public String toString() {
+      return "UpdateMeInput[expectedVersion=" + expectedVersion + "]";
+    }
+  }
 
   /** pendingEmail, pendingPhone : à confirmer, sans effet d'ici là. invitedAt : dernière invitation. */
   public record StudentView(
@@ -131,6 +139,7 @@ public final class UserDtos {
       String phone,
       String pendingEmail,
       String pendingPhone,
+      boolean hasPassword,
       long version,
       StudentPart student,
       String photoPath) {

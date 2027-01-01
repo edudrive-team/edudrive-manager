@@ -137,6 +137,8 @@ void main() {
     final f = M1Fixture();
     await open(tester, f, '/profile');
     await tester.enterText(field('Email'), 'salma.b@exemple.ma');
+    await tester.pump();
+    await tester.enterText(field('Mot de passe actuel'), 'Secret123!');
     await submit(tester);
     expect(f.auth.updates.single.email, 'salma.b@exemple.ma');
     expect(find.text('Nouvel email à confirmer'), findsOneWidget);
@@ -150,6 +152,68 @@ void main() {
     expect(find.byKey(const Key('pending-contacts')), findsNothing);
     expect(find.text('salma.b@exemple.ma'), findsOneWidget);
     expect(find.text('salma@exemple.ma'), findsNothing);
+  });
+
+  testWidgets('profil : mot de passe demandé seulement si un contact change', (tester) async {
+    final f = M1Fixture();
+    await open(tester, f, '/profile');
+    final check = find.byKey(const Key('identity-check'));
+    expect(check, findsNothing);
+    await tester.enterText(field('Nom'), 'Alaoui');
+    await tester.enterText(field('Téléphone'), '06 12 34 56 78');
+    await tester.pump();
+    expect(check, findsNothing, reason: 'même numéro, écrit autrement');
+
+    await tester.enterText(field('Téléphone'), '0698765432');
+    await tester.pump();
+    await submit(tester);
+    expect(f.auth.proofs, isEmpty, reason: 'mot de passe obligatoire');
+
+    for (final (code, message) in [
+      ('INVALID_PASSWORD', 'Mot de passe actuel incorrect.'),
+      ('TEMPORARILY_LOCKED', 'Trop d’échecs : réessayez plus tard.'),
+    ]) {
+      f.auth.nextFailure = DomainFailure(code: code, message: 'x', statusCode: 400);
+      await tester.enterText(field('Mot de passe actuel'), 'Faux1234!');
+      await submit(tester);
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('0698765432'), findsOneWidget, reason: 'saisie conservée');
+    }
+
+    await tester.enterText(field('Mot de passe actuel'), 'Secret123!');
+    await submit(tester);
+    expect(f.auth.proofs.last, (password: 'Secret123!', google: null));
+    expect(find.text('Nouveau téléphone à confirmer'), findsOneWidget);
+    expect(check, findsNothing);
+    await submit(tester);
+    expect(f.auth.proofs.last, (password: null, google: null), reason: 'plus rien de sensible');
+  });
+
+  testWidgets('profil sans mot de passe : reconnexion Google à la place', (tester) async {
+    final f = M1Fixture()..auth.set(hasPassword: false);
+    await open(tester, f, '/profile');
+    await tester.enterText(field('Email'), 'nouveau@exemple.ma');
+    await tester.pump();
+    expect(find.textContaining('Google vous demandera'), findsOneWidget);
+    expect(field('Mot de passe actuel'), findsNothing);
+
+    f.google.token = null;
+    await submit(tester);
+    expect(find.text('Connexion avec Google annulée.'), findsOneWidget);
+    f.google.isAvailable = false;
+    await submit(tester);
+    expect(find.textContaining('Mot de passe oublié'), findsOneWidget);
+    expect(f.auth.proofs, isEmpty);
+
+    f.google
+      ..isAvailable = true
+      ..token = 'jeton-recent';
+    f.auth.nextFailure = const DomainFailure(code: 'GOOGLE_REAUTH_FAILED', message: 'x', statusCode: 400);
+    await submit(tester);
+    expect(find.textContaining('compte Google lié à ce profil'), findsOneWidget);
+    await submit(tester);
+    expect(f.auth.proofs.last, (password: null, google: 'jeton-recent'));
+    expect(find.text('Nouvel email à confirmer'), findsOneWidget);
   });
 
   testWidgets('profil : changement annulé', (tester) async {

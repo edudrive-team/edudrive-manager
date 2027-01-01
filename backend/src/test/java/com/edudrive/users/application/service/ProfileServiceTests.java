@@ -26,12 +26,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 class ProfileServiceTests {
   private static final UUID ME = UUID.randomUUID();
+  private static final Reauthentication.Proof PROOF = new Reauthentication.Proof("secret", null);
 
   private final UserAccounts users = mock(UserAccounts.class);
   private final StudentProfiles profiles = mock(StudentProfiles.class);
   private final AccountDirectory directory = mock(AccountDirectory.class);
   private final PendingContacts pending = mock(PendingContacts.class);
   private final AccountVerification verification = mock(AccountVerification.class);
+  private final Reauthentication identity = mock(Reauthentication.class);
   private final ConfirmedLessons lessons = mock(ConfirmedLessons.class);
   private final AuditTrail trail = mock(AuditTrail.class);
   private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
@@ -41,6 +43,7 @@ class ProfileServiceTests {
           profiles,
           new ContactService(
               users, directory, pending, verification, new AccountAudit(trail), Clock.systemUTC(), transactions),
+          identity,
           lessons,
           new AccountAudit(trail),
           mock(ProfilePhotos.class),
@@ -66,7 +69,7 @@ class ProfileServiceTests {
   }
 
   private static ProfileChange change(String phone, String category) {
-    return new ProfileChange(3, "Salma", "Berrada", null, phone, category);
+    return new ProfileChange(3, "Salma", "Berrada", null, phone, category, PROOF);
   }
 
   private void assertRefused(ProfileChange change, ApiException.Kind kind, String code) {
@@ -83,7 +86,8 @@ class ProfileServiceTests {
 
   @Test
   void savesEverythingAndAuditsOldAndNewValues() {
-    service.update(ME, new ProfileChange(3, " Salma ", "Alaoui", null, "06 98 76 54 32", "A"));
+    service.update(ME, new ProfileChange(3, " Salma ", "Alaoui", null, "06 98 76 54 32", "A", PROOF));
+    verify(identity).require(any(), eq(PROOF));
 
     verify(directory)
         .updateContact(
@@ -110,6 +114,31 @@ class ProfileServiceTests {
             ME, 3, new ContactChange("Salma", "Berrada", "salma@profil.test", "+212612345678"));
     verify(profiles, never()).save(any(), any());
     verify(trail, never()).record(any());
+  }
+
+  @Test
+  void identityIsAskedOnlyToChangeOrRemoveAContact() {
+    when(pending.of(ME)).thenReturn(new ContactState(null, "+212698765432", null, false));
+    // Nom, catégorie, même numéro écrit autrement, ou numéro déjà en attente : rien de sensible.
+    service.update(ME, change(null, "A"));
+    service.update(ME, change("06 12 34 56 78", null));
+    service.update(ME, change("0698765432", null));
+    verifyNoInteractions(identity);
+    service.update(ME, change("", null));
+    verify(identity).require(any(), eq(PROOF));
+  }
+
+  @Test
+  void refusedIdentityChangesNothingAndBadInputCostsNoAttempt() {
+    assertRefused(change("12", null), ApiException.Kind.INVALID, "INVALID_PHONE");
+    assertRefused(
+        new ProfileChange(2, "Salma", "Berrada", null, "0698765432", null, PROOF),
+        ApiException.Kind.CONFLICT,
+        "STALE_VERSION");
+    verifyNoInteractions(identity);
+    doThrow(new ApiException(ApiException.Kind.INVALID, "INVALID_PASSWORD", "x")).when(identity).require(any(), any());
+    assertRefused(change("0698765432", "A"), ApiException.Kind.INVALID, "INVALID_PASSWORD");
+    verify(directory, never()).updateContact(any(), anyLong(), any());
   }
 
   @Test
