@@ -246,7 +246,7 @@ const m1StringsFr = <String, String>{
   'm1.create.hide': 'Masquer',
   'm1.create.submit': 'Inscrire l’élève',
   'm1.create.required': 'Champ obligatoire.',
-  'm1.create.invalidEmail': 'Adresse email invalide (exemple : prenom@gmail.com).',
+  'm1.create.invalidEmail': 'Adresse email invalide (exemple : prenom.nom@exemple.com).',
   'm1.create.done': '{name} est inscrit(e) : invitation envoyée.',
 
   // ---- Journal d'audit ----
@@ -466,7 +466,8 @@ const m1StringsFr = <String, String>{
   'm1.meeting.ok': 'Valider',
 
   // ---- Validation des formulaires ----
-  'm1.error.invalidName': '2 à 50 lettres, avec au besoin une espace, un tiret ou une apostrophe.',
+  'm1.error.invalidFirstName': 'Prénom invalide : lettres uniquement.',
+  'm1.error.invalidLastName': 'Nom invalide : lettres uniquement.',
   'm1.error.referent': 'Le référent doit être un moniteur actif qui enseigne cette catégorie.',
   'm1.error.extension': 'Nouvelle date refusée : après l’expiration actuelle, pas dans le passé, 3 ans au maximum.',
   'm1.error.startDate': 'Le forfait commence entre aujourd’hui et dans un an.',
@@ -757,7 +758,7 @@ const m1StringsEn = <String, String>{
   'm1.create.hide': 'Hide',
   'm1.create.submit': 'Register the student',
   'm1.create.required': 'Required field.',
-  'm1.create.invalidEmail': 'Invalid email address (example: name@gmail.com).',
+  'm1.create.invalidEmail': 'Invalid email address (example: prenom.nom@exemple.com).',
   'm1.create.done': '{name} is registered: invitation sent.',
   'm1.audit.module': 'Module',
   'm1.audit.action': 'Action',
@@ -966,7 +967,8 @@ const m1StringsEn = <String, String>{
   'm1.meeting.ok': 'OK',
 
   // ---- Validation des formulaires ----
-  'm1.error.invalidName': '2 to 50 letters, with a space, hyphen or apostrophe between letters if needed.',
+  'm1.error.invalidFirstName': 'Invalid first name: letters only.',
+  'm1.error.invalidLastName': 'Invalid last name: letters only.',
   'm1.error.referent': 'The instructor in charge must be active and teach this category.',
   'm1.error.extension': 'New date refused: after the current expiry, not in the past, 3 years at most.',
   'm1.error.startDate': 'The package must start between today and one year from now.',
@@ -1256,7 +1258,7 @@ const m1StringsAr = <String, String>{
   'm1.create.hide': 'إخفاء',
   'm1.create.submit': 'تسجيل المتعلم',
   'm1.create.required': 'حقل إلزامي.',
-  'm1.create.invalidEmail': 'بريد إلكتروني غير صالح (مثال: name@gmail.com).',
+  'm1.create.invalidEmail': 'بريد إلكتروني غير صالح (مثال: prenom.nom@exemple.com).',
   'm1.create.done': 'تم تسجيل {name}: أُرسلت الدعوة.',
   'm1.audit.module': 'الوحدة',
   'm1.audit.action': 'الإجراء',
@@ -1462,7 +1464,8 @@ const m1StringsAr = <String, String>{
   'm1.meeting.ok': 'تأكيد',
 
   // ---- Validation des formulaires ----
-  'm1.error.invalidName': 'من حرفين إلى 50 حرفًا، مع مسافة أو شرطة أو فاصلة عليا بين الحروف عند الحاجة.',
+  'm1.error.invalidFirstName': 'الاسم الشخصي غير صالح: حروف فقط.',
+  'm1.error.invalidLastName': 'اسم العائلة غير صالح: حروف فقط.',
   'm1.error.referent': 'يجب أن يكون المدرب المرجعي نشطًا ويدرّس هذا الصنف.',
   'm1.error.extension': 'تم رفض التاريخ الجديد: بعد تاريخ الانتهاء الحالي، وليس في الماضي، و3 سنوات كحد أقصى.',
   'm1.error.startDate': 'يجب أن تبدأ الباقة بين اليوم وسنة من الآن.',

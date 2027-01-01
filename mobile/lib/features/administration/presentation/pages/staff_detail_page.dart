@@ -131,8 +131,18 @@ class _StaffFormState extends State<_StaffForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                NameField(controller: firstName, label: context.t('m1.create.firstName'), enabled: idle),
-                NameField(controller: lastName, label: context.t('m1.create.lastName'), enabled: idle),
+                NameField(
+                  name: PersonName.first,
+                  controller: firstName,
+                  enabled: idle,
+                  errorText: PersonName.first.refusal(context, controller.failure),
+                ),
+                NameField(
+                  name: PersonName.last,
+                  controller: lastName,
+                  enabled: idle,
+                  errorText: PersonName.last.refusal(context, controller.failure),
+                ),
                 EmailField(controller: email, enabled: idle, saved: saved.email),
                 const SizedBox(height: 12),
                 PhoneField(controller: phone, enabled: idle, saved: saved.phone),

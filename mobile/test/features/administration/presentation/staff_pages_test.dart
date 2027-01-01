@@ -1,3 +1,4 @@
+import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -65,11 +66,29 @@ void main() {
     await tester.enterText(field('Email'), 'hicham@exemple');
     await tester.enterText(field('Téléphone'), '0812345678');
     await submit(tester);
-    expect(find.textContaining('2 à 50 lettres'), findsNWidgets(2));
+    expect(find.descendant(of: field('Prénom'), matching: find.text('Prénom invalide : lettres uniquement.')), findsOneWidget);
+    expect(find.descendant(of: field('Nom'), matching: find.text('Nom invalide : lettres uniquement.')), findsOneWidget);
     expect(find.textContaining('Adresse email invalide'), findsOneWidget);
     expect(find.textContaining('Numéro marocain attendu'), findsOneWidget);
     expect(f.accounts.createdStaff, isEmpty);
   });
+
+  for (final (apiField, label, message) in [
+    ('firstName', 'Prénom', 'Prénom invalide : lettres uniquement.'),
+    ('lastName', 'Nom', 'Nom invalide : lettres uniquement.'),
+  ]) {
+    testWidgets('INVALID_NAME du serveur sur $apiField : message sous ce champ seulement', (tester) async {
+      final f = staffFixture();
+      await open(tester, f, '/admin/staff/i-1');
+      f.accounts.nextFailure = DomainFailure(
+          code: 'INVALID_NAME', message: 'refus serveur', statusCode: 400, fields: {apiField: 'refus serveur'});
+      await submit(tester);
+      expect(find.descendant(of: field(label), matching: find.text(message)), findsOneWidget);
+      expect(find.textContaining('lettres uniquement'), findsOneWidget);
+      expect(find.byKey(const Key('auth-error')), findsNothing);
+      expect(find.text('refus serveur'), findsNothing);
+    });
+  }
 
   testWidgets('une secrétaire n’a pas de catégories', (tester) async {
     await open(tester, staffFixture(), '/admin/staff/new');

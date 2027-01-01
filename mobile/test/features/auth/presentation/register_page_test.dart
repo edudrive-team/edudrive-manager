@@ -97,7 +97,7 @@ void main() {
     expect(find.text('Champ obligatoire.'), findsOneWidget);
     await tester.enterText(field('Email'), 'anas@gmail');
     await submit(tester);
-    expect(find.textContaining('Adresse email invalide'), findsOneWidget);
+    expect(find.text('Adresse email invalide (exemple : prenom.nom@exemple.com).'), findsOneWidget);
     expect(f.requests, isEmpty);
 
     await chooseContact(tester, 'Téléphone');
@@ -115,13 +115,35 @@ void main() {
     await tester.enterText(field('Prénom'), 'Anas2');
     await tester.enterText(field('Nom'), '@@');
     await submit(tester);
-    expect(find.textContaining('2 à 50 lettres'), findsNWidgets(2));
+    expect(find.descendant(of: field('Prénom'), matching: find.text('Prénom invalide : lettres uniquement.')), findsOneWidget);
+    expect(find.descendant(of: field('Nom'), matching: find.text('Nom invalide : lettres uniquement.')), findsOneWidget);
     expect(f.requests, isEmpty);
     await tester.enterText(field('Prénom'), ' محمد ');
     await tester.enterText(field('Nom'), 'Aït-Ben   Haddou');
     await submit(tester);
     expect((f.lastBody['firstName'], f.lastBody['lastName']), ('محمد', 'Aït-Ben Haddou'));
   });
+
+  for (final (apiField, label, message) in [
+    ('firstName', 'Prénom', 'Prénom invalide : lettres uniquement.'),
+    ('lastName', 'Nom', 'Nom invalide : lettres uniquement.'),
+  ]) {
+    testWidgets('INVALID_NAME du serveur sur $apiField : message sous ce champ seulement', (tester) async {
+      final f = await open(tester);
+      f.replies['register'] = (_) => jsonResponse(400, {
+            'code': 'INVALID_NAME',
+            'message': 'refus serveur',
+            'fields': {apiField: 'refus serveur'},
+          });
+      await choose(tester, 'A – Moto');
+      await tester.enterText(field('Mot de passe'), 'Conduite#2026');
+      await submit(tester);
+      expect(find.descendant(of: field(label), matching: find.text(message)), findsOneWidget);
+      expect(find.textContaining('lettres uniquement'), findsOneWidget);
+      expect(find.byKey(const Key('auth-error')), findsNothing);
+      expect(find.text('refus serveur'), findsNothing);
+    });
+  }
 
   testWidgets('catégories du serveur : choix obligatoire, libellé du serveur sans traduction', (tester) async {
     final f = await open(tester);

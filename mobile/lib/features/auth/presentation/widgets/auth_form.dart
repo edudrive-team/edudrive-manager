@@ -6,6 +6,7 @@ import '../../domain/entities/failure.dart';
 import '../../domain/usecases/auth_usecases.dart' show brokenPasswordRules;
 import '../state/auth_form_controller.dart';
 import 'm1_widgets.dart';
+import 'person_fields.dart';
 
 export 'person_fields.dart';
 
@@ -156,6 +157,8 @@ class OneTimeCodeField extends StatelessWidget {
 }
 
 /// Refus en cours (lu par les lecteurs d'écran), puis bouton d'envoi.
+///
+/// Un nom ou prénom refusé n'est pas répété ici : [NameField] l'affiche sous le champ.
 class AuthSubmit extends StatelessWidget {
   const AuthSubmit({
     super.key,
@@ -170,11 +173,14 @@ class AuthSubmit extends StatelessWidget {
   final VoidCallback onPressed;
   final bool enabled;
 
+  bool _underField(BuildContext context) =>
+      PersonName.values.any((name) => name.refusal(context, controller.failure) != null);
+
   @override
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (controller.failure != null)
+          if (controller.failure != null && !_underField(context))
             Padding(
               padding: const EdgeInsets.only(top: 16),
               child: Semantics(

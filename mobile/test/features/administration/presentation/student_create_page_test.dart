@@ -101,7 +101,7 @@ void main() {
     await tester.pumpAndSettle();
     await send(tester);
     expect(f.accounts.created, isEmpty);
-    expect(find.textContaining('2 à 50 lettres'), findsOneWidget);
+    expect(find.descendant(of: field('Prénom'), matching: find.text('Prénom invalide : lettres uniquement.')), findsOneWidget);
     expect(find.textContaining('Numéro marocain attendu'), findsOneWidget);
   });
 
@@ -114,7 +114,7 @@ void main() {
     await tester.pumpAndSettle();
     await fill(tester);
     await send(tester);
-    expect(find.descendant(of: field('Nom'), matching: find.textContaining('2 à 50 lettres')), findsOneWidget);
+    expect(find.descendant(of: field('Nom'), matching: find.text('Nom invalide : lettres uniquement.')), findsOneWidget);
     expect(find.text('refus serveur'), findsNothing);
   });
 

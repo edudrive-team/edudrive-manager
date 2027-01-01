@@ -94,14 +94,14 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                 Text(context.t('m1.create.intro')),
                 const SizedBox(height: 16),
                 NameField(
+                  name: PersonName.first,
                   controller: firstName,
-                  label: context.t('m1.create.firstName'),
                   enabled: !c.busy,
                   errorText: refusal('firstName'),
                 ),
                 NameField(
+                  name: PersonName.last,
                   controller: lastName,
-                  label: context.t('m1.create.lastName'),
                   enabled: !c.busy,
                   errorText: refusal('lastName'),
                 ),

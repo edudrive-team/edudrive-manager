@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../domain/entities/failure.dart';
 import '../../domain/entities/person_rules.dart';
 import 'm1_widgets.dart';
 
@@ -14,9 +15,22 @@ String? Function(String?) emailValidator(BuildContext context, {bool required = 
 String? Function(String?) phoneValidator(BuildContext context, {bool required = false, String? saved}) =>
     _contact(context, required, saved, normalizeMoroccanPhone, 'm1.error.invalidPhone');
 
-String? Function(String?) nameValidator(BuildContext context) => (value) {
+/// Prénom ou nom : champ de l'API, libellé et message de refus.
+enum PersonName {
+  first('firstName', 'm1.create.firstName', 'm1.error.invalidFirstName'),
+  last('lastName', 'm1.create.lastName', 'm1.error.invalidLastName');
+
+  const PersonName(this.apiField, this.labelKey, this.errorKey);
+  final String apiField, labelKey, errorKey;
+
+  /// Message à afficher sous ce champ si le serveur l'a refusé, sinon null.
+  String? refusal(BuildContext context, DomainFailure? failure) =>
+      failure?.code == 'INVALID_NAME' && failure!.fields.containsKey(apiField) ? context.t(errorKey) : null;
+}
+
+String? Function(String?) nameValidator(BuildContext context, PersonName name) => (value) {
       if ((value ?? '').trim().isEmpty) return context.t('m1.create.required');
-      return normalizePersonName(value!) == null ? context.t('m1.error.invalidName') : null;
+      return normalizePersonName(value!) == null ? context.t(name.errorKey) : null;
     };
 
 String? Function(String?) _contact(
@@ -35,15 +49,15 @@ String? Function(String?) _contact(
 class NameField extends StatelessWidget {
   const NameField({
     super.key,
+    required this.name,
     required this.controller,
-    required this.label,
     required this.enabled,
     this.autofillHint,
     this.errorText,
   });
 
+  final PersonName name;
   final TextEditingController controller;
-  final String label;
   final bool enabled;
   final String? autofillHint;
 
@@ -59,8 +73,8 @@ class NameField extends StatelessWidget {
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
         autofillHints: [?autofillHint],
-        decoration: InputDecoration(label: FittedLabel(label), errorText: errorText, errorMaxLines: 3),
-        validator: nameValidator(context),
+        decoration: InputDecoration(label: FittedLabel(context.t(name.labelKey)), errorText: errorText, errorMaxLines: 3),
+        validator: nameValidator(context, name),
       );
 }
 
@@ -93,7 +107,7 @@ class EmailField extends StatelessWidget {
         autofillHints: autofillHints,
         decoration: InputDecoration(
           label: FittedLabel(context.t('m1.create.email')),
-          hint: const FittedLabel('prenom.nom@gmail.com'),
+          hint: const FittedLabel('prenom.nom@exemple.com'),
           errorText: errorText,
           errorMaxLines: 3,
         ),
