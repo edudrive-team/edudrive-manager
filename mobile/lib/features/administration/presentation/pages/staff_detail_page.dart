@@ -115,9 +115,9 @@ class _StaffFormState extends State<_StaffForm> {
               children: [
                 NameField(controller: firstName, label: context.t('m1.create.firstName'), enabled: idle),
                 NameField(controller: lastName, label: context.t('m1.create.lastName'), enabled: idle),
-                EmailField(controller: email, enabled: idle),
+                EmailField(controller: email, enabled: idle, saved: saved.email),
                 const SizedBox(height: 12),
-                PhoneField(controller: phone, enabled: idle),
+                PhoneField(controller: phone, enabled: idle, saved: saved.phone),
                 if (saved.role == UserRole.instructor) ...[
                   const SizedBox(height: 16),
                   CategoryChips(

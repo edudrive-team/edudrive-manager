@@ -22,7 +22,7 @@ void main() {
       f.open(tester, LoginPage(auth: AuthUseCases(f.repository)), locale: locale);
 
   Future<void> signIn(WidgetTester tester) async {
-    await tester.enterText(field('Email ou téléphone'), 'salma@exemple.ma');
+    await tester.enterText(field('Email'), 'salma@exemple.ma');
     await tester.enterText(field('Mot de passe'), 'Conduite#2026');
     await submit(tester);
   }
@@ -60,7 +60,7 @@ void main() {
       return jsonResponse(200, sessionJson('a1', 'r1'));
     };
     await open(tester, f);
-    await tester.enterText(field('Email ou téléphone'), 'salma@exemple.ma');
+    await tester.enterText(field('Email'), 'salma@exemple.ma');
     await tester.enterText(field('Mot de passe'), 'Conduite#2026');
     await tester.tap(find.byKey(const Key('auth-submit')));
     await tester.tap(find.byKey(const Key('auth-submit')));
@@ -80,6 +80,11 @@ void main() {
     await signIn(tester);
     expect(await f.store.read(), isNull);
 
+    final calls = f.paths.length;
+    await tester.enterText(code, '12345');
+    await submit(tester);
+    expect(find.text('6 chiffres, ou un code de secours (ABCD-EF23).'), findsOneWidget);
+    expect(f.paths, hasLength(calls), reason: 'aucun essai consommé');
     await tester.enterText(code, '000000');
     await submit(tester);
     expect(find.text('Code incorrect.'), findsOneWidget);
@@ -145,7 +150,7 @@ void main() {
     await open(tester, f);
     await tester.tap(find.text('Mot de passe oublié ?'));
     await tester.pumpAndSettle();
-    await tester.enterText(field('Email ou téléphone'), 'salma@exemple.ma');
+    await tester.enterText(field('Email'), 'salma@exemple.ma');
     await submit(tester);
     await tester.enterText(field('Code à 6 chiffres'), '123456');
     await tester.enterText(field('Nouveau mot de passe'), 'Nouveau#2026');
@@ -155,6 +160,23 @@ void main() {
     await tester.tap(find.text('Créer un compte élève'));
     await tester.pumpAndSettle();
     expect(find.byType(RegisterPage), findsOneWidget);
+  });
+
+  testWidgets('connexion par téléphone ; le contact rouvre son propre champ', (tester) async {
+    final f = AuthFixture();
+    f.replies['login'] = (_) => jsonResponse(200, sessionJson('a1', 'r1'));
+    await open(tester, f);
+    await chooseContact(tester, 'Téléphone');
+    await tester.enterText(field('Téléphone'), '06 98 76 54 32');
+    await tester.tap(find.text('Mot de passe oublié ?'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, '06 98 76 54 32'), findsOneWidget);
+    expect(field('Email'), findsNothing);
+    Navigator.of(tester.element(find.byKey(const Key('auth-submit')))).pop();
+    await tester.pumpAndSettle();
+    await tester.enterText(field('Mot de passe'), 'Conduite#2026');
+    await submit(tester);
+    expect(f.lastBody['identifier'], '06 98 76 54 32');
   });
 
   testWidgets('en arabe : textes traduits, de droite à gauche', (tester) async {

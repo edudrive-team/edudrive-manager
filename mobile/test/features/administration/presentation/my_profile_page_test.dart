@@ -32,11 +32,11 @@ void main() {
     expect(find.text('salma@exemple.ma'), findsOneWidget);
     expect(field('Email'), findsNothing);
 
-    await tester.enterText(field('Prénom'), ' Salma Z ');
+    await tester.enterText(field('Prénom'), ' Salma  Zineb ');
     await tester.enterText(field('Téléphone'), '06 98 76 54 32');
     await choose(tester, 'A – Moto');
     await submit(tester);
-    expect(f.auth.updates.single, (first: 'Salma Z', last: 'Berrada', phone: '06 98 76 54 32', category: 'A'));
+    expect(f.auth.updates.single, (first: 'Salma Zineb', last: 'Berrada', phone: '06 98 76 54 32', category: 'A'));
     expect(find.text('Modifications enregistrées.'), findsOneWidget);
 
     // La version suivante est utilisée, et la catégorie inchangée n'est pas renvoyée.
@@ -85,7 +85,7 @@ void main() {
     await open(tester, f);
     await tester.enterText(field('Téléphone'), '0612');
     await submit(tester);
-    expect(find.text('Numéro de téléphone invalide.'), findsOneWidget);
+    expect(find.textContaining('Numéro marocain attendu'), findsOneWidget);
     await tester.enterText(field('Téléphone'), '');
     await submit(tester);
     expect(find.text('Email ou téléphone obligatoire.'), findsOneWidget);

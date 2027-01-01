@@ -61,6 +61,21 @@ void main() {
     expect(find.text('Hicham Fassi'), findsOneWidget);
   });
 
+  testWidgets('personnel : nom, email et téléphone contrôlés sous chaque champ', (tester) async {
+    final f = staffFixture();
+    await open(tester, f, '/admin/staff/new');
+    await tester.enterText(field('Prénom'), 'Hicham2');
+    await tester.enterText(field('Nom'), 'F');
+    await tester.enterText(field('Email'), 'hicham@exemple');
+    await tester.enterText(field('Téléphone'), '0812345678');
+    await tester.enterText(field('Mot de passe initial'), 'Conduite#2026');
+    await submit(tester);
+    expect(find.textContaining('2 à 50 lettres'), findsNWidgets(2));
+    expect(find.textContaining('Adresse email invalide'), findsOneWidget);
+    expect(find.textContaining('Numéro marocain attendu'), findsOneWidget);
+    expect(f.accounts.createdStaff, isEmpty);
+  });
+
   testWidgets('une secrétaire n’a pas de catégories', (tester) async {
     await open(tester, staffFixture(), '/admin/staff/new');
     expect(find.text('Catégories enseignées'), findsOneWidget);

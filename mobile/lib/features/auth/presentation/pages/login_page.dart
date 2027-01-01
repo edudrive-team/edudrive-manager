@@ -27,6 +27,9 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  /// Code de l'application (6 chiffres) ou code de secours (ABCD-EF23).
+  static final _secondFactorFormat = RegExp(r'^(?:\d{6}|[A-Za-z0-9]{4}-?[A-Za-z0-9]{4})$');
+
   late final controller = LoginController(
     login: widget.auth.login,
     verifySecondFactor: widget.auth.verifySecondFactor,
@@ -156,8 +159,12 @@ class _LoginPageState extends State<LoginPage> {
               enableSuggestions: false,
               autofillHints: const [AutofillHints.oneTimeCode],
               maxLength: 20,
-              decoration: InputDecoration(labelText: context.t('m1.login.totpCode')),
-              validator: requiredField(context),
+              decoration: InputDecoration(labelText: context.t('m1.login.totpCode'), errorMaxLines: 3),
+              validator: (v) =>
+                  requiredField(context)(v) ??
+                  (_secondFactorFormat.hasMatch(v!.replaceAll(RegExp(r'\s'), ''))
+                      ? null
+                      : context.t('m1.login.codeFormat')),
               onFieldSubmitted: (_) => verify(),
             ),
           ),

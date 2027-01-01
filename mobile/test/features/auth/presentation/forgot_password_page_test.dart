@@ -14,7 +14,7 @@ void main() {
     expect(find.text('Champ obligatoire.'), findsOneWidget);
     expect(f.server.requests, isEmpty);
 
-    await tester.enterText(field('Email ou téléphone'), ' salma@exemple.ma ');
+    await tester.enterText(field('Email'), ' salma@exemple.ma ');
     await submit(tester);
     expect(f.paths, ['password-reset/request']);
     expect(find.byType(ResetPasswordPage), findsOneWidget);

@@ -56,12 +56,12 @@ void main() {
 
   test('inscription au guichet : contact et mot de passe vérifiés avant l\'appel', () async {
     final repo = AccountAdminRepositoryImpl(AccountAdminRemoteDataSource(server));
-    expect(() => RegisterStudentAtDesk(repo)(const NewStudent(firstName: 'A', lastName: 'B', licenseCategory: 'B', initialPassword: 'Demo2026!')),
+    expect(() => RegisterStudentAtDesk(repo)(const NewStudent(firstName: 'Ali', lastName: 'Bennis', licenseCategory: 'B', initialPassword: 'Demo2026!')),
         throwsA(isA<DomainFailure>().having((f) => f.code, 'code', 'CONTACT_REQUIRED')));
     expect(server.requests, isEmpty);
 
     server.handler = (_) async => jsonResponse(201, studentJson);
-    await RegisterStudentAtDesk(repo)(const NewStudent(phone: '0600000000', firstName: 'A', lastName: 'B', licenseCategory: 'B', initialPassword: 'Demo2026!'));
+    await RegisterStudentAtDesk(repo)(const NewStudent(phone: '0600000000', firstName: 'Ali', lastName: 'Bennis', licenseCategory: 'B', initialPassword: 'Demo2026!'));
     expect((server.requests.single.json! as Map)['phone'], '0600000000');
   });
 

@@ -57,6 +57,12 @@ typedef ApiReply = ApiResponse Function(Map<Object?, Object?> body);
 
 Finder field(String label) => find.widgetWithText(TextFormField, label);
 
+/// Choix « Email » ou « Téléphone » du contact.
+Future<void> chooseContact(WidgetTester tester, String label) async {
+  await tester.tap(find.descendant(of: find.byKey(const Key('identifier-type')), matching: find.text(label)));
+  await tester.pumpAndSettle();
+}
+
 Future<void> submit(WidgetTester tester) async {
   await tester.tap(find.byKey(const Key('auth-submit')));
   await tester.pumpAndSettle();

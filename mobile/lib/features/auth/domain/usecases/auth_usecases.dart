@@ -5,6 +5,7 @@ import '../entities/failure.dart';
 import '../entities/login_outcome.dart';
 import '../entities/my_profile.dart';
 import '../entities/session.dart';
+import '../entities/person_rules.dart';
 import '../repositories/auth_repository.dart';
 
 /// Cas d'usage des écrans ouverts sans session : connexion, inscription, activation, mot de passe.
@@ -58,7 +59,7 @@ class VerifySecondFactor {
     if (challenge.step != SecondFactorStep.totp) {
       throw const DomainFailure(code: 'ENROLLMENT_REQUIRED', message: 'Activez d\'abord la double authentification.');
     }
-    return _repository.verifySecondFactor(challengeToken: challenge.token, code: code.trim());
+    return _repository.verifySecondFactor(challengeToken: challenge.token, code: code.replaceAll(RegExp(r'\s'), ''));
   }
 }
 
@@ -110,6 +111,10 @@ class RegisterStudent {
     required String lastName,
     required String licenseCategory,
   }) {
+    final first = requirePersonName(firstName, 'firstName'), last = requirePersonName(lastName, 'lastName');
+    if (normalizeEmail(identifier) == null && normalizeMoroccanPhone(identifier) == null) {
+      throw const DomainFailure(code: 'INVALID_IDENTIFIER', message: 'Email ou numéro de téléphone invalide.');
+    }
     final problems = passwordProblems(password);
     if (problems.isNotEmpty) {
       throw DomainFailure(code: 'WEAK_PASSWORD', message: 'Mot de passe : ${problems.join(', ')}.');
@@ -117,8 +122,8 @@ class RegisterStudent {
     return _repository.register(
       identifier: identifier.trim(),
       password: password,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
+      firstName: first,
+      lastName: last,
       licenseCategory: licenseCategory,
     );
   }
@@ -180,13 +185,11 @@ class UpdateMyProfile {
     required String phone,
     String? licenseCategory,
   }) {
-    if (phone.trim().isEmpty && (current.email ?? '').isEmpty) {
-      throw const DomainFailure(code: 'CONTACT_REQUIRED', message: 'Email ou téléphone obligatoire.');
-    }
+    requireContact(current.email, phone.trim(), savedEmail: current.email, savedPhone: current.phone);
     return _repository.updateMyProfile(
       expectedVersion: current.version,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
+      firstName: requirePersonName(firstName, 'firstName'),
+      lastName: requirePersonName(lastName, 'lastName'),
       phone: phone.trim(),
       licenseCategory: licenseCategory == current.student?.licenseCategory ? null : licenseCategory,
     );

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../domain/entities/person_rules.dart';
 import '../../domain/usecases/auth_usecases.dart';
 import '../state/auth_form_controller.dart';
 import '../widgets/auth_form.dart';
@@ -64,7 +65,7 @@ class _ActivationPageState extends State<ActivationPage> {
   }
 
   Future<void> resend() async {
-    if (identifier.text.trim().isEmpty) {
+    if (normalizeEmail(identifier.text) == null && normalizeMoroccanPhone(identifier.text) == null) {
       form.currentState!.validate();
       return;
     }

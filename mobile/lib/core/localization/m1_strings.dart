@@ -199,7 +199,7 @@ const m1StringsFr = <String, String>{
   'm1.create.hide': 'Masquer',
   'm1.create.submit': 'Inscrire l’élève',
   'm1.create.required': 'Champ obligatoire.',
-  'm1.create.invalidEmail': 'Adresse email invalide.',
+  'm1.create.invalidEmail': 'Adresse email invalide (exemple : prenom@gmail.com).',
   'm1.create.done': '{name} est inscrit(e) : compte actif.',
 
   // ---- Journal d'audit ----
@@ -303,7 +303,8 @@ const m1StringsFr = <String, String>{
 
   // ---- Profil, biométrie, personnel, paramètres et effacement ----
   'm1.error.stale': 'Modifié entre-temps : rechargez puis recommencez.',
-  'm1.error.invalidPhone': 'Numéro de téléphone invalide.',
+  'm1.error.invalidPhone':
+      'Numéro marocain attendu : 05, 06 ou 07 suivi de 8 chiffres, ou +212 suivi de 9 chiffres.',
   'm1.error.number': 'Nombre entre {min} et {max}.',
   'm1.reload': 'Recharger',
   'm1.saved': 'Modifications enregistrées.',
@@ -324,7 +325,7 @@ const m1StringsFr = <String, String>{
   'm1.profile.emailHint': 'Pour le changer, adressez-vous au secrétariat.',
   'm1.profile.noEmail': 'Non renseigné',
   'm1.profile.category': 'Catégorie de permis visée',
-  'm1.profile.categoryLocked': 
+  'm1.profile.categoryLocked':
       'Une leçon a déjà été confirmée : adressez-vous au secrétariat pour changer de catégorie.',
   'm1.profile.photo': 'Photo de profil',
   'm1.profile.takePhoto': 'Photographier',
@@ -339,7 +340,7 @@ const m1StringsFr = <String, String>{
   'm1.biometric.enableReason': 'Confirmez votre identité pour activer le déverrouillage.',
   'm1.biometric.unlocking': 'Session verrouillée',
   'm1.biometric.option': 'Déverrouillage biométrique',
-  'm1.biometric.optionHint': 
+  'm1.biometric.optionHint':
       'Empreinte ou visage à l’ouverture de l’application. Ces données restent dans le téléphone.',
   'm1.biometric.unavailable': 'Aucune empreinte ni visage enregistré sur ce téléphone.',
   'm1.biometric.notEnabled': 'Déverrouillage biométrique non activé.',
@@ -372,7 +373,7 @@ const m1StringsFr = <String, String>{
   'm1.settings.addRange': 'Ajouter une plage : {day}',
   'm1.settings.opens': 'Ouverture',
   'm1.settings.closes': 'Fermeture',
-  'm1.settings.rangeInvalid': 
+  'm1.settings.rangeInvalid':
       'Plage refusée : la fermeture suit l’ouverture, sans chevauchement, 4 plages par jour au maximum.',
   'm1.settings.documents': 'Pièces obligatoires du dossier',
   'm1.settings.alerts': 'Alertes de forfait',
@@ -400,11 +401,11 @@ const m1StringsFr = <String, String>{
   // ---- Lieux, catégories et relances ----
   'm1.settings.meetingPoints': 'Lieux de rendez-vous',
   'm1.settings.categories': 'Catégories de permis proposées',
-  'm1.settings.categoriesHint': 
+  'm1.settings.categoriesHint':
       'Enregistré aussitôt. Une catégorie désactivée n’accepte plus d’inscription ; les élèves déjà inscrits la gardent.',
   'm1.settings.lastCategory': 'L’école doit proposer au moins une catégorie.',
   'm1.settings.reminderDays': 'Jours de relance des élèves',
-  'm1.settings.reminderDaysHint': 
+  'm1.settings.reminderDaysHint':
       'Jours après la détection, séparés par des virgules (0 = le jour même). Vide : aucune relance.',
   'm1.settings.reminderDaysInvalid': '5 jours différents au maximum, de 0 à 90.',
   'm1.meeting.none': 'Aucun lieu enregistré.',
@@ -418,6 +419,18 @@ const m1StringsFr = <String, String>{
   'm1.meeting.duplicate': 'Un autre lieu porte ce nom.',
   'm1.meeting.invalid': 'Lieu de rendez-vous refusé : vérifiez les noms et les coordonnées.',
   'm1.meeting.ok': 'Valider',
+
+  // ---- Validation des formulaires ----
+  'm1.error.invalidName': '2 à 50 lettres, avec au besoin une espace, un tiret ou une apostrophe.',
+  'm1.error.referent': 'Le référent doit être un moniteur actif qui enseigne cette catégorie.',
+  'm1.error.extension': 'Nouvelle date refusée : après l’expiration actuelle, pas dans le passé, 3 ans au maximum.',
+  'm1.error.startDate': 'Le forfait commence entre aujourd’hui et dans un an.',
+  'm1.error.documentExpiry': 'La date d’expiration doit être dans le futur, 10 ans au maximum.',
+  'm1.error.duplicateDocument': 'Ce fichier est déjà dans le dossier.',
+  'm1.error.offerName': 'Un forfait actif de cette catégorie porte déjà ce nom.',
+  'm1.error.samePassword': 'Le nouveau mot de passe doit être différent de l’actuel.',
+  'm1.sp.debitTooLarge': 'Retrait impossible : il reste {value}.',
+  'm1.login.codeFormat': '6 chiffres, ou un code de secours (ABCD-EF23).',
 };
 
 const m1StringsEn = <String, String>{
@@ -598,7 +611,7 @@ const m1StringsEn = <String, String>{
   'm1.create.hide': 'Hide',
   'm1.create.submit': 'Register the student',
   'm1.create.required': 'Required field.',
-  'm1.create.invalidEmail': 'Invalid email address.',
+  'm1.create.invalidEmail': 'Invalid email address (example: name@gmail.com).',
   'm1.create.done': '{name} is registered: account active.',
   'm1.audit.module': 'Module',
   'm1.audit.action': 'Action',
@@ -694,7 +707,8 @@ const m1StringsEn = <String, String>{
 
   // ---- Profil, biométrie, personnel, paramètres et effacement ----
   'm1.error.stale': 'Changed in the meantime: reload, then try again.',
-  'm1.error.invalidPhone': 'Invalid phone number.',
+  'm1.error.invalidPhone':
+      'Moroccan number expected: 05, 06 or 07 followed by 8 digits, or +212 followed by 9 digits.',
   'm1.error.number': 'Number between {min} and {max}.',
   'm1.reload': 'Reload',
   'm1.saved': 'Changes saved.',
@@ -761,7 +775,7 @@ const m1StringsEn = <String, String>{
   'm1.settings.addRange': 'Add a time range: {day}',
   'm1.settings.opens': 'Opening time',
   'm1.settings.closes': 'Closing time',
-  'm1.settings.rangeInvalid': 
+  'm1.settings.rangeInvalid':
       'Range refused: closing must follow opening, without overlap, 4 ranges per day at most.',
   'm1.settings.documents': 'Required documents',
   'm1.settings.alerts': 'Package alerts',
@@ -789,7 +803,7 @@ const m1StringsEn = <String, String>{
   // ---- Lieux, catégories et relances ----
   'm1.settings.meetingPoints': 'Meeting points',
   'm1.settings.categories': 'Licence categories offered',
-  'm1.settings.categoriesHint': 
+  'm1.settings.categoriesHint':
       'Saved immediately. A disabled category accepts no new registration; students already registered keep it.',
   'm1.settings.lastCategory': 'The school must offer at least one category.',
   'm1.settings.reminderDays': 'Student reminder days',
@@ -806,6 +820,18 @@ const m1StringsEn = <String, String>{
   'm1.meeting.duplicate': 'Another meeting point has this name.',
   'm1.meeting.invalid': 'Meeting point refused: check names and coordinates.',
   'm1.meeting.ok': 'OK',
+
+  // ---- Validation des formulaires ----
+  'm1.error.invalidName': '2 to 50 letters, with a space, hyphen or apostrophe between letters if needed.',
+  'm1.error.referent': 'The instructor in charge must be active and teach this category.',
+  'm1.error.extension': 'New date refused: after the current expiry, not in the past, 3 years at most.',
+  'm1.error.startDate': 'The package must start between today and one year from now.',
+  'm1.error.documentExpiry': 'The expiry date must be in the future, 10 years at most.',
+  'm1.error.duplicateDocument': 'This file is already in the record.',
+  'm1.error.offerName': 'An active package of this category already has this name.',
+  'm1.error.samePassword': 'The new password must differ from the current one.',
+  'm1.sp.debitTooLarge': 'Cannot remove that much: {value} left.',
+  'm1.login.codeFormat': '6 digits, or a recovery code (ABCD-EF23).',
 };
 
 const m1StringsAr = <String, String>{
@@ -985,7 +1011,7 @@ const m1StringsAr = <String, String>{
   'm1.create.hide': 'إخفاء',
   'm1.create.submit': 'تسجيل المتعلم',
   'm1.create.required': 'حقل إلزامي.',
-  'm1.create.invalidEmail': 'بريد إلكتروني غير صالح.',
+  'm1.create.invalidEmail': 'بريد إلكتروني غير صالح (مثال: name@gmail.com).',
   'm1.create.done': 'تم تسجيل {name}: الحساب نشط.',
   'm1.audit.module': 'الوحدة',
   'm1.audit.action': 'الإجراء',
@@ -1081,7 +1107,7 @@ const m1StringsAr = <String, String>{
 
   // ---- Profil, biométrie, personnel, paramètres et effacement ----
   'm1.error.stale': 'تم التعديل في هذه الأثناء: أعد التحميل ثم حاول مجددًا.',
-  'm1.error.invalidPhone': 'رقم الهاتف غير صالح.',
+  'm1.error.invalidPhone': 'رقم مغربي مطلوب: 05 أو 06 أو 07 متبوعًا بـ8 أرقام، أو ‎+212 متبوعًا بـ9 أرقام.',
   'm1.error.number': 'رقم بين {min} و{max}.',
   'm1.reload': 'إعادة التحميل',
   'm1.saved': 'تم حفظ التعديلات.',
@@ -1191,4 +1217,16 @@ const m1StringsAr = <String, String>{
   'm1.meeting.duplicate': 'يوجد مكان آخر بهذا الاسم.',
   'm1.meeting.invalid': 'تم رفض مكان اللقاء: تحقّق من الأسماء والإحداثيات.',
   'm1.meeting.ok': 'تأكيد',
+
+  // ---- Validation des formulaires ----
+  'm1.error.invalidName': 'من حرفين إلى 50 حرفًا، مع مسافة أو شرطة أو فاصلة عليا بين الحروف عند الحاجة.',
+  'm1.error.referent': 'يجب أن يكون المدرب المرجعي نشطًا ويدرّس هذا الصنف.',
+  'm1.error.extension': 'تم رفض التاريخ الجديد: بعد تاريخ الانتهاء الحالي، وليس في الماضي، و3 سنوات كحد أقصى.',
+  'm1.error.startDate': 'يجب أن تبدأ الباقة بين اليوم وسنة من الآن.',
+  'm1.error.documentExpiry': 'يجب أن يكون تاريخ الانتهاء في المستقبل، و10 سنوات كحد أقصى.',
+  'm1.error.duplicateDocument': 'هذا الملف موجود بالفعل.',
+  'm1.error.offerName': 'توجد باقة نشطة من هذا الصنف بالاسم نفسه.',
+  'm1.error.samePassword': 'يجب أن تختلف كلمة المرور الجديدة عن الحالية.',
+  'm1.sp.debitTooLarge': 'لا يمكن السحب: المتبقي {value}.',
+  'm1.login.codeFormat': '6 أرقام، أو رمز استرداد (ABCD-EF23).',
 };

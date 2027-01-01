@@ -69,18 +69,6 @@ class _RegisterPageState extends State<RegisterPage> {
     );
   }
 
-  Widget _text(TextEditingController field, String label, String hint, TextCapitalization caps, int max) =>
-      TextFormField(
-        controller: field,
-        readOnly: controller.busy,
-        textCapitalization: caps,
-        textInputAction: TextInputAction.next,
-        autofillHints: [hint],
-        maxLength: max,
-        decoration: InputDecoration(labelText: context.t(label)),
-        validator: requiredField(context),
-      );
-
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: controller,
@@ -93,8 +81,18 @@ class _RegisterPageState extends State<RegisterPage> {
               key: form,
               child: Column(
                 children: [
-                  _text(firstName, 'm1.create.firstName', AutofillHints.givenName, TextCapitalization.words, 100),
-                  _text(lastName, 'm1.create.lastName', AutofillHints.familyName, TextCapitalization.words, 100),
+                  NameField(
+                    controller: firstName,
+                    label: context.t('m1.create.firstName'),
+                    enabled: !controller.busy,
+                    autofillHint: AutofillHints.givenName,
+                  ),
+                  NameField(
+                    controller: lastName,
+                    label: context.t('m1.create.lastName'),
+                    enabled: !controller.busy,
+                    autofillHint: AutofillHints.familyName,
+                  ),
                   IdentifierField(controller: identifier, enabled: !controller.busy),
                   const SizedBox(height: 12),
                   LicenseCategoryField(

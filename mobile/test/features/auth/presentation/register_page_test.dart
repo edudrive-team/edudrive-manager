@@ -27,7 +27,8 @@ void main() {
     );
     await tester.enterText(field('Prénom'), 'Salma');
     await tester.enterText(field('Nom'), 'Berrada');
-    await tester.enterText(field('Email ou téléphone'), ' 0612345678 ');
+    await chooseContact(tester, 'Téléphone');
+    await tester.enterText(field('Téléphone'), ' 0612345678 ');
     return f;
   }
 
@@ -72,6 +73,53 @@ void main() {
     await submit(tester);
     expect(find.textContaining('Mot de passe trop faible'), findsOneWidget);
     expect(f.requests, isEmpty);
+  });
+
+  testWidgets('email ou téléphone : un seul champ, son clavier, son contrôle ; saisies gardées', (tester) async {
+    final f = await open(tester);
+    await choose(tester, 'A – Moto');
+    await tester.enterText(field('Mot de passe'), 'Conduite#2026');
+    TextInputType? keyboard(String label) =>
+        tester.widget<EditableText>(find.descendant(of: field(label), matching: find.byType(EditableText))).keyboardType;
+    expect(keyboard('Téléphone'), TextInputType.phone);
+    expect(field('Email'), findsNothing);
+
+    await tester.enterText(field('Téléphone'), '+33612345678');
+    await submit(tester);
+    expect(find.textContaining('Numéro marocain attendu'), findsOneWidget);
+
+    await chooseContact(tester, 'Email');
+    expect(field('Téléphone'), findsNothing);
+    expect(find.textContaining('Numéro marocain attendu'), findsNothing);
+    expect(keyboard('Email'), TextInputType.emailAddress);
+    await submit(tester);
+    expect(find.text('Champ obligatoire.'), findsOneWidget);
+    await tester.enterText(field('Email'), 'anas@gmail');
+    await submit(tester);
+    expect(find.textContaining('Adresse email invalide'), findsOneWidget);
+    expect(f.requests, isEmpty);
+
+    await chooseContact(tester, 'Téléphone');
+    expect(find.text('+33612345678'), findsOneWidget);
+    await chooseContact(tester, 'Email');
+    await tester.enterText(field('Email'), 'anas.b@gmail.com');
+    await submit(tester);
+    expect(f.lastBody['identifier'], 'anas.b@gmail.com');
+  });
+
+  testWidgets('prénom et nom : erreur sous chaque champ, espaces en trop retirés', (tester) async {
+    final f = await open(tester);
+    await choose(tester, 'A – Moto');
+    await tester.enterText(field('Mot de passe'), 'Conduite#2026');
+    await tester.enterText(field('Prénom'), 'Anas2');
+    await tester.enterText(field('Nom'), '@@');
+    await submit(tester);
+    expect(find.textContaining('2 à 50 lettres'), findsNWidgets(2));
+    expect(f.requests, isEmpty);
+    await tester.enterText(field('Prénom'), ' محمد ');
+    await tester.enterText(field('Nom'), 'Aït-Ben   Haddou');
+    await submit(tester);
+    expect((f.lastBody['firstName'], f.lastBody['lastName']), ('محمد', 'Aït-Ben Haddou'));
   });
 
   testWidgets('catégories du serveur : choix obligatoire, libellé du serveur sans traduction', (tester) async {

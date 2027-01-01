@@ -144,7 +144,7 @@ void main() {
     expect(passwordProblems('Demo2026!'), isEmpty);
     expect(passwordProblems('court'), containsAll(['8 caractères minimum', 'une majuscule', 'un chiffre', 'un caractère spécial']));
     expect(() => RegisterStudent(repository)(
-            identifier: 'a@b.c', password: 'motdepasse', firstName: 'A', lastName: 'B', licenseCategory: 'B'),
+            identifier: 'a@b.ma', password: 'motdepasse', firstName: 'Ali', lastName: 'Bennis', licenseCategory: 'B'),
         throwsA(isA<DomainFailure>().having((f) => f.code, 'code', 'WEAK_PASSWORD')));
   });
 

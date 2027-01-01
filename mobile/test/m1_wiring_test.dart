@@ -232,7 +232,7 @@ void main() {
       ));
       await tester.pumpAndSettle();
       expect(find.byType(LoginPage), findsOneWidget);
-      await tester.enterText(field('Email ou téléphone'), 'x@exemple.ma');
+      await tester.enterText(field('Email'), 'x@exemple.ma');
       await tester.enterText(field('Mot de passe'), 'Conduite#2026');
       await submit(tester);
       expect(find.byType(LoginPage), findsNothing);

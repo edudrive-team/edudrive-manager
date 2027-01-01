@@ -12,7 +12,6 @@ import '../../../auth/presentation/widgets/license_category_field.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/repositories/document_files.dart';
-import '../widgets/account_fields.dart';
 
 /// Tous les rôles : photo, coordonnées, catégorie visée (élève) et déverrouillage biométrique.
 class MyProfilePage extends StatelessWidget {
@@ -218,7 +217,7 @@ class _ProfileFormState extends State<_ProfileForm> {
               children: [
                 NameField(controller: firstName, label: context.t('m1.create.firstName'), enabled: idle),
                 NameField(controller: lastName, label: context.t('m1.create.lastName'), enabled: idle),
-                PhoneField(controller: phone, enabled: idle),
+                PhoneField(controller: phone, enabled: idle, saved: p.phone),
                 const SizedBox(height: 12),
                 InputDecorator(
                   decoration: InputDecoration(

@@ -1,6 +1,7 @@
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/failure.dart';
 import '../../../auth/domain/entities/paged.dart';
+import '../../../auth/domain/entities/person_rules.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/domain/usecases/auth_usecases.dart' show passwordProblems;
 import '../entities/accounts.dart';
@@ -33,7 +34,8 @@ class RegisterStudentAtDesk {
   final AccountAdminRepository _repository;
 
   Future<StudentAccount> call(NewStudent student) {
-    _requireContact(student.email, student.phone);
+    requireContact(student.email, student.phone);
+    _requireNames(student.firstName, student.lastName);
     _requireStrongPassword(student.initialPassword);
     return _repository.createStudent(student);
   }
@@ -44,7 +46,8 @@ class UpdateStudent {
   final AccountAdminRepository _repository;
 
   Future<StudentAccount> call(StudentAccount current, StudentChanges changes) {
-    _requireContact(changes.email, changes.phone);
+    requireContact(changes.email, changes.phone, savedEmail: current.email, savedPhone: current.phone);
+    _requireNames(changes.firstName, changes.lastName);
     return _repository.updateStudent(current.id, expectedVersion: current.version, changes: changes);
   }
 
@@ -70,13 +73,15 @@ class ManageStaff {
     if (member.role == UserRole.student) {
       throw const DomainFailure(code: 'VALIDATION_FAILED', message: 'Un élève s\'inscrit comme élève.');
     }
-    _requireContact(member.email, member.phone);
+    requireContact(member.email, member.phone);
+    _requireNames(member.firstName, member.lastName);
     _requireStrongPassword(member.initialPassword);
     return _repository.createStaff(member);
   }
 
   Future<StaffMember> update(StaffMember current, StaffChanges changes) {
-    _requireContact(changes.email, changes.phone);
+    requireContact(changes.email, changes.phone, savedEmail: current.email, savedPhone: current.phone);
+    _requireNames(changes.firstName, changes.lastName);
     return _repository.updateStaff(current.id, expectedVersion: current.version, changes: changes);
   }
 
@@ -257,10 +262,9 @@ class DecideErasureRequests {
 const _imageTypes = {'image/jpeg', 'image/png'};
 const _documentTypes = {'application/pdf', ..._imageTypes};
 
-void _requireContact(String? email, String? phone) {
-  if ((email == null || email.trim().isEmpty) && (phone == null || phone.trim().isEmpty)) {
-    throw const DomainFailure(code: 'CONTACT_REQUIRED', message: 'Email ou téléphone obligatoire.');
-  }
+void _requireNames(String firstName, String lastName) {
+  requirePersonName(firstName, 'firstName');
+  requirePersonName(lastName, 'lastName');
 }
 
 void _requireStrongPassword(String password) {
