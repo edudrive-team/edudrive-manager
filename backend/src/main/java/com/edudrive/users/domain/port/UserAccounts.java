@@ -27,6 +27,9 @@ public interface UserAccounts {
   /** PENDING vers ACTIVE uniquement. */
   void activate(UUID id);
 
+  /** Supprime une inscription jamais activée ; sans effet si le compte n'est plus PENDING. */
+  void deletePending(UUID id);
+
   void updatePassword(UUID id, String passwordHash);
 
   void saveLoginGuard(UUID id, LoginGuard guard);

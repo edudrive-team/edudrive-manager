@@ -83,6 +83,12 @@ public class JpaUserAccountsAdapter implements UserAccounts {
 
   @Override
   @Transactional
+  public void deletePending(UUID id) {
+    repository.deletePending(id);
+  }
+
+  @Override
+  @Transactional
   public void updatePassword(UUID id, String passwordHash) {
     repository.updatePassword(id, passwordHash);
   }

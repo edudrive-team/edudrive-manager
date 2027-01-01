@@ -50,4 +50,11 @@ public interface SpringDataUserRepository extends JpaRepository<UserEntity, UUID
       "update UserEntity u set u.status = com.edudrive.users.domain.model.UserStatus.ACTIVE"
           + " where u.id = :id and u.status = com.edudrive.users.domain.model.UserStatus.PENDING")
   void activate(UUID id);
+
+  /** Code, profil et jetons suivent par ON DELETE CASCADE. */
+  @Modifying
+  @Query(
+      "delete from UserEntity u"
+          + " where u.id = :id and u.status = com.edudrive.users.domain.model.UserStatus.PENDING")
+  void deletePending(UUID id);
 }

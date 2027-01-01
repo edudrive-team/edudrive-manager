@@ -441,7 +441,7 @@
           "event": []
         },
         {
-          "name": "Activer le compte par le lien de l'email",
+          "name": "Ouvrir le lien de l'email (page)",
           "request": {
             "method": "GET",
             "header": [],
@@ -464,7 +464,83 @@
                 }
               ]
             },
-            "description": "Copier le jeton du lien reçu (ou des logs en mode démo) dans activationToken. Répond par une page HTML ; 410 si le lien est expiré ou déjà utilisé.",
+            "description": "Copier le jeton du lien reçu (ou des logs en mode démo) dans activationToken. Affiche la page qui demande le mot de passe, sans activer le compte ; 410 si le lien est expiré ou déjà utilisé.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Activer le compte par le lien (mot de passe)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/activate/link",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "activate",
+                "link"
+              ]
+            },
+            "description": "Formulaire de la page. 401 : mot de passe incorrect ; 429 : trop d'échecs, même compteur que la connexion ; 410 : lien expiré ou déjà utilisé.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "token",
+                  "value": "{{activationToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Je n'ai pas créé ce compte (annuler l'inscription)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/activate/link/cancel",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "activate",
+                "link",
+                "cancel"
+              ]
+            },
+            "description": "Supprime l'inscription en attente. 410 si le lien est expiré ou déjà utilisé.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "token",
+                  "value": "{{activationToken}}",
+                  "type": "text"
+                }
+              ]
+            },
             "auth": {
               "type": "noauth"
             }

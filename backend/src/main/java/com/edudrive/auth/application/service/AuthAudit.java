@@ -64,6 +64,10 @@ public class AuthAudit {
     record(null, "ACTIVATION_FAILED", userId, null);
   }
 
+  void registrationCancelled(UUID userId) {
+    record(null, "REGISTRATION_CANCELLED", userId, null);
+  }
+
   void passwordReset(UUID userId) {
     record(userId, "PASSWORD_RESET", userId, null);
   }

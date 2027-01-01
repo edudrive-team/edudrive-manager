@@ -64,7 +64,7 @@ public class MfaService {
     boolean totpCode = given.matches("\\d{6}");
     boolean ok = totpCode ? totp.verify(admin.id(), given) : totp.useRecoveryCode(admin.id(), given);
     if (!ok) {
-      attempts.secondFactorFailed(admin.id());
+      attempts.failed(admin.id());
       throw new ApiException(ApiException.Kind.UNAUTHENTICATED, "INVALID_TOTP_CODE", "Code incorrect.");
     }
     consume(challenge);
@@ -87,7 +87,7 @@ public class MfaService {
     try {
       recovery = totp.confirmEnrollment(admin.id(), code);
     } catch (ApiException e) {
-      if ("INVALID_TOTP_CODE".equals(e.getCode())) attempts.secondFactorFailed(admin.id());
+      if ("INVALID_TOTP_CODE".equals(e.getCode())) attempts.failed(admin.id());
       throw e;
     }
     consume(challenge);
@@ -96,7 +96,7 @@ public class MfaService {
   }
 
   private Session finish(UserAccount admin) {
-    attempts.secondFactorSucceeded(admin.id());
+    attempts.succeeded(admin.id());
     var session = auth.open(admin);
     offHours.loggedIn(admin); // une fois par connexion, quand la session est vraiment ouverte
     return session;

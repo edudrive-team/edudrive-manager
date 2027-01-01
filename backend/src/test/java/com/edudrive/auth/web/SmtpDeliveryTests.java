@@ -131,6 +131,12 @@ class SmtpDeliveryTests extends PostgresTestSupport {
     assertThat(link.find()).isTrue();
     assertThat(parts[1]).contains(link.group() + "\"");
     mvc.perform(get(link.group())).andExpect(status().isOk());
+    mvc.perform(
+            post("/api/v1/auth/activate/link")
+                .param("token", link.group().replaceFirst(".*=", ""))
+                .param("password", PASSWORD)
+                .contentType("application/x-www-form-urlencoded"))
+        .andExpect(status().isOk());
     // Le lien a consommé le code du même email.
     call("activate", Map.of("identifier", email, "code", code, "password", PASSWORD))
         .andExpect(status().isBadRequest());

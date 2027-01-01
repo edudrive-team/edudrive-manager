@@ -185,7 +185,7 @@ $env:SPRING_PROFILES_ACTIVE = 'dev'
 .\mvnw.cmd spring-boot:run
 ```
 
-Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code, et lien à usage unique qui active directement le compte, valable aussi longtemps que le code), réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
+Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code, et lien à usage unique qui demande le mot de passe choisi à l'inscription, valable aussi longtemps que le code ; la page permet aussi d'annuler une inscription qu'on n'a pas faite), réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
 
 ### Choisir l'envoi des codes
 

@@ -63,20 +63,26 @@ public class LoginAttemptService {
     return found;
   }
 
-  /** Mauvais code TOTP ou de secours : compte dans les mêmes 5 échecs / 15 minutes. */
+  /**
+   * Mauvais code TOTP ou de secours, ou mauvais mot de passe d'activation : compte dans les mêmes 5
+   * échecs / 15 minutes. Vrai si le compte est maintenant bloqué.
+   */
   @Transactional
-  public void secondFactorFailed(UUID userId) {
-    users.findForUpdate(userId).ifPresent(user -> {
-      Instant now = clock.instant();
-      LoginGuard next = user.loginGuard().fail(now, properties.maxAttempts(), properties.lockDuration());
-      users.saveLoginGuard(userId, next);
-      if (next.isLocked(now)) audit.accountLocked(userId, next.failedAttempts(), next.lockedUntil());
-    });
+  public boolean failed(UUID userId) {
+    var user = users.findForUpdate(userId);
+    if (user.isEmpty()) return false;
+    Instant now = clock.instant();
+    LoginGuard next =
+        user.get().loginGuard().fail(now, properties.maxAttempts(), properties.lockDuration());
+    users.saveLoginGuard(userId, next);
+    if (!next.isLocked(now)) return false;
+    audit.accountLocked(userId, next.failedAttempts(), next.lockedUntil());
+    return true;
   }
 
-  /** Connexion complète : le compteur repart de zéro. */
+  /** Connexion complète ou compte activé : le compteur repart de zéro. */
   @Transactional
-  public void secondFactorSucceeded(UUID userId) {
+  public void succeeded(UUID userId) {
     users.findForUpdate(userId)
         .filter(user -> !user.loginGuard().equals(LoginGuard.CLEAR))
         .ifPresent(user -> users.saveLoginGuard(userId, LoginGuard.CLEAR));

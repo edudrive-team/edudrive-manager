@@ -9,6 +9,7 @@ import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.model.UserStatus;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.util.Optional;
+import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -30,6 +31,7 @@ public class RegistrationService {
   private final CodeDelivery delivery;
   private final PasswordVerifier passwords;
   private final AuthService auth;
+  private final LoginAttemptService attempts;
   private final AuthAudit audit;
   private final TransactionTemplate transaction;
 
@@ -40,6 +42,7 @@ public class RegistrationService {
       CodeDelivery delivery,
       PasswordVerifier passwords,
       AuthService auth,
+      LoginAttemptService attempts,
       AuthAudit audit,
       PlatformTransactionManager transactions) {
     this.users = users;
@@ -48,6 +51,7 @@ public class RegistrationService {
     this.delivery = delivery;
     this.passwords = passwords;
     this.auth = auth;
+    this.attempts = attempts;
     this.audit = audit;
     this.transaction = new TransactionTemplate(transactions);
   }
@@ -149,26 +153,89 @@ public class RegistrationService {
     return Optional.of(user);
   }
 
+  public enum LinkOutcome {
+    ACTIVATED,
+    WRONG_PASSWORD,
+    /** Trop d'échecs : même blocage temporaire que la connexion. */
+    LOCKED,
+    INVALID_LINK
+  }
+
+  /** Vrai si le lien de l'email peut encore servir. Ne change rien. */
+  public boolean linkUsable(String token) {
+    return pendingByLink(token).isPresent();
+  }
+
   /**
-   * Activation par le lien de l'email, sans mot de passe : détenir le lien prouve l'accès à la boîte.
-   * Aucune session n'est ouverte, l'élève se connecte ensuite.
+   * Activation par le lien de l'email. Le mot de passe est exigé pour la même raison qu'avec le code :
+   * le titulaire de la boîte n'est pas forcément celui qui a rempli l'inscription. Aucune session n'est
+   * ouverte, l'élève se connecte ensuite.
    */
-  public boolean activateByLink(String token) {
-    if (token == null || token.isBlank() || token.length() > 100) return false;
+  public LinkOutcome activateByLink(String token, String password) {
+    var found = pendingByLink(token);
+    if (found.isEmpty()) return LinkOutcome.INVALID_LINK;
+    // BCrypt hors transaction. Si l'inscription est remplacée entre-temps, son lien l'est aussi : le
+    // contrôle sous verrou le refuse.
+    boolean valid =
+        password != null && password.length() <= 200 && passwords.matches(password, found);
+    return transaction.execute(
+        t -> {
+          var user = lockedByLink(token);
+          if (user.isEmpty()) return LinkOutcome.INVALID_LINK;
+          UUID id = user.get().id();
+          if (attempts.locked(user.get())) return LinkOutcome.LOCKED;
+          if (!valid) {
+            audit.activationFailed(id);
+            return attempts.failed(id) ? LinkOutcome.LOCKED : LinkOutcome.WRONG_PASSWORD;
+          }
+          codes.close(id, CodePurpose.ACTIVATION);
+          attempts.succeeded(id);
+          users.activate(id);
+          audit.activated(id);
+          return LinkOutcome.ACTIVATED;
+        });
+  }
+
+  /**
+   * « Je n'ai pas créé ce compte » : l'inscription en attente disparaît avec son code et son lien. Sans
+   * mot de passe, puisque le titulaire de la boîte ne le connaît pas.
+   */
+  public boolean cancelByLink(String token) {
     return Boolean.TRUE.equals(
         transaction.execute(
-            t ->
-                codes
-                    .linkOwner(token)
-                    .flatMap(users::findForUpdate)
-                    .filter(u -> u.status() == UserStatus.PENDING)
-                    .filter(u -> codes.consumeLink(u.id(), CodePurpose.ACTIVATION, token))
-                    .map(
-                        u -> {
-                          users.activate(u.id());
-                          audit.activated(u.id());
-                          return true;
-                        })
-                    .orElse(false)));
+            t -> {
+              var user = lockedByLink(token);
+              user.ifPresent(
+                  u -> {
+                    users.deletePending(u.id());
+                    audit.registrationCancelled(u.id());
+                  });
+              return user.isPresent();
+            }));
+  }
+
+  private Optional<UserAccount> pendingByLink(String token) {
+    return transaction.execute(
+        t ->
+            linkOwner(token)
+                .flatMap(users::findById)
+                .filter(u -> isPendingWithLink(u, token)));
+  }
+
+  private Optional<UserAccount> lockedByLink(String token) {
+    return linkOwner(token)
+        .flatMap(users::findForUpdate)
+        .filter(u -> isPendingWithLink(u, token));
+  }
+
+  private boolean isPendingWithLink(UserAccount user, String token) {
+    return user.status() == UserStatus.PENDING
+        && codes.linkUsable(user.id(), CodePurpose.ACTIVATION, token);
+  }
+
+  private Optional<UUID> linkOwner(String token) {
+    return token == null || token.isBlank() || token.length() > 100
+        ? Optional.empty()
+        : codes.linkOwner(token);
   }
 }

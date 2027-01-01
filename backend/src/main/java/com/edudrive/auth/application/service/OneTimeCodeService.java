@@ -117,25 +117,26 @@ public class OneTimeCodeService {
     return true;
   }
 
-  /** Titulaire du lien, à verrouiller avant {@link #consumeLink}. */
+  /** Titulaire du lien, même utilisé ou expiré : vérifier ensuite {@link #linkUsable}. */
   public Optional<UUID> linkOwner(String token) {
     return codes.findUserByLink(linkHash(token));
   }
 
   /**
-   * Vérifie et consomme le lien. Les essais de code ratés ne le bloquent pas : un jeton de 256 bits ne
-   * se devine pas, et un tiers pourrait sinon empêcher l'activation.
+   * Vrai si ce lien est le dernier émis, ni utilisé ni expiré. Les essais de code ratés ne le bloquent
+   * pas : un jeton de 256 bits ne se devine pas, et le mot de passe a son propre compteur.
    */
-  public boolean consumeLink(UUID userId, CodePurpose purpose, String token) {
-    Instant now = clock.instant();
-    boolean valid =
-        codes
-            .findCurrent(userId, purpose)
-            .filter(c -> now.isBefore(c.expiresAt()))
-            .filter(c -> linkHash(token).equals(c.linkHash()))
-            .isPresent();
-    if (valid) codes.closeAll(userId, purpose, now);
-    return valid;
+  public boolean linkUsable(UUID userId, CodePurpose purpose, String token) {
+    return codes
+        .findCurrent(userId, purpose)
+        .filter(c -> clock.instant().isBefore(c.expiresAt()))
+        .filter(c -> linkHash(token).equals(c.linkHash()))
+        .isPresent();
+  }
+
+  /** Rend inutilisables le code et le lien. */
+  public void close(UUID userId, CodePurpose purpose) {
+    codes.closeAll(userId, purpose, clock.instant());
   }
 
   private String newLinkToken() {
