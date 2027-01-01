@@ -210,11 +210,38 @@ Tout nouvel endpoint M1 qui accepte un mot de passe ou un code doit être limit�
 | --- | --- |
 | vide (défaut) | Inscription, création de compte, changement de contact et mot de passe oublié répondent 503 : aucun code ne peut partir. |
 | `log` | Codes écrits dans les journaux, pour une démonstration sans Mailpit. |
-| `smtp` | Emails réels. Le profil `dev` choisit `smtp` vers Mailpit. |
+| `smtp` | Emails réels. Le profil `dev` choisit `smtp` vers Mailpit, le profil `gmail` vers Gmail. |
 
 Avec `smtp` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` et `MAIL_FROM`. `PUBLIC_URL` est l'adresse de l'API écrite dans les liens d'activation et d'invitation : sur un vrai téléphone, `http://localhost:8080` ne fonctionne pas, mettre l'adresse du PC sur le réseau.
 
 **Le téléphone est simulé.** Aucun SMS n'est envoyé : pour un compte identifié par son numéro, le code est écrit dans les journaux, **même avec `smtp`**. Ne pas ouvrir l'inscription par téléphone en production sans fournisseur de SMS.
+
+### Emails réels (Gmail)
+
+Le profil `gmail` envoie de vrais emails par `smtp.gmail.com:587`, toujours chiffrés (STARTTLS obligatoire).
+
+1. **Créer un mot de passe d'application Google.** Sur le compte Gmail de l'école, activer la validation en deux étapes, puis ouvrir [Mots de passe des applications](https://myaccount.google.com/apppasswords) et en créer un pour « EduDrive ». Google affiche 16 lettres, une seule fois. Le mot de passe habituel du compte ne fonctionne pas.
+2. **Remplir `.env`** à la racine, d'après `.env.example`. Ce fichier reste local : ne jamais l'envoyer sur Git.
+
+   | Variable | Valeur |
+   | --- | --- |
+   | `SMTP_USERNAME` | L'adresse Gmail. |
+   | `SMTP_PASSWORD` | Le mot de passe d'application, **sans les espaces**. |
+   | `MAIL_FROM` | La même adresse : Gmail remplace un expéditeur qui n'est pas un alias du compte. |
+   | `PUBLIC_URL` | L'adresse du PC sur le réseau, par exemple `http://192.168.1.10:8080`, pour que les liens s'ouvrent sur un téléphone. |
+
+   Le script lit `.env` comme du Bash : entourer d'apostrophes une valeur qui contient un espace, `$`, `&` ou `#`.
+3. **Démarrer**, PostgreSQL étant lancé et le JDK 17 sélectionné, depuis la racine dans un terminal **Git Bash** (dans PowerShell, `bash` peut ouvrir WSL) :
+
+   ```bash
+   bash scripts/start-backend.sh gmail
+   ```
+
+   Sans argument, le script choisit le profil `dev` (Mailpit). Il accepte aussi les migrations Flyway arrivées dans le désordre (`SPRING_FLYWAY_OUT_OF_ORDER=true`).
+
+**Limite : environ 500 emails par jour** pour un compte Gmail gratuit ; au-delà, Google bloque les envois pendant un jour environ. Cela suffit pour une démonstration, pas pour une vraie école.
+
+**Email non reçu ?** Vérifier d'abord les **spams**. Sinon, chercher « non envoyé » dans les journaux de l'API : `MailAuthenticationException` indique un mauvais `SMTP_USERNAME` ou `SMTP_PASSWORD`.
 
 ### Relances automatiques des élèves
 

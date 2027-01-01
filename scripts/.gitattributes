@@ -1,0 +1,2 @@
+# Bash refuse les fins de ligne Windows, même avec core.autocrlf.
+*.sh text eol=lf
