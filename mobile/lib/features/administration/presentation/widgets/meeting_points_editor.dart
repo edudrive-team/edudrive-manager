@@ -4,6 +4,7 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../auth/presentation/widgets/auth_form.dart';
 import '../../domain/entities/school.dart';
 import 'account_fields.dart';
+import '../../../auth/presentation/widgets/m1_widgets.dart';
 
 /// Coordonnées collées depuis une carte (« 33.58990, -7.59120 »), ou null si elles sont invalides.
 (double, double)? parseCoordinates(String text) {
@@ -118,7 +119,7 @@ class _PointDialogState extends State<_PointDialog> {
               TextFormField(
                 controller: name,
                 maxLength: 100,
-                decoration: InputDecoration(labelText: context.t('m1.meeting.name')),
+                decoration: InputDecoration(label: FittedLabel(context.t('m1.meeting.name'))),
                 validator: (v) =>
                     requiredField(context)(v) ??
                     (widget.otherNames.contains(v!.trim().toLowerCase()) ? context.t('m1.meeting.duplicate') : null),
@@ -126,15 +127,15 @@ class _PointDialogState extends State<_PointDialog> {
               TextFormField(
                 controller: address,
                 maxLength: 255,
-                decoration: InputDecoration(labelText: context.t('m1.settings.address')),
+                decoration: InputDecoration(label: FittedLabel(context.t('m1.settings.address'))),
               ),
               TextFormField(
                 controller: gps,
                 textDirection: TextDirection.ltr,
                 decoration: InputDecoration(
-                  labelText: context.t('m1.meeting.gps'),
+                  label: FittedLabel(context.t('m1.meeting.gps')),
                   helperText: context.t('m1.meeting.gpsHint'),
-                  helperMaxLines: 2,
+                  helperMaxLines: 6,
                 ),
                 validator: (v) => parseCoordinates(v ?? '') == null ? context.t('m1.meeting.gpsInvalid') : null,
               ),

@@ -5,6 +5,7 @@ import '../../../auth/presentation/state/auth_form_controller.dart';
 import '../../../auth/presentation/widgets/auth_form.dart';
 import '../../domain/entities/accounts.dart';
 import '../../domain/usecases/administration_usecases.dart';
+import '../../../auth/presentation/widgets/m1_widgets.dart';
 
 /// Choix du moniteur référent (§3.3.1) parmi ceux qui enseignent la catégorie de l'élève.
 ///
@@ -85,10 +86,10 @@ class _ReferentDialogState extends State<ReferentDialog> {
                       key: const Key('referent'),
                       initialValue: choice,
                       isExpanded: true,
-                      decoration: InputDecoration(labelText: context.t('m1.referent.label')),
+                      decoration: InputDecoration(label: FittedLabel(context.t('m1.referent.label'))),
                       items: [
-                        DropdownMenuItem(value: _none, child: Text(context.t('m1.detail.noReferent'))),
-                        for (final m in list) DropdownMenuItem(value: m.id, child: Text(m.fullName)),
+                        DropdownMenuItem(value: _none, child: FittedLabel(context.t('m1.detail.noReferent'))),
+                        for (final m in list) DropdownMenuItem(value: m.id, child: FittedLabel(m.fullName)),
                       ],
                       onChanged: idle ? (v) => setState(() => choice = v) : null,
                     ),

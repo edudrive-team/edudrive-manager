@@ -52,7 +52,7 @@ class AuthScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(title), actions: actions),
+        appBar: AppBar(title: FittedLabel(title), actions: actions),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -116,7 +116,7 @@ class _PasswordFieldState extends State<PasswordField> {
         enableSuggestions: false,
         autofillHints: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
         decoration: InputDecoration(
-          labelText: widget.label,
+          label: FittedLabel(widget.label),
           errorMaxLines: 3,
           suffixIcon: IconButton(
             tooltip: context.t(visible ? 'm1.create.hide' : 'm1.create.show'),
@@ -149,7 +149,7 @@ class OneTimeCodeField extends StatelessWidget {
         keyboardType: TextInputType.number,
         autofillHints: const [AutofillHints.oneTimeCode],
         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-        decoration: InputDecoration(labelText: context.t('m1.totp.codeLabel')),
+        decoration: InputDecoration(label: FittedLabel(context.t('m1.totp.codeLabel'))),
         validator: (value) => (value ?? '').length == 6 ? null : context.t('m1.error.totpFormat'),
         onFieldSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
       );

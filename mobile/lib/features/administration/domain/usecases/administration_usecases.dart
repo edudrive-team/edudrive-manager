@@ -1,3 +1,4 @@
+import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/failure.dart';
 import '../../../auth/domain/entities/paged.dart';
@@ -8,6 +9,7 @@ import '../entities/accounts.dart';
 import '../entities/audit.dart';
 import '../entities/documents.dart';
 import '../entities/privacy.dart';
+import '../entities/role_rights.dart';
 import '../entities/school.dart';
 import '../repositories/administration_repositories.dart';
 
@@ -167,6 +169,22 @@ class ManageSettings {
       throw const DomainFailure(code: 'VALIDATION_FAILED', message: '« Autre » ne peut pas être obligatoire.');
     }
     return _repository.updateSettings(changes, expectedVersion: current.version);
+  }
+}
+
+// ---- Droits par rôle ----
+
+class ManageRoles {
+  const ManageRoles(this._repository);
+  final SettingsRepository _repository;
+
+  Future<List<RoleRights>> matrix() => _repository.roles();
+
+  Future<List<RoleRights>> set(RoleRights role, AdminPermission permission, bool granted) {
+    if (!granted && role.locked.contains(permission)) {
+      throw const DomainFailure(code: 'PERMISSION_LOCKED', message: 'L\'administrateur garde ce droit.');
+    }
+    return _repository.setPermission(role.role, permission, granted);
   }
 }
 

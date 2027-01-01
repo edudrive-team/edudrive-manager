@@ -1,3 +1,4 @@
+import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/paged.dart';
 import '../../../auth/domain/entities/user_role.dart';
@@ -5,6 +6,7 @@ import '../entities/accounts.dart';
 import '../entities/audit.dart';
 import '../entities/documents.dart';
 import '../entities/privacy.dart';
+import '../entities/role_rights.dart';
 import '../entities/school.dart';
 
 /// Élèves, personnel et comptes (secrétariat ; certaines actions réservées à l'admin).
@@ -59,6 +61,12 @@ abstract interface class SettingsRepository {
 
   /// Renvoie la liste à jour.
   Future<List<ManagedCategory>> setCategoryActive(String code, bool active);
+
+  /// Droits de chaque rôle (administrateur).
+  Future<List<RoleRights>> roles();
+
+  /// Renvoie la matrice à jour.
+  Future<List<RoleRights>> setPermission(UserRole role, AdminPermission permission, bool granted);
 }
 
 /// Dossier élève, pièces justificatives et photo de profil.

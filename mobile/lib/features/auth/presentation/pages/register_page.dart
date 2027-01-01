@@ -9,6 +9,7 @@ import '../widgets/google_sign_in_button.dart';
 import '../widgets/license_category_field.dart';
 import '../widgets/password_rules.dart';
 import 'activation_page.dart';
+import '../widgets/m1_widgets.dart';
 
 /// Inscription en ligne d'un élève, suivie de l'activation par code.
 ///
@@ -121,7 +122,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     fieldKey: const Key('register-category'),
                     load: widget.offeredCategories.call,
                     value: category,
-                    decoration: InputDecoration(labelText: context.t('m1.create.category')),
+                    decoration: InputDecoration(label: FittedLabel(context.t('m1.create.category'))),
                     onChanged: controller.busy ? null : (v) => setState(() => category = v),
                   ),
                   const SizedBox(height: 12),

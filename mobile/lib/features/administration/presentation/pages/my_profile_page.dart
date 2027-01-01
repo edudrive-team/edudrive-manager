@@ -117,31 +117,36 @@ class _PhotoState extends State<_Photo> {
   Widget build(BuildContext context) {
     final p = widget.profile;
     final initials = [p.firstName, p.lastName].where((n) => n.isNotEmpty).map((n) => n.characters.first).join();
-    final fallback = Text(initials.toUpperCase(), style: Theme.of(context).textTheme.headlineMedium);
+    final description = context.t('m1.profile.photo');
+    // Taille fixe : les initiales suivent le cercle, pas la taille du texte.
+    final fallback = Text(
+      initials.toUpperCase(),
+      semanticsLabel: description,
+      textScaler: TextScaler.noScaling,
+      style: Theme.of(context).textTheme.headlineMedium,
+    );
     return Column(
       children: [
-        Semantics(
-          label: context.t('m1.profile.photo'),
-          child: CircleAvatar(
-            radius: 48,
-            child: busy
-                ? const CircularProgressIndicator()
-                : FutureBuilder<DownloadedFile?>(
-                    future: photo,
-                    builder: (context, snapshot) => snapshot.data == null
-                        ? fallback
-                        : ClipOval(
-                            child: Image.memory(
-                              snapshot.data!.bytes,
-                              key: const Key('profile-photo'),
-                              width: 96,
-                              height: 96,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => fallback,
-                            ),
+        CircleAvatar(
+          radius: 48,
+          child: busy
+              ? CircularProgressIndicator(semanticsLabel: context.t('m1.loading'))
+              : FutureBuilder<DownloadedFile?>(
+                  future: photo,
+                  builder: (context, snapshot) => snapshot.data == null
+                      ? fallback
+                      : ClipOval(
+                          child: Image.memory(
+                            snapshot.data!.bytes,
+                            key: const Key('profile-photo'),
+                            semanticLabel: description,
+                            width: 96,
+                            height: 96,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => fallback,
                           ),
-                  ),
-          ),
+                        ),
+                ),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -229,9 +234,10 @@ class _ProfileFormState extends State<_ProfileForm> {
                 const SizedBox(height: 12),
                 InputDecorator(
                   decoration: InputDecoration(
-                    labelText: context.t('m1.create.email'),
+                    label: FittedLabel(context.t('m1.create.email')),
+                    helperMaxLines: 6,
                     helperText: context.t('m1.profile.emailHint'),
-                    enabled: false,
+                    suffixIcon: const Icon(Icons.lock_outline), // en lecture seule, mais lisible
                   ),
                   child: Text(p.email ?? context.t('m1.profile.noEmail')),
                 ),
@@ -242,9 +248,9 @@ class _ProfileFormState extends State<_ProfileForm> {
                     load: student.licenseCategoryLocked ? () async => const [] : M1Scope.of(context).offeredCategories.call,
                     value: category,
                     decoration: InputDecoration(
-                      labelText: context.t('m1.profile.category'),
+                      label: FittedLabel(context.t('m1.profile.category')),
                       helperText: student.licenseCategoryLocked ? context.t('m1.profile.categoryLocked') : null,
-                      helperMaxLines: 3,
+                      helperMaxLines: 6,
                     ),
                     onChanged: student.licenseCategoryLocked || !idle ? null : (v) => setState(() => category = v),
                   ),

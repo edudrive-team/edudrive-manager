@@ -7,6 +7,7 @@ import '../../../auth/presentation/widgets/auth_form.dart';
 import '../../../auth/presentation/widgets/license_category_field.dart';
 import '../../domain/entities/accounts.dart';
 import '../state/student_registration_controller.dart';
+import '../../../auth/presentation/widgets/m1_widgets.dart';
 
 /// Secrétariat et admin : inscription d'un élève au guichet. Le compte est actif tout de suite ;
 /// l'élève se connecte avec le mot de passe initial remis au guichet.
@@ -77,7 +78,8 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
         String tr(String v) => StudentRegistrationController.isTranslationKey(v) ? context.t(v) : v;
         String? refusal(String apiField) => c.fieldErrors[apiField] == null ? null : tr(c.fieldErrors[apiField]!);
         InputDecoration field(String labelKey, String apiField, {String? helper, Widget? suffix}) => InputDecoration(
-              labelText: context.t(labelKey),
+              label: FittedLabel(context.t(labelKey)),
+              helperMaxLines: 6,
               helperText: helper,
               errorText: refusal(apiField),
               errorMaxLines: 3,
@@ -127,6 +129,7 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                 FutureBuilder<List<StaffMember>>(
                   future: instructors,
                   builder: (context, snapshot) => DropdownButtonFormField<String?>(
+                    isExpanded: true,
                     key: ValueKey('referent-$category'),
                     initialValue: referentId,
                     decoration: field(
@@ -135,10 +138,10 @@ class _StudentCreatePageState extends State<StudentCreatePage> {
                       helper: snapshot.hasError ? context.t('m1.create.referentUnavailable') : null,
                     ),
                     items: [
-                      DropdownMenuItem<String?>(value: null, child: Text(context.t('m1.create.noReferent'))),
+                      DropdownMenuItem<String?>(value: null, child: FittedLabel(context.t('m1.create.noReferent'))),
                       for (final m in snapshot.data ?? const <StaffMember>[])
                         if (m.categories.contains(category))
-                          DropdownMenuItem<String?>(value: m.id, child: Text(m.fullName)),
+                          DropdownMenuItem<String?>(value: m.id, child: FittedLabel(m.fullName)),
                     ],
                     onChanged: c.busy ? null : (v) => setState(() => referentId = v),
                   ),

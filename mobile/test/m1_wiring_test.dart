@@ -4,6 +4,7 @@ import 'package:edudrive_mobile/core/config/school_time.dart';
 import 'package:edudrive_mobile/core/config/session_bridge.dart';
 import 'package:edudrive_mobile/features/auth/data/datasources/biometric_preferences.dart';
 import 'package:edudrive_mobile/features/auth/data/datasources/session_store.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/admin_permission.dart';
 import 'package:edudrive_mobile/features/auth/presentation/pages/login_page.dart';
 import 'package:edudrive_mobile/features/auth/presentation/state/biometric_controller.dart';
 import 'package:edudrive_mobile/features/booking/data/datasources/booking_remote.dart';
@@ -70,6 +71,25 @@ void main() {
     await pumpEventQueue();
     expect(bridge.session, isNull);
     expect(await store.read(), isNull);
+  });
+
+  test('droit retiré au rôle : les écrans le suivent au renouvellement suivant', () async {
+    server.handler = (r) async => switch (r.path) {
+          '/api/v1/auth/login' =>
+            jsonResponse(200, sessionJson('a1', 'r1', role: 'SECRETARY', permissions: ['STUDENT_READ', 'INCONNU'])),
+          '/api/v1/auth/refresh' => jsonResponse(200, sessionJson('a2', 'r2', role: 'SECRETARY', permissions: [])),
+          _ => apiError(401, 'UNAUTHENTICATED'),
+        };
+    await login();
+    expect(m1.compose().permissions, {AdminPermission.studentRead});
+    expect((await store.read())!.user.permissions, {AdminPermission.studentRead});
+
+    var notified = 0;
+    bridge.addListener(() => notified++);
+    await m1.authorized.renewStoredSession();
+    await pumpEventQueue();
+    expect(m1.compose().permissions, isEmpty);
+    expect(notified, 1);
   });
 
   test('mot de passe changé : session locale fermée, comme celles du serveur', () async {

@@ -5,12 +5,14 @@ import 'package:edudrive_mobile/features/administration/domain/entities/accounts
 import 'package:edudrive_mobile/features/administration/domain/entities/audit.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/privacy.dart';
+import 'package:edudrive_mobile/features/administration/domain/entities/role_rights.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/school.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/administration_repositories.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/document_files.dart';
 import 'dart:typed_data';
 
 import 'package:edudrive_mobile/features/auth/data/datasources/biometric_preferences.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/admin_permission.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/license_categories.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/my_profile.dart';
@@ -539,6 +541,33 @@ class FakeSettings extends Fake implements SettingsRepository {
     ];
   }
 
+  /// Matrice du serveur, et changements demandés.
+  Map<UserRole, Set<AdminPermission>> rights = {
+    for (final r in const [UserRole.admin, UserRole.secretary, UserRole.instructor])
+      r: {...AdminPermission.defaultsOf(r)},
+  };
+  final List<(UserRole, AdminPermission, bool)> rightChanges = [];
+
+  @override
+  Future<List<RoleRights>> roles() async => [
+        for (final MapEntry(key: role, value: granted) in rights.entries)
+          RoleRights(
+            role: role,
+            granted: {...granted},
+            locked: role == UserRole.admin ? {AdminPermission.staffManage, AdminPermission.settingsEdit} : {},
+          ),
+      ];
+
+  @override
+  Future<List<RoleRights>> setPermission(UserRole role, AdminPermission permission, bool granted) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    rightChanges.add((role, permission, granted));
+    granted ? rights[role]!.add(permission) : rights[role]!.remove(permission);
+    return roles();
+  }
+
   SchoolSettings current = SchoolSettings(
     name: 'Auto-école Atlas',
     address: 'Rabat',
@@ -840,8 +869,11 @@ AuditRecord auditRecord(String id, String module, String action, DateTime at, {S
     );
 
 class M1Fixture {
-  M1Fixture({this.role = UserRole.student});
+  M1Fixture({this.role = UserRole.student, this.permissions});
   final UserRole role;
+
+  /// Droits de la session ; null : ceux d'origine du rôle.
+  final Set<AdminPermission>? permissions;
   final packages = FakePackages();
   final accounts = FakeAccounts();
   final dossiers = FakeDossiers();
@@ -860,6 +892,7 @@ class M1Fixture {
 
   late final dependencies = M1Dependencies(
     role: role,
+    permissions: permissions,
     userId: 'u-1',
     displayName: 'Salma Berrada',
     auth: auth,
@@ -876,7 +909,8 @@ class M1Fixture {
 
   /// Application minimale : portée M1 et routes nommées gardées, comme l'app commune.
   /// Traductions de l'application commune (AppStrings), en français par défaut.
-  Widget app(String initialRoute, {Locale locale = const Locale('fr')}) => MaterialApp(
+  Widget app(String initialRoute, {Locale locale = const Locale('fr'), ThemeData? theme}) => MaterialApp(
+        theme: theme,
         initialRoute: initialRoute,
         locale: locale,
         supportedLocales: AppStrings.supported,

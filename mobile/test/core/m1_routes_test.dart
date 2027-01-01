@@ -1,4 +1,5 @@
 import 'package:edudrive_mobile/core/routing/m1_routes.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/admin_permission.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -26,6 +27,7 @@ void main() {
     '/admin/staff/i-1': admin,
     '/admin/settings': admin,
     '/admin/erasure-requests': admin,
+    '/admin/roles': admin,
   };
 
   test('chaque chemin n’est ouvert qu’aux rôles prévus, jamais sans session', () {
@@ -57,8 +59,33 @@ void main() {
       '/admin/settings',
       '/admin/erasure-requests',
       '/admin/audit',
+      '/admin/roles',
       '/profile',
     ]);
+  });
+
+  test('menu et routes suivent les droits de la session, pas seulement le rôle', () {
+    expect(m1MenuPaths(UserRole.secretary, {AdminPermission.studentRead, AdminPermission.auditRead}),
+        ['/admin/students', '/admin/audit', '/profile']);
+    expect(m1RouteAllowed(UserRole.secretary, '/admin/students/s-1', {AdminPermission.studentRead}), isTrue);
+    expect(m1RouteAllowed(UserRole.secretary, '/admin/students/s-1/edit', {AdminPermission.studentRead}), isFalse);
+    // La fiche forfait demande les deux lectures ; modifier permet de lire.
+    expect(m1RouteAllowed(UserRole.secretary, '/admin/students/s-1/package', {AdminPermission.packageRead}), isFalse);
+    expect(
+        m1RouteAllowed(UserRole.secretary, '/admin/students/s-1/package',
+            {AdminPermission.packageAdjust, AdminPermission.studentManage}),
+        isTrue);
+    // Tous les droits ne donnent pas celui d'en distribuer ; l'administrateur le garde toujours.
+    expect(m1RouteAllowed(UserRole.secretary, '/admin/roles', AdminPermission.values.toSet()), isFalse);
+    expect(m1MenuPaths(UserRole.admin, {}), ['/admin/roles', '/profile']);
+  });
+
+  testWidgets('un droit retiré ferme l’écran avant toute requête', (tester) async {
+    final f = M1Fixture(role: UserRole.secretary, permissions: {AdminPermission.packageRead});
+    await tester.pumpWidget(f.app('/admin/students'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cet écran n’est pas disponible pour votre rôle.'), findsOneWidget);
+    expect(f.accounts.searches, isEmpty);
   });
 
   for (final path in [

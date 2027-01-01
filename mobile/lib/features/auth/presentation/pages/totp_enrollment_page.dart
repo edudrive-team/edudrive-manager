@@ -182,7 +182,7 @@ class _ScanStep extends StatelessWidget {
           autofillHints: const [AutofillHints.oneTimeCode],
           inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
           decoration: InputDecoration(
-            labelText: context.t('m1.totp.codeLabel'),
+            label: FittedLabel(context.t('m1.totp.codeLabel')),
             errorText: _errorText(context, controller),
             border: const OutlineInputBorder(),
           ),

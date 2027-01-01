@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/state/auth_form_controller.dart';
 import '../../../auth/presentation/widgets/auth_form.dart';
@@ -29,7 +30,7 @@ class StaffDetailPage extends StatelessWidget {
           Text(member.fullName, style: Theme.of(context).textTheme.headlineSmall),
           Text('${roleLabel(context, member.role)} · ${accountStatusLabel(context, member.accountStatus)}'),
           // Le serveur refuse qu'un administrateur change le statut de son propre compte.
-          if (member.id != d.userId)
+          if (member.id != d.userId && d.can(AdminPermission.accountManage))
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Padding(

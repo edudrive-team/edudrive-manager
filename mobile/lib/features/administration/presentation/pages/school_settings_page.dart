@@ -142,14 +142,14 @@ class _SettingsFormState extends State<_SettingsForm> {
                     controller: name,
                     readOnly: !idle,
                     maxLength: 150,
-                    decoration: InputDecoration(labelText: context.t('m1.settings.name')),
+                    decoration: InputDecoration(label: FittedLabel(context.t('m1.settings.name'))),
                     validator: requiredField(context),
                   ),
                   TextFormField(
                     controller: address,
                     readOnly: !idle,
                     maxLength: 255,
-                    decoration: InputDecoration(labelText: context.t('m1.settings.address')),
+                    decoration: InputDecoration(label: FittedLabel(context.t('m1.settings.address'))),
                   ),
                   PhoneField(controller: phone, enabled: idle),
                   const SizedBox(height: 12),
@@ -181,9 +181,9 @@ class _SettingsFormState extends State<_SettingsForm> {
                     readOnly: !idle,
                     textDirection: TextDirection.ltr,
                     decoration: InputDecoration(
-                      labelText: context.t('m1.settings.reminderDays'),
+                      label: FittedLabel(context.t('m1.settings.reminderDays')),
                       helperText: context.t('m1.settings.reminderDaysHint'),
-                      helperMaxLines: 3,
+                      helperMaxLines: 6,
                     ),
                     validator: (v) =>
                         parseReminderDays(v ?? '') == null ? context.t('m1.settings.reminderDaysInvalid') : null,
@@ -203,30 +203,34 @@ class _SettingsFormState extends State<_SettingsForm> {
 
   Widget _day(int day, bool idle) {
     final label = context.t('m1.day.$day'), ranges = hours[day]!;
+    final slots = ranges.isEmpty
+        ? Text(context.t('m1.settings.closed'))
+        : Wrap(
+            spacing: 8,
+            children: [
+              for (final r in ranges)
+                InputChip(
+                  label: Text('${r.opens} – ${r.closes}', textDirection: TextDirection.ltr),
+                  onDeleted: idle ? () => setState(() => ranges.remove(r)) : null,
+                ),
+            ],
+          );
+    final add = IconButton(
+      tooltip: context.t('m1.settings.addRange', {'day': label}),
+      icon: const Icon(Icons.add),
+      onPressed: idle ? () => _addRange(day) : null,
+    );
+    // Grands caractères : les plages passent sous le jour, faute de place à côté.
+    if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+      return Column(
+        key: ValueKey('day-$day'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Row(children: [Expanded(child: Text(label)), add]), slots],
+      );
+    }
     return Row(
       key: ValueKey('day-$day'),
-      children: [
-        SizedBox(width: 96, child: Text(label)),
-        Expanded(
-          child: ranges.isEmpty
-              ? Text(context.t('m1.settings.closed'))
-              : Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final r in ranges)
-                      InputChip(
-                        label: Text('${r.opens} – ${r.closes}', textDirection: TextDirection.ltr),
-                        onDeleted: idle ? () => setState(() => ranges.remove(r)) : null,
-                      ),
-                  ],
-                ),
-        ),
-        IconButton(
-          tooltip: context.t('m1.settings.addRange', {'day': label}),
-          icon: const Icon(Icons.add),
-          onPressed: idle ? () => _addRange(day) : null,
-        ),
-      ],
+      children: [SizedBox(width: 96, child: Text(label)), Expanded(child: slots), add],
     );
   }
 }

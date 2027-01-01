@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/config/m1_dependencies.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/routing/m1_routes.dart';
+import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/accounts.dart';
@@ -140,7 +141,8 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final d = M1Scope.of(context);
+    final d = M1Scope.of(context), manage = d.can(AdminPermission.studentManage);
+    bool allowed(String path) => m1RouteAllowed(d.role, path, d.permissions);
     return M1AsyncView<StudentFile>(
       identity: widget.studentId,
       load: () => _load(d),
@@ -167,23 +169,26 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
               spacing: 8,
               runSpacing: 8,
               children: [
-                FilledButton.tonalIcon(
-                  onPressed: () => Navigator.pushNamed(context, '/admin/students/${widget.studentId}/package'),
-                  icon: const Icon(Icons.card_membership_outlined),
-                  label: Text(context.t('m1.detail.package')),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _edit(reload),
-                  icon: const Icon(Icons.edit_outlined),
-                  label: Text(context.t('m1.detail.edit')),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () => _changeReferent(file.student, reload),
-                  icon: const Icon(Icons.person_pin_outlined),
-                  label: Text(context.t('m1.referent.change')),
-                ),
-                // Journal d'audit : administrateur seulement.
-                if (m1RouteAllowed(d.role, '/admin/audit'))
+                if (allowed('/admin/students/${widget.studentId}/package'))
+                  FilledButton.tonalIcon(
+                    onPressed: () => Navigator.pushNamed(context, '/admin/students/${widget.studentId}/package'),
+                    icon: const Icon(Icons.card_membership_outlined),
+                    label: Text(context.t('m1.detail.package')),
+                  ),
+                if (manage)
+                  OutlinedButton.icon(
+                    onPressed: () => _edit(reload),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(context.t('m1.detail.edit')),
+                  ),
+                // Choisir un référent demande aussi l'annuaire des moniteurs.
+                if (manage && (d.can(AdminPermission.staffRead) || d.can(AdminPermission.staffManage)))
+                  OutlinedButton.icon(
+                    onPressed: () => _changeReferent(file.student, reload),
+                    icon: const Icon(Icons.person_pin_outlined),
+                    label: Text(context.t('m1.referent.change')),
+                  ),
+                if (allowed('/admin/audit'))
                   OutlinedButton.icon(
                     onPressed: () => Navigator.pushNamed(
                       context,
@@ -193,7 +198,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                     icon: const Icon(Icons.history_edu_outlined),
                     label: Text(context.t('m1.detail.audit')),
                   ),
-                if (d.role == UserRole.admin)
+                if (d.can(AdminPermission.accountManage))
                   AccountStatusButton(
                     userId: file.student.id,
                     name: file.student.fullName,
@@ -205,6 +210,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
             const SizedBox(height: 16),
             _Checklist(
               dossier: file.dossier,
+              editable: manage,
               onAdd: busyDocument != null ? null : (type) => _upload(file.dossier, reload, type: type),
             ),
             const SizedBox(height: 16),
@@ -213,6 +219,8 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                 Expanded(child: Text(context.t('m1.detail.sent'), style: Theme.of(context).textTheme.titleMedium)),
                 busyDocument == _uploading
                     ? const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                    : !manage
+                    ? const SizedBox.shrink()
                     : FilledButton.tonalIcon(
                         onPressed: busyDocument != null ? null : () => _upload(file.dossier, reload),
                         icon: const Icon(Icons.upload_file),
@@ -226,6 +234,7 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
               for (final doc in file.dossier.documents)
                 _DocumentCard(
                   document: doc,
+                  editable: manage,
                   busy: busyDocument == doc.id,
                   locked: busyDocument != null,
                   onValidate: () => _review(doc, reload, accept: true),
@@ -303,8 +312,9 @@ String checklistStatusLabel(BuildContext context, ChecklistStatus s) => context.
 String documentStatusLabel(BuildContext context, DocumentStatus s) => context.t('m1.checklist.${s.name}');
 
 class _Checklist extends StatelessWidget {
-  const _Checklist({required this.dossier, required this.onAdd});
+  const _Checklist({required this.dossier, required this.editable, required this.onAdd});
   final Dossier dossier;
+  final bool editable;
 
   /// Ajouter la pièce d'une ligne manquante, refusée ou expirée ; null pendant une autre action.
   final ValueChanged<DocumentType>? onAdd;
@@ -337,7 +347,7 @@ class _Checklist extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(checklistStatusLabel(context, item.status)),
-                  if (_needsFile(item.status))
+                  if (editable && _needsFile(item.status))
                     IconButton(
                       tooltip: context.t('m1.detail.addItem', {'label': item.label}),
                       icon: const Icon(Icons.add_a_photo_outlined),
@@ -358,6 +368,7 @@ bool _needsFile(ChecklistStatus s) =>
 class _DocumentCard extends StatelessWidget {
   const _DocumentCard({
     required this.document,
+    required this.editable,
     required this.busy,
     required this.locked,
     required this.onValidate,
@@ -365,7 +376,7 @@ class _DocumentCard extends StatelessWidget {
     required this.onDownload,
   });
   final StudentDocument document;
-  final bool busy, locked;
+  final bool editable, busy, locked;
   final VoidCallback onValidate, onReject, onDownload;
 
   @override
@@ -398,7 +409,7 @@ class _DocumentCard extends StatelessWidget {
             if (doc.rejectionReason != null)
               Text(context.t('m1.detail.rejectionReason', {'value': doc.rejectionReason!})),
             if (busy && doc.status != DocumentStatus.pending) const LinearProgressIndicator(),
-            if (doc.status == DocumentStatus.pending)
+            if (editable && doc.status == DocumentStatus.pending)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: busy
@@ -454,7 +465,7 @@ class _RejectDialogState extends State<_RejectDialog> {
             autofocus: true,
             maxLength: 255,
             maxLines: 3,
-            decoration: InputDecoration(labelText: context.t('m1.reject.reason')),
+            decoration: InputDecoration(label: FittedLabel(context.t('m1.reject.reason'))),
             validator: (v) => (v ?? '').trim().isEmpty ? context.t('m1.error.reasonRequired') : null,
           ),
         ),
@@ -507,10 +518,10 @@ class _UploadDialogState extends State<_UploadDialog> {
             DropdownButtonFormField<DocumentType>(
               initialValue: type,
               isExpanded: true,
-              decoration: InputDecoration(labelText: context.t('m1.upload.type')),
+              decoration: InputDecoration(label: FittedLabel(context.t('m1.upload.type'))),
               items: [
                 for (final t in DocumentType.values)
-                  DropdownMenuItem(value: t, child: Text(widget.labels[t] ?? documentTypeLabel(context, t))),
+                  DropdownMenuItem(value: t, child: FittedLabel(widget.labels[t] ?? documentTypeLabel(context, t))),
               ],
               onChanged: (v) => setState(() => type = v),
             ),

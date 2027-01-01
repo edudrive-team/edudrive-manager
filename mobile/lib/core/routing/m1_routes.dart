@@ -6,6 +6,7 @@ import '../../features/administration/domain/entities/audit.dart';
 import '../../features/administration/presentation/pages/audit_log_page.dart';
 import '../../features/administration/presentation/pages/erasure_requests_page.dart';
 import '../../features/administration/presentation/pages/my_profile_page.dart';
+import '../../features/administration/presentation/pages/role_permissions_page.dart';
 import '../../features/administration/presentation/pages/school_settings_page.dart';
 import '../../features/administration/presentation/pages/staff_create_page.dart';
 import '../../features/administration/presentation/pages/staff_detail_page.dart';
@@ -14,8 +15,10 @@ import '../../features/administration/presentation/pages/student_create_page.dar
 import '../../features/administration/presentation/pages/student_detail_page.dart';
 import '../../features/administration/presentation/pages/student_edit_page.dart';
 import '../../features/administration/presentation/pages/student_list_page.dart';
+import '../../features/auth/domain/entities/admin_permission.dart';
 import '../../features/auth/domain/entities/user_role.dart';
 import '../../features/auth/presentation/pages/change_password_page.dart';
+import '../../features/auth/presentation/widgets/m1_widgets.dart';
 import '../../features/packages/presentation/pages/my_ledger_page.dart';
 import '../../features/packages/presentation/pages/my_package_page.dart';
 import '../../features/packages/presentation/pages/offer_form_page.dart';
@@ -24,30 +27,46 @@ import '../../features/packages/presentation/pages/package_overview_page.dart';
 import '../../features/packages/presentation/pages/student_package_page.dart';
 
 /// Routes nommées des écrans de M1, même principe que [planningPaths] : chaque chemin
-/// déclare qui peut l'ouvrir, et la garde refuse avant de construire la page. M1 raisonne
-/// par rôle, comme les règles du serveur (`SecurityConfig`).
-const m1Paths = <String, Set<UserRole>>{
-  '/packages/mine': {UserRole.student},
-  '/packages/mine/ledger': {UserRole.student},
-  '/admin/students': _backOffice,
-  '/admin/students/new': _backOffice,
-  '/admin/packages': _backOffice,
-  '/admin/audit': _adminOnly,
-  '/admin/staff': _adminOnly,
-  '/admin/staff/new': _adminOnly,
-  '/admin/offers': _adminOnly,
-  '/admin/offers/new': _adminOnly,
-  '/admin/settings': _adminOnly,
-  '/admin/erasure-requests': _adminOnly,
+/// déclare qui peut l'ouvrir, et la garde refuse avant de construire la page. L'administration suit
+/// les droits du rôle, comme les règles du serveur (`SecurityConfig`).
+const m1Paths = <String, M1Guard>{
+  '/packages/mine': _studentOnly,
+  '/packages/mine/ledger': _studentOnly,
+  '/admin/students': _readStudents,
+  '/admin/students/new': _manageStudents,
+  '/admin/packages': _readPackages,
+  '/admin/audit': _audit,
+  '/admin/staff': _manageStaff,
+  '/admin/staff/new': _manageStaff,
+  '/admin/offers': _manageOffers,
+  '/admin/offers/new': _manageOffers,
+  '/admin/settings': _editSettings,
+  '/admin/erasure-requests': _erasure,
+  '/admin/roles': _adminOnly,
   '/profile': _everyone,
   '/profile/password': _everyone,
 };
 
-const _everyone = {UserRole.student, UserRole.instructor, UserRole.secretary, UserRole.admin};
+typedef M1Guard = bool Function(UserRole role, Set<AdminPermission> permissions);
 
-const _adminOnly = {UserRole.admin};
+bool _everyone(UserRole role, Set<AdminPermission> p) => true;
+bool _studentOnly(UserRole role, Set<AdminPermission> p) => role == UserRole.student;
 
-const _backOffice = {UserRole.secretary, UserRole.admin};
+/// Distribuer les droits reste lié au rôle, sans droit dédié.
+bool _adminOnly(UserRole role, Set<AdminPermission> p) => role == UserRole.admin;
+bool _readStudents(UserRole role, Set<AdminPermission> p) =>
+    p.contains(AdminPermission.studentRead) || p.contains(AdminPermission.studentManage);
+bool _manageStudents(UserRole role, Set<AdminPermission> p) => p.contains(AdminPermission.studentManage);
+bool _readPackages(UserRole role, Set<AdminPermission> p) =>
+    p.contains(AdminPermission.packageRead) || p.contains(AdminPermission.packageAdjust);
+
+/// La fiche forfait affiche aussi l'élève.
+bool _studentPackage(UserRole role, Set<AdminPermission> p) => _readPackages(role, p) && _readStudents(role, p);
+bool _audit(UserRole role, Set<AdminPermission> p) => p.contains(AdminPermission.auditRead);
+bool _manageStaff(UserRole role, Set<AdminPermission> p) => p.contains(AdminPermission.staffManage);
+bool _manageOffers(UserRole role, Set<AdminPermission> p) => p.contains(AdminPermission.offerManage);
+bool _editSettings(UserRole role, Set<AdminPermission> p) => p.contains(AdminPermission.settingsEdit);
+bool _erasure(UserRole role, Set<AdminPermission> p) => p.contains(AdminPermission.erasureManage);
 
 /// Fiche d'un élève : `/admin/students/<id>` ; sa modification : `.../edit` ; son forfait : `.../package`.
 final _studentPath = RegExp(r'^/admin/students/([^/]+)$');
@@ -68,15 +87,19 @@ bool isM1Path(String path) =>
     _staffPath.hasMatch(path) ||
     _offerPath.hasMatch(path);
 
-bool m1RouteAllowed(UserRole? role, String path) {
+/// [permissions] : droits de la session ; par défaut, ceux d'origine du rôle.
+bool m1RouteAllowed(UserRole? role, String path, [Set<AdminPermission>? permissions]) {
   if (role == null) return false;
-  final declared = m1Paths[path];
-  if (declared != null) return declared.contains(role);
-  if (_studentPath.hasMatch(path) || _studentEditPath.hasMatch(path) || _studentPackagePath.hasMatch(path)) {
-    return _backOffice.contains(role);
-  }
-  if (_staffPath.hasMatch(path) || _offerPath.hasMatch(path)) return _adminOnly.contains(role);
-  return false;
+  final guard = m1Paths[path] ??
+      switch (path) {
+        _ when _studentPath.hasMatch(path) => _readStudents,
+        _ when _studentEditPath.hasMatch(path) => _manageStudents,
+        _ when _studentPackagePath.hasMatch(path) => _studentPackage,
+        _ when _staffPath.hasMatch(path) => _manageStaff,
+        _ when _offerPath.hasMatch(path) => _manageOffers,
+        _ => null,
+      };
+  return guard != null && guard(role, permissions ?? AdminPermission.defaultsOf(role));
 }
 
 /// Écrans de premier niveau, proposés dans le menu ; les autres s'ouvrent depuis eux.
@@ -89,13 +112,14 @@ const _menu = [
   '/admin/settings',
   '/admin/erasure-requests',
   '/admin/audit',
+  '/admin/roles',
   '/profile',
 ];
 
-/// Chemins à proposer dans le menu, pour le rôle connecté uniquement.
-List<String> m1MenuPaths(UserRole? role) => [
+/// Chemins à proposer dans le menu, pour le rôle connecté et ses droits uniquement.
+List<String> m1MenuPaths(UserRole? role, [Set<AdminPermission>? permissions]) => [
       for (final path in _menu)
-        if (m1RouteAllowed(role, path)) path,
+        if (m1RouteAllowed(role, path, permissions)) path,
     ];
 
 /// Clé de traduction du titre (lue avec `context.t`).
@@ -112,6 +136,7 @@ String m1RouteTitle(String path) => switch (path) {
       '/admin/offers/new' => 'm1.route.newOffer',
       '/admin/settings' => 'm1.route.settings',
       '/admin/erasure-requests' => 'm1.route.erasure',
+      '/admin/roles' => 'm1.route.roles',
       '/profile' => 'm1.route.profile',
       '/profile/password' => 'm1.route.changePassword',
       _ when _studentPath.hasMatch(path) => 'm1.route.student',
@@ -134,6 +159,7 @@ Widget m1RoutePage(String path, Object? arguments) => switch (path) {
       '/admin/settings' => const SchoolSettingsPage(),
       '/admin/erasure-requests' => const ErasureRequestsPage(),
       '/admin/packages' => const PackageOverviewPage(),
+      '/admin/roles' => const RolePermissionsPage(),
       '/profile' => const MyProfilePage(),
       '/profile/password' => const ChangePasswordPage(),
       '/admin/audit' => AuditLogPage(initial: arguments is AuditFilter ? arguments : const AuditFilter()),
@@ -150,7 +176,7 @@ Widget m1RoutePage(String path, Object? arguments) => switch (path) {
 Route<void>? m1Route(RouteSettings settings, M1Dependencies? dependencies) {
   final path = settings.name ?? '';
   if (!isM1Path(path)) return null;
-  if (!m1RouteAllowed(dependencies?.role, path)) {
+  if (!m1RouteAllowed(dependencies?.role, path, dependencies?.permissions)) {
     return MaterialPageRoute<void>(
       settings: settings,
       builder: (context) => Scaffold(
@@ -167,7 +193,7 @@ Route<void>? m1Route(RouteSettings settings, M1Dependencies? dependencies) {
   return MaterialPageRoute<void>(
     settings: settings,
     builder: (context) => Scaffold(
-      appBar: AppBar(title: Text(context.t(m1RouteTitle(path)))),
+      appBar: AppBar(title: FittedLabel(context.t(m1RouteTitle(path)))),
       body: SafeArea(child: m1RoutePage(path, settings.arguments)),
     ),
   );

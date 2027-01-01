@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
+
 import '../../features/administration/data/datasources/administration_remote_data_sources.dart';
 import '../../features/administration/data/datasources/native_document_files.dart';
 import '../../features/administration/data/repositories/administration_repositories_impl.dart';
@@ -91,10 +93,11 @@ class M1Wiring {
     }
     final user = session.user, known = _user;
     // Simple renouvellement du jeton : reconnecter fermerait l'écran en cours.
-    if (known != null && known.id == user.id && known.role == user.role) return;
+    final sameUser = known != null && known.id == user.id;
+    if (sameUser && known.role == user.role && setEquals(known.permissions, user.permissions)) return;
     _user = user;
     bridge.connect(memberSession(user), () => _headers(user.id));
-    unawaited(biometrics.sessionOpened(user.id, justSignedIn: justSignedIn));
+    unawaited(biometrics.sessionOpened(user.id, justSignedIn: justSignedIn && !sameUser));
   }
 
   Future<Map<String, String>> _headers(String userId) async {
@@ -116,6 +119,7 @@ class M1Wiring {
     final user = _user!;
     return M1Dependencies(
       role: user.role,
+      permissions: user.permissions,
       userId: user.id,
       displayName: '${user.firstName} ${user.lastName}',
       auth: _repository,

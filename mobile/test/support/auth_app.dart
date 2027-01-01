@@ -34,11 +34,13 @@ class AuthFixture {
 
   /// [page] est ouverte depuis un accueil, pour vérifier aussi sa fermeture et son résultat.
   Object? result;
-  Future<void> open(WidgetTester tester, Widget page, {Locale locale = const Locale('fr')}) async {
-    tester.view.physicalSize = const Size(900, 1800);
+  Future<void> open(WidgetTester tester, Widget page,
+      {Locale locale = const Locale('fr'), Size size = const Size(900, 1800), ThemeData? theme}) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(MaterialApp(
+      theme: theme,
       locale: locale,
       supportedLocales: AppStrings.supported,
       localizationsDelegates: const [AppStrings.delegate, ...GlobalMaterialLocalizations.delegates],

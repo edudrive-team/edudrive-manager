@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../../domain/entities/admin_permission.dart';
 import '../../domain/entities/login_outcome.dart';
 import '../../domain/entities/my_profile.dart';
 import '../../domain/entities/paged.dart';
@@ -20,6 +21,7 @@ class SessionModel {
         firstName: str(user, 'firstName'),
         lastName: str(user, 'lastName'),
         role: UserRole.fromApi(str(user, 'role')),
+        grantedPermissions: _permissions(user),
       ),
     );
   }
@@ -29,8 +31,20 @@ class SessionModel {
         'accessToken': s.accessToken,
         'refreshToken': s.refreshToken,
         'expiresAt': s.expiresAt.toUtc().toIso8601String(),
-        'user': {'id': s.user.id, 'firstName': s.user.firstName, 'lastName': s.user.lastName, 'role': s.user.role.apiName},
+        'user': {
+          'id': s.user.id,
+          'firstName': s.user.firstName,
+          'lastName': s.user.lastName,
+          'role': s.user.role.apiName,
+          if (s.user.grantedPermissions != null)
+            'permissions': [for (final p in s.user.grantedPermissions!) p.apiName],
+        },
       };
+
+  static Set<AdminPermission>? _permissions(Map<String, dynamic> user) {
+    final names = user['permissions'];
+    return names is List<dynamic> ? AdminPermission.fromApi(names) : null;
+  }
 
   static Session fromStorage(Map<String, dynamic> json) {
     final user = json['user'] as Map<String, dynamic>;
@@ -43,6 +57,7 @@ class SessionModel {
         firstName: str(user, 'firstName'),
         lastName: str(user, 'lastName'),
         role: UserRole.fromApi(str(user, 'role')),
+        grantedPermissions: _permissions(user),
       ),
     );
   }

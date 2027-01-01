@@ -97,7 +97,7 @@ class _StudentFormState extends State<_StudentForm> {
                     fieldKey: const Key('student-category'),
                     load: M1Scope.of(context).offeredCategories.call,
                     value: category,
-                    decoration: InputDecoration(labelText: context.t('m1.create.category')),
+                    decoration: InputDecoration(label: FittedLabel(context.t('m1.create.category'))),
                     onChanged: idle ? (v) => setState(() => category = v!) : null,
                   ),
                   AuthSubmit(controller: controller, label: context.t('m1.save'), onPressed: submit),
