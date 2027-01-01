@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../pedagogy/presentation/pages/session_page.dart';
+
 import '../../../../core/config/m2_dependencies.dart';
 import '../../../../core/config/resource_directory.dart';
 import '../../../../core/localization/app_strings.dart';
@@ -316,7 +318,24 @@ class _LessonDetailPageState extends State<LessonDetailPage> {
                       icon: const Icon(Icons.auto_fix_high),
                       label: Text(context.t('assisted')),
                     ),
-                  if (d.onLessonSession != null && d.session.can('RUN_LESSON'))
+                  if (d.session.studentId == lesson.studentId ||
+                      (d.session.instructorId != null &&
+                          d.session.instructorId == lesson.instructorId))
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => SessionPage(
+                            lessonId: lesson.id,
+                            studentId: lesson.studentId,
+                          ),
+                        ),
+                      ),
+                      icon: const Icon(Icons.qr_code_2_outlined),
+                      label: Text(context.t('ux.openSession')),
+                    )
+                  else if (d.onLessonSession != null &&
+                      d.session.can('RUN_LESSON'))
                     OutlinedButton(
                       onPressed: () => d.onLessonSession!(context, lesson.id),
                       child: Text(context.t('lessonActionLink')),

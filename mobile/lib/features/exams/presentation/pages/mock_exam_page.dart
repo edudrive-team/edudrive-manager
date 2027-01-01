@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m2_dependencies.dart';
 import '../../../../core/widgets/async_panel.dart';
+import '../../../../core/widgets/app_components.dart';
+import '../../../../core/localization/app_strings.dart';
 
 class MockExamPage extends StatefulWidget {
   const MockExamPage({super.key});
@@ -38,9 +40,11 @@ class _MockExamPageState extends State<MockExamPage> {
 
   Future<void> start() => call(() async {
     final api = M2Scope.of(context).api;
-        final data =
-        await api.request('POST', '/api/v1/exams/mock', query: {'mode': mode})
-            as Map<String, dynamic>;
+    final data = await api.request(
+      'POST',
+      '/api/v1/exams/mock',
+      query: {'mode': mode},
+    ) as Map<String, dynamic>;
     if (!mounted) return;
     exam = data;
     final end = DateTime.parse(data['expiresAt'] as String);
@@ -80,44 +84,67 @@ class _MockExamPageState extends State<MockExamPage> {
         c['questionId'] as int: c,
     };
     final left = seconds < 0 ? 0 : seconds;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          exam == null || result != null
-              ? 'Examen blanc'
-              : 'Temps : ${left ~/ 60}:${'${left % 60}'.padLeft(2, '0')}',
-        ),
+    return AppScaffold(
+      title: Text(
+        exam == null || result != null
+            ? context.t('ux.mock')
+            : context.t('ux.timer', {
+                'value': '${left ~/ 60}:${'${left % 60}'.padLeft(2, '0')}',
+              }),
       ),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           if (error != null) ErrorPanel(error: error!),
           if (busy) const LinearProgressIndicator(),
-                    if (exam == null)
-            DropdownButton<String>(
-              value: mode,
-              items: const [
-                DropdownMenuItem(value: 'NORMAL', child: Text('Examen blanc')),
-                DropdownMenuItem(
-                  value: 'WEAK_THEMES',
-                  child: Text('Mes thèmes faibles'),
-                ),
-                DropdownMenuItem(
-                  value: 'MISSED',
-                  child: Text('Mes questions ratées'),
-                ),
-              ],
-              onChanged: (v) => setState(() => mode = v!),
-            ),
           if (exam == null)
-            FilledButton(
-              onPressed: busy ? null : start,
-              child: const Text('Commencer'),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SectionHeader(context.t('ux.examMode')),
+                  for (final (value, label, icon) in [
+                    ('NORMAL', 'ux.mock', Icons.quiz_outlined),
+                    (
+                      'WEAK_THEMES',
+                      'ux.weakMode',
+                      Icons.psychology_alt_outlined,
+                    ),
+                    ('MISSED', 'ux.missedMode', Icons.history_outlined),
+                  ])
+                    ListTile(
+                      leading: Icon(icon),
+                      title: Text(context.t(label)),
+                      trailing: Icon(
+                        mode == value
+                            ? Icons.radio_button_checked
+                            : Icons.radio_button_off,
+                      ),
+                      selected: mode == value,
+                      onTap: busy ? null : () => setState(() => mode = value),
+                    ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: busy ? null : start,
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(context.t('ux.mockStart')),
+                  ),
+                ],
+              ),
             ),
+          if (exam != null && result == null && questions.isNotEmpty) ...[
+            Text(
+              context.t('ux.progressCount', {
+                'value': '${answers.length} / ${questions.length}',
+              }),
+            ),
+            const SizedBox(height: 5),
+            LinearProgressIndicator(value: answers.length / questions.length),
+            const SizedBox(height: 14),
+          ],
           if (result != null)
             Text(
-              'Score : ${result!['scorePercent']} % - '
-              '${result!['passed'] == true ? 'Réussi' : 'Échoué'}',
+              "${result!['scorePercent']} % · ${context.t(result!['passed'] == true ? 'ux.passed' : 'ux.failed')}",
               style: Theme.of(context).textTheme.headlineSmall,
             ),
           for (final q in questions)
@@ -127,7 +154,10 @@ class _MockExamPageState extends State<MockExamPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(q['statement'] as String),
+                    Text(
+                      q['statement'] as String,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     for (final (i, choice)
                         in (q['choices'] as List<dynamic>).indexed)
                       ListTile(
@@ -142,9 +172,7 @@ class _MockExamPageState extends State<MockExamPage> {
                             : null,
                         onTap: result != null
                             ? null
-                            : () => setState(
-                                () => answers[q['id'] as int] = i,
-                              ),
+                            : () => setState(() => answers[q['id'] as int] = i),
                       ),
                     if (result != null)
                       Text('${corrections[q['id']]?['explanation'] ?? ''}'),
@@ -155,10 +183,10 @@ class _MockExamPageState extends State<MockExamPage> {
           if (exam != null && result == null)
             FilledButton(
               onPressed: busy ? null : submit,
-              child: const Text('Terminer'),
+              child: Text(context.t('confirm')),
             ),
         ],
       ),
     );
   }
-} 
+}

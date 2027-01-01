@@ -2,12 +2,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../domain/repositories/fleet_repository.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/widgets/app_components.dart';
+import '../../../../core/widgets/async_panel.dart';
 import '../../../communication/presentation/widgets/m4_widgets.dart';
 
 /// Affiche la flotte et les actions disponibles pour chaque véhicule.
 class FleetPage extends StatefulWidget {
-  const FleetPage({super.key, required this.api});
+  const FleetPage({super.key, required this.api, this.canManage = true});
   final FleetRepository api;
+  final bool canManage;
   @override
   State<FleetPage> createState() => _FleetPageState();
 }
@@ -15,6 +19,9 @@ class FleetPage extends StatefulWidget {
 /// Recharge les véhicules après une action et présente les formulaires et historiques.
 class _FleetPageState extends State<FleetPage> {
   int revision = 0;
+  String search = '';
+  String? filter;
+
   /// Ouvre le formulaire de création puis recharge la flotte.
   Future<void> create() async {
     final ok = await m4Form(context, 'add', const [
@@ -138,9 +145,7 @@ class _FleetPageState extends State<FleetPage> {
   /// Affiche les enregistrements du véhicule et les actions de clôture disponibles.
   Future<void> history(String id, String path) async {
     try {
-      final data = await widget.api.get(
-        '/api/fleet/vehicles/$id/$path',
-      );
+      final data = await widget.api.get('/api/fleet/vehicles/$id/$path');
       if (!mounted) return;
       await showDialog<void>(
         context: context,
@@ -221,9 +226,49 @@ class _FleetPageState extends State<FleetPage> {
     }
   }
 
+  String _label(BuildContext context, String? status) =>
+      context.t(switch (status) {
+        'AVAILABLE' => 'ux.available',
+        'IN_MAINTENANCE' => 'ux.maintenance',
+        'OUT_OF_SERVICE' => 'ux.outOfService',
+        'RETIRED' => 'ux.retired',
+        _ => 'ux.all',
+      });
+
   @override
   Widget build(BuildContext context) => Column(
     children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: AppSearchField(
+          label: context.t('ux.search'),
+          onChanged: (value) =>
+              setState(() => search = value.trim().toLowerCase()),
+        ),
+      ),
+      SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            for (final status in <String?>[
+              null,
+              'AVAILABLE',
+              'IN_MAINTENANCE',
+              'OUT_OF_SERVICE',
+              'RETIRED',
+            ])
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: ChoiceChip(
+                  label: Text(_label(context, status)),
+                  selected: filter == status,
+                  onSelected: (_) => setState(() => filter = status),
+                ),
+              ),
+          ],
+        ),
+      ),
       Align(
         alignment: AlignmentDirectional.centerEnd,
         child: Wrap(
@@ -233,71 +278,102 @@ class _FleetPageState extends State<FleetPage> {
               onPressed: () => setState(() => revision++),
               icon: const Icon(Icons.refresh),
             ),
-            FilledButton.icon(
-              onPressed: create,
-              icon: const Icon(Icons.add),
-              label: Text(m4t(context, 'add')),
-            ),
+            if (widget.canManage)
+              FilledButton.icon(
+                onPressed: create,
+                icon: const Icon(Icons.add),
+                label: Text(m4t(context, 'add')),
+              ),
           ],
         ),
       ),
       Expanded(
-        child: M4List(
+        child: AsyncPanel<dynamic>(
           load: () => widget.api.get('/api/fleet/vehicles'),
           revision: revision,
-          row: (v) => Card(
-            child: ListTile(
-              leading: const Icon(Icons.directions_car_outlined),
-              title: Text(
-                '${v['registration']} · ${v['make']} ${v['model']}',
-              ),
-              subtitle: Text(
-                '${v['status']} · ${v['odometerKm']} km',
-              ),
-              trailing: PopupMenuButton<String>(
-                onSelected: (a) {
-                  final id = v['id'].toString();
-                  if (a == 'incidents') {
-                    history(id, 'incidents');
-                  } else if ([
-                    'maintenanceHistory',
-                    'insuranceHistory',
-                    'inspectionHistory',
-                    'repairHistory',
-                  ].contains(a)) {
-                    final path = const {
-                      'maintenanceHistory': 'maintenance',
-                      'insuranceHistory': 'insurance',
-                      'inspectionHistory': 'inspections',
-                      'repairHistory': 'repairs',
-                    }[a]!;
-                    history(id, path);
-                  } else if (a == 'history') {
-                    history(id, 'readings');
-                  } else {
-                    action(id, a);
-                  }
-                },
-                itemBuilder: (_) => [
-                  for (final a in [
-                    'reading',
-                    'incident',
-                    'maintenance',
-                    'incidents',
-                    'history',
-                    'insurance',
-                    'inspection',
-                    'repair',
-                    'maintenanceHistory',
-                    'insuranceHistory',
-                    'inspectionHistory',
-                    'repairHistory',
-                  ])
-                    PopupMenuItem(value: a, child: Text(m4t(context, a))),
-                ],
-              ),
-            ),
-          ),
+          builder: (data) {
+            final rows =
+                (data as List)
+                    .whereType<Map>()
+                    .where(
+                      (v) =>
+                          (filter == null || v['status'] == filter) &&
+                          "${v['registration']} ${v['make']} ${v['model']}"
+                              .toLowerCase()
+                              .contains(search),
+                    )
+                    .toList()
+                  ..sort(
+                    (a, b) => a['registration'].toString().compareTo(
+                      b['registration'].toString(),
+                    ),
+                  );
+            if (rows.isEmpty) {
+              return EmptyState(context.t('empty'), icon: Icons.search_off);
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              children: [
+                for (final v in rows)
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.directions_car_outlined),
+                      title: Text(
+                        '${v['registration']} · ${v['make']} ${v['model']}',
+                      ),
+                      subtitle: Text(
+                        '${_label(context, v['status'] as String?)} · ${v['odometerKm']} km',
+                      ),
+                      trailing: PopupMenuButton<String>(
+                        onSelected: (a) {
+                          final id = v['id'].toString();
+                          if (a == 'incidents') {
+                            history(id, 'incidents');
+                          } else if ([
+                            if (widget.canManage) 'maintenanceHistory',
+                            if (widget.canManage) 'insuranceHistory',
+                            if (widget.canManage) 'inspectionHistory',
+                            if (widget.canManage) 'repairHistory',
+                          ].contains(a)) {
+                            final path = const {
+                              'maintenanceHistory': 'maintenance',
+                              'insuranceHistory': 'insurance',
+                              'inspectionHistory': 'inspections',
+                              'repairHistory': 'repairs',
+                            }[a]!;
+                            history(id, path);
+                          } else if (a == 'history') {
+                            history(id, 'readings');
+                          } else {
+                            action(id, a);
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          for (final a in [
+                            'reading',
+                            'incident',
+                            if (widget.canManage) 'maintenance',
+                            'incidents',
+                            'history',
+                            if (widget.canManage) 'insurance',
+                            if (widget.canManage) 'inspection',
+                            if (widget.canManage) 'repair',
+                            if (widget.canManage) 'maintenanceHistory',
+                            if (widget.canManage) 'insuranceHistory',
+                            if (widget.canManage) 'inspectionHistory',
+                            if (widget.canManage) 'repairHistory',
+                          ])
+                            PopupMenuItem(
+                              value: a,
+                              child: Text(m4t(context, a)),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
         ),
       ),
     ],
