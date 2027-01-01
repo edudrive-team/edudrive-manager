@@ -3,8 +3,10 @@ import 'dart:io';
 import 'package:edudrive_mobile/core/localization/app_strings.dart';
 import 'package:edudrive_mobile/core/localization/m1_strings.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
+import 'package:edudrive_mobile/features/auth/presentation/widgets/license_category_field.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:edudrive_mobile/features/auth/domain/usecases/auth_usecases.dart';
+import 'package:edudrive_mobile/features/auth/presentation/state/biometric_controller.dart';
 import 'package:edudrive_mobile/features/packages/domain/entities/package_entities.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,6 +58,10 @@ void main() {
       for (final v in ChecklistStatus.values) 'm1.checklist.${v.name}',
       for (final v in DocumentStatus.values) 'm1.checklist.${v.name}',
       for (final v in DocumentType.values) 'm1.documentType.${v.name}',
+      for (final v in UserRole.values) 'm1.role.${v.name}',
+      for (final v in UnlockFailure.values) 'm1.biometric.failure.${v.name}',
+      for (final v in translatedCategories) 'm1.category.$v',
+      for (var day = 1; day <= 7; day++) 'm1.day.$day',
     ]);
     expect(used.difference(m1StringsFr.keys.toSet()), isEmpty);
   });

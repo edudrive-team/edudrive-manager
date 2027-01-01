@@ -52,7 +52,7 @@ public class StaffAdminService {
     if (s.role() == null || s.role() == UserRole.STUDENT)
       throw invalid("INVALID_ROLE", "Rôle attendu : INSTRUCTOR, SECRETARY ou ADMIN.");
     var contact = contact(s.firstName(), s.lastName(), s.email(), s.phone());
-    var taught = checkedCategories(s.role(), s.categories());
+    var taught = checkedCategories(s.role(), s.categories(), Set.of());
     String hash = passwords.checkAndHash(s.initialPassword());
     UUID id =
         saving(
@@ -93,11 +93,11 @@ public class StaffAdminService {
   public StaffRecord update(
       UUID actor, UUID id, long expectedVersion, String firstName, String lastName, String email,
       String phone) {
-    var contact = contact(firstName, lastName, email, phone);
     saving(
         transaction,
         () -> {
           var before = get(id).account();
+          var contact = contact(firstName, lastName, email, phone, before);
           if (!directory.updateContact(id, expectedVersion, contact)) throw stale();
           var diff =
               new Diff()
@@ -116,7 +116,7 @@ public class StaffAdminService {
     transaction.executeWithoutResult(
         t -> {
           var before = get(id);
-          var taught = checkedCategories(before.account().role(), wanted);
+          var taught = checkedCategories(before.account().role(), wanted, before.categories());
           if (before.account().role() != UserRole.INSTRUCTOR)
             throw invalid("NOT_AN_INSTRUCTOR", "Seul un moniteur enseigne des catégories.");
           if (!directory.touch(id, expectedVersion)) throw stale();
@@ -127,12 +127,13 @@ public class StaffAdminService {
     return get(id);
   }
 
-  private TreeSet<String> checkedCategories(UserRole role, Set<String> wanted) {
+  /** kept : déjà enseignées ; une catégorie que l'école ne propose plus peut être gardée. */
+  private TreeSet<String> checkedCategories(UserRole role, Set<String> wanted, Set<String> kept) {
     var taught = new TreeSet<String>(wanted == null ? Set.of() : wanted);
     if (role != UserRole.INSTRUCTOR && !taught.isEmpty())
       throw invalid("NOT_AN_INSTRUCTOR", "Seul un moniteur enseigne des catégories.");
     for (String category : taught)
-      if (!categories.isCategoryOffered(category))
+      if (!kept.contains(category) && !categories.isCategoryOffered(category))
         throw invalid("UNKNOWN_CATEGORY", "Catégorie de permis non proposée : " + category + ".");
     return taught;
   }

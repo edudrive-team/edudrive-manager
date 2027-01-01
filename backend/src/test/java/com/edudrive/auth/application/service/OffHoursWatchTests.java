@@ -8,6 +8,7 @@ import com.edudrive.administration.domain.model.AuditEntry;
 import com.edudrive.administration.domain.model.OpeningHours;
 import com.edudrive.administration.domain.model.SchoolSettings;
 import com.edudrive.administration.domain.port.AuditTrail;
+import com.edudrive.auth.domain.port.OffHoursAlert;
 import com.edudrive.users.domain.model.LoginGuard;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.model.UserRole;
@@ -19,17 +20,21 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 class OffHoursWatchTests {
   private final SchoolSettingsService settings = mock(SchoolSettingsService.class);
   private final AuditTrail trail = mock(AuditTrail.class);
+  private final OffHoursAlert alert = mock(OffHoursAlert.class);
+  private final StaticListableBeanFactory beans = new StaticListableBeanFactory();
 
   OffHoursWatchTests() {
     var hours =
         new OpeningHours(Map.of(DayOfWeek.MONDAY, List.of(
             new OpeningHours.TimeRange(LocalTime.of(8, 0), LocalTime.of(19, 0)))));
     when(settings.current()).thenReturn(
-        new SchoolSettings("École", null, null, null, hours, Set.of(), 120, 14, Instant.EPOCH, null, 0));
+        new SchoolSettings("École", null, null, null, hours, Set.of(), 120, 14, List.of(), List.of(),
+            Instant.EPOCH, null, 0));
   }
 
   private static UserAccount user(UserRole role) {
@@ -42,7 +47,7 @@ class OffHoursWatchTests {
    * sans dépendre des règles futures de l'heure marocaine (qui changent, ramadan compris).
    */
   private OffHoursWatch at(String utcInstant) {
-    return new OffHoursWatch(settings, trail, Clock.fixed(Instant.parse(utcInstant), ZoneOffset.UTC),
+    return new OffHoursWatch(settings, trail, beans.getBeanProvider(OffHoursAlert.class), Clock.fixed(Instant.parse(utcInstant), ZoneOffset.UTC),
         "+01:00");
   }
 
@@ -65,6 +70,16 @@ class OffHoursWatchTests {
         .containsEntry("localTime", "2030-06-10T19:00")
         .containsEntry("day", "MONDAY")
         .containsEntry("role", "ADMIN");
+  }
+
+  @Test
+  void administratorsAreAlertedWhenEmailsAreConfigured() {
+    beans.addBean("alert", alert);
+    at("2030-06-10T18:00:00Z").loggedIn(user(UserRole.SECRETARY));
+    verify(alert).raise(
+        new OffHoursAlert.Login("A B", UserRole.SECRETARY, LocalDateTime.of(2030, 6, 10, 19, 0)));
+    at("2030-06-10T07:30:00Z").loggedIn(user(UserRole.SECRETARY)); // ouvert
+    verifyNoMoreInteractions(alert);
   }
 
   @Test

@@ -4,12 +4,21 @@ import '../config/m1_dependencies.dart';
 import '../localization/app_strings.dart';
 import '../../features/administration/domain/entities/audit.dart';
 import '../../features/administration/presentation/pages/audit_log_page.dart';
+import '../../features/administration/presentation/pages/erasure_requests_page.dart';
+import '../../features/administration/presentation/pages/my_profile_page.dart';
+import '../../features/administration/presentation/pages/school_settings_page.dart';
+import '../../features/administration/presentation/pages/staff_create_page.dart';
+import '../../features/administration/presentation/pages/staff_detail_page.dart';
+import '../../features/administration/presentation/pages/staff_list_page.dart';
 import '../../features/administration/presentation/pages/student_create_page.dart';
 import '../../features/administration/presentation/pages/student_detail_page.dart';
+import '../../features/administration/presentation/pages/student_edit_page.dart';
 import '../../features/administration/presentation/pages/student_list_page.dart';
 import '../../features/auth/domain/entities/user_role.dart';
 import '../../features/packages/presentation/pages/my_ledger_page.dart';
 import '../../features/packages/presentation/pages/my_package_page.dart';
+import '../../features/packages/presentation/pages/offer_form_page.dart';
+import '../../features/packages/presentation/pages/offer_list_page.dart';
 import '../../features/packages/presentation/pages/student_package_page.dart';
 
 /// Routes nommées des écrans de M1, même principe que [planningPaths] : chaque chemin
@@ -20,28 +29,61 @@ const m1Paths = <String, Set<UserRole>>{
   '/packages/mine/ledger': {UserRole.student},
   '/admin/students': _backOffice,
   '/admin/students/new': _backOffice,
-  '/admin/audit': {UserRole.admin},
+  '/admin/audit': _adminOnly,
+  '/admin/staff': _adminOnly,
+  '/admin/staff/new': _adminOnly,
+  '/admin/offers': _adminOnly,
+  '/admin/offers/new': _adminOnly,
+  '/admin/settings': _adminOnly,
+  '/admin/erasure-requests': _adminOnly,
+  '/profile': {UserRole.student, UserRole.instructor, UserRole.secretary, UserRole.admin},
 };
+
+const _adminOnly = {UserRole.admin};
 
 const _backOffice = {UserRole.secretary, UserRole.admin};
 
-/// Fiche d'un élève : `/admin/students/<id>` ; son forfait : `/admin/students/<id>/package`.
+/// Fiche d'un élève : `/admin/students/<id>` ; sa modification : `.../edit` ; son forfait : `.../package`.
 final _studentPath = RegExp(r'^/admin/students/([^/]+)$');
+final _studentEditPath = RegExp(r'^/admin/students/([^/]+)/edit$');
 final _studentPackagePath = RegExp(r'^/admin/students/([^/]+)/package$');
 
+/// Fiche d'un membre du personnel : `/admin/staff/<id>`.
+final _staffPath = RegExp(r'^/admin/staff/([^/]+)$');
+
+/// Offre du catalogue : `/admin/offers/<id>`.
+final _offerPath = RegExp(r'^/admin/offers/([^/]+)$');
+
 bool isM1Path(String path) =>
-    m1Paths.containsKey(path) || _studentPath.hasMatch(path) || _studentPackagePath.hasMatch(path);
+    m1Paths.containsKey(path) ||
+    _studentPath.hasMatch(path) ||
+    _studentEditPath.hasMatch(path) ||
+    _studentPackagePath.hasMatch(path) ||
+    _staffPath.hasMatch(path) ||
+    _offerPath.hasMatch(path);
 
 bool m1RouteAllowed(UserRole? role, String path) {
   if (role == null) return false;
   final declared = m1Paths[path];
   if (declared != null) return declared.contains(role);
-  if (_studentPath.hasMatch(path) || _studentPackagePath.hasMatch(path)) return _backOffice.contains(role);
+  if (_studentPath.hasMatch(path) || _studentEditPath.hasMatch(path) || _studentPackagePath.hasMatch(path)) {
+    return _backOffice.contains(role);
+  }
+  if (_staffPath.hasMatch(path) || _offerPath.hasMatch(path)) return _adminOnly.contains(role);
   return false;
 }
 
 /// Écrans de premier niveau, proposés dans le menu ; les autres s'ouvrent depuis eux.
-const _menu = ['/packages/mine', '/admin/students', '/admin/audit'];
+const _menu = [
+  '/packages/mine',
+  '/admin/students',
+  '/admin/staff',
+  '/admin/offers',
+  '/admin/settings',
+  '/admin/erasure-requests',
+  '/admin/audit',
+  '/profile',
+];
 
 /// Chemins à proposer dans le menu, pour le rôle connecté uniquement.
 List<String> m1MenuPaths(UserRole? role) => [
@@ -56,8 +98,18 @@ String m1RouteTitle(String path) => switch (path) {
       '/admin/students' => 'm1.route.students',
       '/admin/students/new' => 'm1.route.newStudent',
       '/admin/audit' => 'm1.route.audit',
+      '/admin/staff' => 'm1.route.staff',
+      '/admin/staff/new' => 'm1.route.newStaff',
+      '/admin/offers' => 'm1.route.offers',
+      '/admin/offers/new' => 'm1.route.newOffer',
+      '/admin/settings' => 'm1.route.settings',
+      '/admin/erasure-requests' => 'm1.route.erasure',
+      '/profile' => 'm1.route.profile',
       _ when _studentPath.hasMatch(path) => 'm1.route.student',
+      _ when _studentEditPath.hasMatch(path) => 'm1.route.editStudent',
       _ when _studentPackagePath.hasMatch(path) => 'm1.route.studentPackage',
+      _ when _staffPath.hasMatch(path) => 'm1.route.staffMember',
+      _ when _offerPath.hasMatch(path) => 'm1.route.offer',
       _ => 'appName',
     };
 
@@ -66,10 +118,20 @@ Widget m1RoutePage(String path, Object? arguments) => switch (path) {
       '/packages/mine/ledger' => const MyLedgerPage(),
       '/admin/students' => const StudentListPage(),
       '/admin/students/new' => const StudentCreatePage(),
+      '/admin/staff' => const StaffListPage(),
+      '/admin/staff/new' => const StaffCreatePage(),
+      '/admin/offers' => const OfferListPage(),
+      '/admin/offers/new' => const OfferFormPage(),
+      '/admin/settings' => const SchoolSettingsPage(),
+      '/admin/erasure-requests' => const ErasureRequestsPage(),
+      '/profile' => const MyProfilePage(),
       '/admin/audit' => AuditLogPage(initial: arguments is AuditFilter ? arguments : const AuditFilter()),
       _ when _studentPath.hasMatch(path) => StudentDetailPage(studentId: _studentPath.firstMatch(path)!.group(1)!),
+      _ when _studentEditPath.hasMatch(path) => StudentEditPage(studentId: _studentEditPath.firstMatch(path)!.group(1)!),
       _ when _studentPackagePath.hasMatch(path) =>
         StudentPackagePage(studentId: _studentPackagePath.firstMatch(path)!.group(1)!),
+      _ when _staffPath.hasMatch(path) => StaffDetailPage(staffId: _staffPath.firstMatch(path)!.group(1)!),
+      _ when _offerPath.hasMatch(path) => OfferFormPage(offerId: _offerPath.firstMatch(path)!.group(1)!),
       _ => const SizedBox.shrink(),
     };
 

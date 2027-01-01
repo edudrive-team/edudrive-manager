@@ -1,3 +1,4 @@
+import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/paged.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../entities/accounts.dart';
@@ -52,6 +53,12 @@ abstract interface class SettingsRepository {
   Future<SchoolSettings> settings();
 
   Future<SchoolSettings> updateSettings(SettingsChanges changes, {required int expectedVersion});
+
+  /// Toutes les catégories, y compris désactivées (administrateur).
+  Future<List<ManagedCategory>> licenseCategories();
+
+  /// Renvoie la liste à jour.
+  Future<List<ManagedCategory>> setCategoryActive(String code, bool active);
 }
 
 /// Dossier élève, pièces justificatives et photo de profil.

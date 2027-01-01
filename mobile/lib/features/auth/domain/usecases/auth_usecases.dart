@@ -1,27 +1,42 @@
 import 'dart:convert';
 
+import '../entities/license_categories.dart';
 import '../entities/failure.dart';
 import '../entities/login_outcome.dart';
 import '../entities/my_profile.dart';
 import '../entities/session.dart';
+import '../entities/person_rules.dart';
 import '../repositories/auth_repository.dart';
+import '../repositories/google_identity.dart';
 
 /// Cas d'usage des écrans ouverts sans session : connexion, inscription, activation, mot de passe.
 class AuthUseCases {
-  AuthUseCases(AuthRepository repository)
+  AuthUseCases(AuthRepository repository, {GoogleIdentity google = const NoGoogleIdentity()})
       : login = Login(repository),
+        googleLogin = GoogleLogin(repository, google),
         verifySecondFactor = VerifySecondFactor(repository),
         enrollTotp = EnrollTotp(repository),
         registerStudent = RegisterStudent(repository),
         activateAccount = ActivateAccount(repository),
-        resetPassword = ResetPassword(repository);
+        resetPassword = ResetPassword(repository),
+        offeredCategories = GetOfferedCategories(repository);
 
   final Login login;
+  final GoogleLogin googleLogin;
   final VerifySecondFactor verifySecondFactor;
   final EnrollTotp enrollTotp;
   final RegisterStudent registerStudent;
   final ActivateAccount activateAccount;
   final ResetPassword resetPassword;
+  final GetOfferedCategories offeredCategories;
+}
+
+/// Catégories de permis proposées par l'école (inscription, profil, personnel).
+class GetOfferedCategories {
+  const GetOfferedCategories(this._repository);
+  final AuthRepository _repository;
+
+  Future<List<LicenseCategory>> call() => _repository.offeredCategories();
 }
 
 /// Connexion par email ou téléphone. Un admin reçoit [SecondFactorRequired].
@@ -38,6 +53,22 @@ class Login {
   }
 }
 
+/// Connexion ou première inscription avec Google (§3.1.1). Un admin reçoit [SecondFactorRequired].
+class GoogleLogin {
+  const GoogleLogin(this._repository, this._google);
+  final AuthRepository _repository;
+  final GoogleIdentity _google;
+
+  /// Faux : le bouton n'est pas proposé.
+  bool get isAvailable => _google.isAvailable;
+
+  /// null si l'utilisateur ferme la fenêtre de Google.
+  Future<LoginOutcome?> call() async {
+    final token = await _google.idToken();
+    return token == null ? null : _repository.loginWithGoogle(idToken: token);
+  }
+}
+
 /// Second facteur de l'administrateur.
 class VerifySecondFactor {
   const VerifySecondFactor(this._repository);
@@ -47,7 +78,7 @@ class VerifySecondFactor {
     if (challenge.step != SecondFactorStep.totp) {
       throw const DomainFailure(code: 'ENROLLMENT_REQUIRED', message: 'Activez d\'abord la double authentification.');
     }
-    return _repository.verifySecondFactor(challengeToken: challenge.token, code: code.trim());
+    return _repository.verifySecondFactor(challengeToken: challenge.token, code: code.replaceAll(RegExp(r'\s'), ''));
   }
 }
 
@@ -99,6 +130,10 @@ class RegisterStudent {
     required String lastName,
     required String licenseCategory,
   }) {
+    final first = requirePersonName(firstName, 'firstName'), last = requirePersonName(lastName, 'lastName');
+    if (normalizeEmail(identifier) == null && normalizeMoroccanPhone(identifier) == null) {
+      throw const DomainFailure(code: 'INVALID_IDENTIFIER', message: 'Email ou numéro de téléphone invalide.');
+    }
     final problems = passwordProblems(password);
     if (problems.isNotEmpty) {
       throw DomainFailure(code: 'WEAK_PASSWORD', message: 'Mot de passe : ${problems.join(', ')}.');
@@ -106,8 +141,8 @@ class RegisterStudent {
     return _repository.register(
       identifier: identifier.trim(),
       password: password,
-      firstName: firstName.trim(),
-      lastName: lastName.trim(),
+      firstName: first,
+      lastName: last,
       licenseCategory: licenseCategory,
     );
   }
@@ -162,9 +197,22 @@ class UpdateMyProfile {
   const UpdateMyProfile(this._repository);
   final AuthRepository _repository;
 
-  Future<MyProfile> call(MyProfile current, {required String firstName, required String lastName}) =>
-      _repository.updateMyProfile(
-          expectedVersion: current.version, firstName: firstName.trim(), lastName: lastName.trim());
+  Future<MyProfile> call(
+    MyProfile current, {
+    required String firstName,
+    required String lastName,
+    required String phone,
+    String? licenseCategory,
+  }) {
+    requireContact(current.email, phone.trim(), savedEmail: current.email, savedPhone: current.phone);
+    return _repository.updateMyProfile(
+      expectedVersion: current.version,
+      firstName: requirePersonName(firstName, 'firstName'),
+      lastName: requirePersonName(lastName, 'lastName'),
+      phone: phone.trim(),
+      licenseCategory: licenseCategory == current.student?.licenseCategory ? null : licenseCategory,
+    );
+  }
 }
 
 /// Règles du mot de passe (cahier §3.1.1), les mêmes que `PasswordPolicy` côté serveur.

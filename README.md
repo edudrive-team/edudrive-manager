@@ -166,6 +166,121 @@ Maven inclut ces fichiers sous `db/migration` dans le classpath et dans le JAR ;
 
 Pour arrêter PostgreSQL, exécuter `docker compose stop postgres` depuis la racine. Le volume conserve les données ; ne pas utiliser `docker compose down -v` pour un arrêt normal.
 
+## Emails et relances M1
+
+### Voir les emails en développement
+
+Mailpit reçoit tous les emails sans les transmettre à personne. Depuis la racine, avec les variables PostgreSQL ci-dessus :
+
+```powershell
+docker compose up -d --wait postgres
+docker compose up -d mailpit
+
+Set-Location backend
+$env:SPRING_PROFILES_ACTIVE = 'dev'
+.\mvnw.cmd spring-boot:run
+```
+
+Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code et lien), réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
+
+### Choisir l'envoi des codes
+
+| `CODE_DELIVERY` | Effet |
+| --- | --- |
+| vide (défaut) | Inscription et mot de passe oublié répondent 503 : aucun code ne peut partir. |
+| `log` | Codes écrits dans les journaux, pour une démonstration sans Mailpit. |
+| `smtp` | Emails réels. Le profil `dev` choisit `smtp` vers Mailpit. |
+
+Avec `smtp` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` et `MAIL_FROM`. `PUBLIC_URL` est l'adresse de l'API écrite dans le lien d'activation : sur un vrai téléphone, `http://localhost:8080` ne fonctionne pas, mettre l'adresse du PC sur le réseau.
+
+**Le téléphone est simulé.** Aucun SMS n'est envoyé : pour un compte identifié par son numéro, le code est écrit dans les journaux, **même avec `smtp`**. Ne pas ouvrir l'inscription par téléphone en production sans fournisseur de SMS.
+
+### Relances automatiques des élèves
+
+Chaque jour à 9 h (heure de l'école), M1 relance les élèves dont le forfait est faible, épuisé ou proche de l'expiration, ou dont une pièce manque ou expire bientôt. Les seuils et le calendrier (`reminderDays`, par défaut J, J+3 et J+7) se règlent dans la configuration de l'auto-école ; un calendrier vide arrête les relances. `STUDENT_REMINDER_CRON` change l'heure, `-` désactive la tâche.
+
+La première relance est prévue en push et les suivantes par email, mais le service de notification de M4 ne permet pas encore de choisir le canal : chaque relance part sur tous les canaux acceptés par l'élève, et les fournisseurs push et email de M4 sont simulés (journaux). Ces relances n'apparaissent donc pas dans Mailpit.
+
+## Configurer Google OAuth
+
+Le bouton « Continuer avec Google » (M1) demande à Google un jeton d'identité ; l'API le vérifie, puis ouvre la session EduDrive habituelle.
+
+Google exige **deux** clients OAuth dans le **même** projet de la [console Google Cloud](https://console.cloud.google.com/), section « Google Auth Platform » :
+
+| Client | État | Où il sert |
+| --- | --- | --- |
+| Web | Déjà créé : `428672049157-pq74161vop4faho3l27hgvhdq9qr7466.apps.googleusercontent.com` | API (destinataire exigé du jeton) et application (`GOOGLE_SERVER_CLIENT_ID`) |
+| Android | **À créer par la personne qui compile l'APK** | Google reconnaît l'application installée ; son ID n'est reporté nulle part |
+
+L'ID client est public. Le code secret du client Web n'est pas utilisé : ne jamais l'ajouter au dépôt.
+
+### 1. Créer le client Android (personne qui compile l'APK)
+
+Un APK de debug est signé par la clé de debug **du poste qui le compile** : chaque poste a sa propre empreinte SHA-1, donc son propre client Android. Lire l'empreinte (`keytool` est fourni avec le JDK) :
+
+```powershell
+keytool -list -v -alias androiddebugkey -keystore "$env:USERPROFILE\.android\debug.keystore" -storepass android -keypass android
+```
+
+Si le fichier n'existe pas, le premier build Android le crée. Puis, dans « Google Auth Platform > Clients > Créer un client », choisir le type **Android** :
+
+- nom du package : `com.edudrive.edudrive_mobile` ;
+- empreinte du certificat SHA-1 : la valeur après `SHA1:` dans le résultat de la commande.
+
+Il faut avoir accès au projet Google Cloud ; sinon, transmettre l'empreinte à la personne qui le gère. Un APK signé avec une autre clé demande un autre client Android.
+
+### 2. Déclarer les utilisateurs test
+
+Tant que l'application est en mode test, **seuls les comptes Google déclarés dans « Google Auth Platform > Audience > Utilisateurs test » peuvent se connecter** ; Google refuse les autres. Y ajouter chaque compte utilisé pendant la démonstration.
+
+### 3. Lancer l'API
+
+L'ID client Web est déjà dans `application.properties` (`edudrive.security.oauth.google.client-id`) : rien à définir. Pour utiliser un autre projet Google :
+
+```powershell
+# Terminal de l'API, avant le démarrage
+$env:EDUDRIVE_SECURITY_OAUTH_GOOGLE_CLIENT_ID = '<autre-id-client-web>.apps.googleusercontent.com'
+```
+
+### 4. Compiler l'application
+
+Depuis `mobile/`. Sur un téléphone, remplacer `192.168.1.10` par l'adresse du PC sur le réseau :
+
+```powershell
+flutter build apk --debug --dart-define=EDUDRIVE_API_URL=http://192.168.1.10:8080 --dart-define=GOOGLE_SERVER_CLIENT_ID=428672049157-pq74161vop4faho3l27hgvhdq9qr7466.apps.googleusercontent.com
+```
+
+L'APK est dans `build/app/outputs/flutter-apk/app-debug.apk`. Sur l'émulateur :
+
+```powershell
+flutter run --dart-define=EDUDRIVE_API_URL=http://10.0.2.2:8080 --dart-define=GOOGLE_SERVER_CLIENT_ID=428672049157-pq74161vop4faho3l27hgvhdq9qr7466.apps.googleusercontent.com
+```
+
+L'APK est en mode debug : la signature de livraison n'est pas encore configurée, et une version release exige une API en HTTPS. Sans `GOOGLE_SERVER_CLIENT_ID`, le bouton est masqué ; il l'est aussi hors d'Android. L'appareil doit avoir les services Google Play et un compte Google ajouté.
+
+### Règles de connexion
+
+| Situation | Résultat |
+| --- | --- |
+| Compte actif avec le même email | Session ouverte ; le compte Google est lié au compte EduDrive. |
+| Administrateur | Code TOTP toujours demandé. |
+| Aucun compte | Compte élève actif, catégorie provisoire B (ou la première proposée), à choisir dans « Mon profil ». |
+| Inscription jamais activée | Compte activé ; l'ancien mot de passe ne fonctionne plus. |
+| Compte désactivé, verrouillé ou bloqué après trop d'échecs | Refus. |
+| Email non vérifié par Google, ou compte déjà lié à un autre compte Google | Refus. |
+
+Un compte créé avec Google n'a pas de mot de passe connu : « Mot de passe oublié » permet d'en choisir un.
+
+### En cas d'échec
+
+| Symptôme | Cause probable |
+| --- | --- |
+| « Connexion avec Google annulée » sans avoir annulé | Empreinte SHA-1 ou nom de package différent du client Android, ou ID Android fourni à la place de l'ID Web. Le détail est dans `flutter logs`. |
+| `INVALID_OAUTH_TOKEN` (401) | ID client Web différent entre l'API et `GOOGLE_SERVER_CLIENT_ID`, ou horloge du serveur décalée. |
+| `OAUTH_NOT_CONFIGURED` (503) | ID client vide dans la configuration de l'API. |
+| Google affiche un accès bloqué ou refusé | Compte absent des utilisateurs test. |
+| `OAUTH_UNAVAILABLE` (503) | L'API ne joint pas `www.googleapis.com` pour lire les clés publiques. |
+
 ## Back-end métier M2 : réservation et planification
 
 Le module M2 fournit désormais les leçons, disponibilités, congés, réservations, calendriers et arbitrages. Les contrats M1/M4, les hypothèses, les endpoints et la collection Postman sont décrits dans [la documentation planning-core](docs/api/planning-core.md).

@@ -56,11 +56,15 @@ class StudentPackageTests {
   @Test
   void extensionOnlyMovesForwardOnAnOpenPackage() {
     var p = pkg(600, 0, 0, TODAY.minusDays(3));
-    assertThat(p.extendTo(TODAY.plusDays(30)).effectiveStatus(TODAY))
+    assertThat(p.extendTo(TODAY.plusDays(30), TODAY).effectiveStatus(TODAY))
         .isEqualTo(PackageStatus.ACTIVE);
-    assertThatThrownBy(() -> p.extendTo(TODAY.minusDays(3)))
-        .isInstanceOf(PackageRuleException.class);
-    assertThatThrownBy(() -> p.closeAs(PackageStatus.EXPIRED).extendTo(TODAY.plusDays(30)))
+    assertThat(p.extendTo(TODAY, TODAY).effectiveStatus(TODAY)).isEqualTo(PackageStatus.ACTIVE);
+    // Pas plus tôt, pas déjà passée (après l'expiration mais avant aujourd'hui), pas démesurée.
+    for (var wrong : new java.time.LocalDate[] {TODAY.minusDays(3), TODAY.minusDays(1), TODAY.plusDays(1_096)})
+      assertThatThrownBy(() -> p.extendTo(wrong, TODAY))
+          .isInstanceOfSatisfying(
+              PackageRuleException.class, e -> assertThat(e.getCode()).isEqualTo("INVALID_EXTENSION"));
+    assertThatThrownBy(() -> p.closeAs(PackageStatus.EXPIRED).extendTo(TODAY.plusDays(30), TODAY))
         .isInstanceOf(PackageRuleException.class);
   }
 

@@ -9,6 +9,7 @@ import '../../domain/entities/accounts.dart';
 import '../../domain/entities/audit.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/repositories/document_files.dart';
+import '../widgets/account_status_button.dart';
 import '../widgets/student_labels.dart';
 
 typedef StudentFile = ({StudentAccount student, Dossier dossier, Map<String, String> instructors});
@@ -120,6 +121,11 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
     }
   }
 
+  Future<void> _edit(Future<void> Function() reload) async {
+    final saved = await Navigator.pushNamed(context, '/admin/students/${widget.studentId}/edit');
+    if (saved == true && mounted) await reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = M1Scope.of(context);
@@ -142,6 +148,11 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                   icon: const Icon(Icons.card_membership_outlined),
                   label: Text(context.t('m1.detail.package')),
                 ),
+                OutlinedButton.icon(
+                  onPressed: () => _edit(reload),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: Text(context.t('m1.detail.edit')),
+                ),
                 // Journal d'audit : administrateur seulement.
                 if (m1RouteAllowed(d.role, '/admin/audit'))
                   OutlinedButton.icon(
@@ -152,6 +163,13 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                     ),
                     icon: const Icon(Icons.history_edu_outlined),
                     label: Text(context.t('m1.detail.audit')),
+                  ),
+                if (d.role == UserRole.admin)
+                  AccountStatusButton(
+                    userId: file.student.id,
+                    name: file.student.fullName,
+                    status: file.student.accountStatus,
+                    onChanged: reload,
                   ),
               ],
             ),
@@ -398,7 +416,7 @@ class _RejectDialogState extends State<_RejectDialog> {
           child: TextFormField(
             controller: reason,
             autofocus: true,
-            maxLength: 500,
+            maxLength: 255,
             maxLines: 3,
             decoration: InputDecoration(labelText: context.t('m1.reject.reason')),
             validator: (v) => (v ?? '').trim().isEmpty ? context.t('m1.error.reasonRequired') : null,
@@ -469,11 +487,12 @@ class _UploadDialogState extends State<_UploadDialog> {
                     : context.t('m1.detail.validUntil', {'date': formatDate(expiresOn!)})),
                 trailing: TextButton(
                   onPressed: () async {
+                    // Une pièce qui expire aujourd'hui est refusée par le serveur.
                     final today = DateUtils.dateOnly(DateTime.now());
                     final picked = await showDatePicker(
                       context: context,
                       initialDate: expiresOn ?? today.add(const Duration(days: 365)),
-                      firstDate: today,
+                      firstDate: today.add(const Duration(days: 1)),
                       lastDate: today.add(const Duration(days: 3650)),
                     );
                     if (picked != null) setState(() => expiresOn = picked);

@@ -4,13 +4,21 @@ import 'package:edudrive_mobile/core/routing/m1_routes.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/accounts.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/audit.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
+import 'package:edudrive_mobile/features/administration/domain/entities/privacy.dart';
+import 'package:edudrive_mobile/features/administration/domain/entities/school.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/administration_repositories.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/document_files.dart';
 import 'dart:typed_data';
 
+import 'package:edudrive_mobile/features/auth/data/datasources/biometric_preferences.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/license_categories.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/my_profile.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/paged.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
+import 'package:edudrive_mobile/features/auth/domain/repositories/auth_repository.dart';
+import 'package:edudrive_mobile/features/auth/domain/repositories/biometrics.dart';
+import 'package:edudrive_mobile/features/auth/presentation/state/biometric_controller.dart';
 import 'package:edudrive_mobile/features/packages/domain/entities/package_entities.dart';
 import 'package:edudrive_mobile/features/packages/domain/repositories/package_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,6 +69,16 @@ StudentAccount student(String id, String first, String last, {StudentStatus stat
       version: 1,
     );
 
+/// Coordonnées de [s] renvoyées telles quelles.
+StudentChanges studentChanges(StudentAccount s) => StudentChanges(
+      firstName: s.firstName,
+      lastName: s.lastName,
+      email: s.email,
+      phone: s.phone,
+      licenseCategory: s.licenseCategory,
+      studentStatus: s.studentStatus,
+    );
+
 class FakePackages extends Fake implements PackageRepository {
   StudentPackage? mine;
   List<LedgerEntry> ledgerEntries = [];
@@ -97,6 +115,44 @@ class FakePackages extends Fake implements PackageRepository {
   @override
   Future<List<PackageOffer>> offers({bool activeOnly = false}) async =>
       catalog.where((o) => !activeOnly || o.active).toList();
+
+  final List<(String?, OfferDraft)> savedOffers = [];
+
+  /// Comme le serveur : deux offres actives d'une catégorie ne portent pas le même nom.
+  PackageOffer _saveOffer(String id, OfferDraft d) {
+    if (d.active &&
+        catalog.any((o) =>
+            o.active &&
+            o.id != id &&
+            o.licenseCategory == d.licenseCategory &&
+            o.name.toLowerCase() == d.name.toLowerCase())) {
+      throw offerNameTaken;
+    }
+    return PackageOffer(
+        id: id,
+        name: d.name,
+        licenseCategory: d.licenseCategory,
+        drivingMinutes: d.drivingMinutes,
+        mockExams: d.mockExams,
+        validityDays: d.validityDays,
+        active: d.active);
+  }
+
+  @override
+  Future<PackageOffer> createOffer(OfferDraft draft) async {
+    final created = _saveOffer('o-new', draft);
+    savedOffers.add((null, draft));
+    catalog = [...catalog, created];
+    return created;
+  }
+
+  @override
+  Future<PackageOffer> updateOffer(String offerId, OfferDraft draft) async {
+    final updated = _saveOffer(offerId, draft);
+    savedOffers.add((offerId, draft));
+    catalog = [for (final o in catalog) o.id == offerId ? updated : o];
+    return updated;
+  }
 
   @override
   Future<StudentPackage> assign({required String studentId, required String offerId, DateTime? startsOn}) async {
@@ -151,6 +207,13 @@ class FakePackages extends Fake implements PackageRepository {
   }
 }
 
+const offerNameTaken = DomainFailure(
+  code: 'OFFER_NAME_TAKEN',
+  message: 'message du serveur',
+  statusCode: 409,
+  fields: {'name': 'message du serveur'},
+);
+
 PackageOffer offer(String id, String name, {String category = 'B', int minutes = 1200, bool active = true}) =>
     PackageOffer(
         id: id,
@@ -190,6 +253,31 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
         orElse: () => throw const DomainFailure(code: 'NOT_FOUND', message: 'Élève introuvable.', statusCode: 404));
   }
 
+  final List<(int, StudentChanges)> studentUpdates = [];
+
+  @override
+  Future<StudentAccount> updateStudent(String id,
+      {required int expectedVersion, required StudentChanges changes}) async {
+    _failOnce();
+    final current = await student(id);
+    if (current.version != expectedVersion) throw stale;
+    studentUpdates.add((expectedVersion, changes));
+    final updated = StudentAccount(
+      id: id,
+      firstName: changes.firstName,
+      lastName: changes.lastName,
+      email: changes.email,
+      phone: changes.phone,
+      accountStatus: current.accountStatus,
+      licenseCategory: changes.licenseCategory,
+      studentStatus: changes.studentStatus,
+      referentInstructorId: current.referentInstructorId,
+      version: current.version + 1,
+    );
+    students = [for (final s in students) s.id == id ? updated : s];
+    return updated;
+  }
+
   List<StaffMember> staff = [];
   final List<NewStudent> created = [];
 
@@ -220,6 +308,291 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
   Future<Paged<StaffMember>> searchStaff({UserRole? role, String? text, int page = 0, int size = 20}) async {
     final items = staff.where((m) => role == null || m.role == role).toList();
     return Paged(items: items, total: items.length, page: page, size: size);
+  }
+
+  // ---- Administration du personnel ----
+
+  final List<NewStaffMember> createdStaff = [];
+  final List<(String, AccountStatus)> statusChanges = [];
+
+  /// Échec à renvoyer au prochain enregistrement (puis effacé).
+  Object? nextFailure;
+
+  void _failOnce() {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+  }
+
+  StaffMember _save(String id, StaffMember Function(StaffMember m) change) {
+    final updated = change(staff.firstWhere((m) => m.id == id));
+    staff = [for (final m in staff) m.id == id ? updated : m];
+    return updated;
+  }
+
+  @override
+  Future<StaffMember> staffMember(String id) async => staff.firstWhere((m) => m.id == id);
+
+  @override
+  Future<StaffMember> createStaff(NewStaffMember n) async {
+    _failOnce();
+    createdStaff.add(n);
+    final created = staffMemberOf('i-new', n.firstName, n.lastName, role: n.role, categories: n.categories.toList());
+    staff = [...staff, created];
+    return created;
+  }
+
+  @override
+  Future<StaffMember> updateStaff(String id, {required int expectedVersion, required StaffChanges changes}) async {
+    _failOnce();
+    return _save(id, (m) {
+      if (m.version != expectedVersion) throw stale;
+      return staffMemberOf(id, changes.firstName, changes.lastName,
+          role: m.role, email: changes.email, phone: changes.phone, categories: m.categories, version: m.version + 1);
+    });
+  }
+
+  @override
+  Future<StaffMember> setCategories(String id, {required int expectedVersion, required Set<String> categories}) async =>
+      _save(id, (m) {
+        if (m.version != expectedVersion) throw stale;
+        return staffMemberOf(id, m.firstName, m.lastName,
+            role: m.role,
+            email: m.email,
+            phone: m.phone,
+            categories: categories.toList()..sort(),
+            version: m.version + 1);
+      });
+
+  @override
+  Future<void> setAccountStatus(String userId, AccountStatus status) async {
+    _failOnce();
+    statusChanges.add((userId, status));
+    if (staff.any((m) => m.id == userId)) {
+      _save(
+          userId,
+          (m) => staffMemberOf(userId, m.firstName, m.lastName,
+              role: m.role, categories: m.categories, status: status, version: m.version + 1));
+    }
+  }
+}
+
+const stale = DomainFailure(code: 'STALE_VERSION', message: 'périmé', statusCode: 409);
+
+StaffMember staffMemberOf(String id, String first, String last,
+        {UserRole role = UserRole.instructor,
+        String? email,
+        String? phone,
+        List<String> categories = const [],
+        AccountStatus status = AccountStatus.active,
+        int version = 1}) =>
+    StaffMember(
+        id: id,
+        role: role,
+        firstName: first,
+        lastName: last,
+        email: email ?? '${first.toLowerCase()}@exemple.ma',
+        phone: phone,
+        accountStatus: status,
+        categories: categories,
+        version: version);
+
+const offeredByDefault = [
+  LicenseCategory(code: 'A', label: 'Moto'),
+  LicenseCategory(code: 'B', label: 'Voiture'),
+  LicenseCategory(code: 'C', label: 'Poids lourd'),
+];
+
+/// Profil de l'utilisateur connecté, avec version et verrou de catégorie comme le serveur.
+class FakeAuth extends Fake implements AuthRepository {
+  List<LicenseCategory> offered = offeredByDefault;
+
+  @override
+  Future<List<LicenseCategory>> offeredCategories() async => offered;
+
+  late MyProfile profile;
+  final List<({String first, String last, String phone, String? category})> updates = [];
+  Object? nextFailure;
+
+  void set({
+    UserRole role = UserRole.student,
+    String first = 'Salma',
+    String last = 'Berrada',
+    String? email = 'salma@exemple.ma',
+    String? phone = '+212612345678',
+    String category = 'B',
+    bool locked = false,
+    String? photoPath,
+    int version = 1,
+  }) =>
+      profile = MyProfile(
+        id: 'u-1',
+        role: role,
+        firstName: first,
+        lastName: last,
+        email: email,
+        phone: phone,
+        version: version,
+        student: role == UserRole.student
+            ? StudentInfo(
+                licenseCategory: category,
+                status: StudentStatus.active,
+                referentInstructorId: null,
+                licenseCategoryLocked: locked)
+            : null,
+        photoPath: photoPath,
+      );
+
+  @override
+  Future<MyProfile> myProfile() async => profile;
+
+  @override
+  Future<MyProfile> updateMyProfile({
+    required int expectedVersion,
+    required String firstName,
+    required String lastName,
+    required String phone,
+    String? licenseCategory,
+  }) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    if (expectedVersion != profile.version) throw stale;
+    updates.add((first: firstName, last: lastName, phone: phone, category: licenseCategory));
+    set(
+        role: profile.role,
+        first: firstName,
+        last: lastName,
+        phone: phone.isEmpty ? null : phone,
+        category: licenseCategory ?? profile.student?.licenseCategory ?? 'B',
+        photoPath: profile.photoPath,
+        version: profile.version + 1);
+    return profile;
+  }
+}
+
+class FakeSettings extends Fake implements SettingsRepository {
+  List<ManagedCategory> categories = const [
+    ManagedCategory(code: 'B', label: 'Voiture', active: true),
+    ManagedCategory(code: 'E', label: 'Remorque', active: false),
+  ];
+
+  @override
+  Future<List<ManagedCategory>> licenseCategories() async => categories;
+
+  @override
+  Future<List<ManagedCategory>> setCategoryActive(String code, bool active) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    return categories = [
+      for (final c in categories) c.code == code ? ManagedCategory(code: code, label: c.label, active: active) : c,
+    ];
+  }
+
+  SchoolSettings current = SchoolSettings(
+    name: 'Auto-école Atlas',
+    address: 'Rabat',
+    phone: '+212537000000',
+    email: 'contact@atlas.ma',
+    openingHours: const {
+      1: [TimeRange(ClockTime(8, 0), ClockTime(12, 0)), TimeRange(ClockTime(14, 0), ClockTime(18, 0))],
+    },
+    documentTypes: [
+      for (final t in DocumentType.values)
+        DocumentTypeInfo(type: t, label: t.name, canExpire: t.canExpire, required: t == DocumentType.nationalId),
+    ],
+    lowBalanceMinutes: 120,
+    expiringWithinDays: 15,
+    meetingPoints: const [MeetingPoint(id: 'p-1', name: 'Gare', latitude: 33.59, longitude: -7.61)],
+    reminderDays: const [0, 3, 7],
+    updatedAt: null,
+    version: 4,
+  );
+  final List<(SettingsChanges, int)> updates = [];
+  Object? nextFailure;
+
+  @override
+  Future<SchoolSettings> settings() async => current;
+
+  @override
+  Future<SchoolSettings> updateSettings(SettingsChanges changes, {required int expectedVersion}) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    updates.add((changes, expectedVersion));
+    return current;
+  }
+}
+
+ErasureRequestItem erasure(String id, String first, String last) => ErasureRequestItem(
+      request: ErasureRequest(
+        id: id,
+        userId: 's-$id',
+        status: ErasureStatus.requested,
+        reason: 'déménagement',
+        requestedAt: DateTime(2026, 12, 17, 10),
+        decidedAt: null,
+        decisionReason: null,
+        version: 2,
+      ),
+      firstName: first,
+      lastName: last,
+      contact: '${first.toLowerCase()}@exemple.ma',
+    );
+
+class FakePrivacy extends Fake implements PrivacyRepository {
+  List<ErasureRequestItem> pending = [];
+  final Map<String, Map<String, List<String>>> blockers = {};
+  final List<String> approved = [];
+  final List<(String, String)> rejected = [];
+  Object? nextFailure;
+
+  @override
+  Future<Paged<ErasureRequestItem>> erasureRequests(
+          {ErasureStatus status = ErasureStatus.requested, int page = 0, int size = 20}) async =>
+      Paged(items: pending.skip(page * size).take(size).toList(), total: pending.length, page: page, size: size);
+
+  @override
+  Future<ErasureReview> erasureReview(String id) async =>
+      ErasureReview(item: pending.firstWhere((i) => i.request.id == id), blockers: blockers[id] ?? const {});
+
+  ErasureRequest _close(ErasureRequest r) {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    pending = pending.where((i) => i.request.id != r.id).toList();
+    return r;
+  }
+
+  @override
+  Future<ErasureRequest> approveErasure(ErasureRequest r) async {
+    _close(r);
+    approved.add(r.id);
+    return r;
+  }
+
+  @override
+  Future<ErasureRequest> rejectErasure(ErasureRequest r, {required String reason}) async {
+    _close(r);
+    rejected.add((r.id, reason));
+    return r;
+  }
+}
+
+/// Capteur simulé : [accept] décide de la réponse ; [prompts] garde les demandes.
+class FakeAuthenticator implements BiometricAuthenticator {
+  FakeAuthenticator({this.available = true, this.accept = true});
+  bool available, accept;
+  final List<BiometricPrompt> prompts = [];
+
+  @override
+  Future<bool> isAvailable() async => available;
+
+  @override
+  Future<bool> authenticate(BiometricPrompt prompt) async {
+    prompts.add(prompt);
+    return accept;
   }
 }
 
@@ -309,6 +682,21 @@ class FakeDossiers extends Fake implements DossierRepository {
     downloads.add(downloadPath);
     return DownloadedFile(fileName: 'cin.pdf', contentType: 'application/pdf', bytes: Uint8List.fromList([1, 2, 3]));
   }
+
+  // ---- Photo de profil ----
+
+  final List<LocalFile> photos = [];
+  int photosRemoved = 0;
+
+  @override
+  Future<void> setMyPhoto(LocalFile file) async => photos.add(file);
+
+  @override
+  Future<void> removeMyPhoto() async => photosRemoved++;
+
+  @override
+  Future<DownloadedFile> photo(String userId) async =>
+      DownloadedFile(fileName: 'photo', contentType: 'image/png', bytes: Uint8List.fromList([1]));
 }
 
 /// Appareil simulé : fichier « photographié » et applications d'ouverture.
@@ -319,7 +707,7 @@ class FakeDevice implements DocumentPicker, DocumentFiles {
   bool canOpen = true;
 
   @override
-  Future<LocalFile?> pick(PickSource source) async {
+  Future<LocalFile?> pick(PickSource source, {bool portrait = false}) async {
     picks.add(source);
     return next;
   }
@@ -410,11 +798,25 @@ class M1Fixture {
   final dossiers = FakeDossiers();
   final audit = FakeAudit();
   final device = FakeDevice();
+  late final auth = FakeAuth()..set(role: role);
+  final settings = FakeSettings();
+  final privacy = FakePrivacy();
+  final authenticator = FakeAuthenticator();
+  final biometricPreferences = InMemoryBiometricPreferences();
+  late final biometrics = BiometricController(
+    authenticator: authenticator,
+    preferences: biometricPreferences,
+    refresh: () async => null,
+  );
 
   late final dependencies = M1Dependencies(
     role: role,
     userId: 'u-1',
     displayName: 'Salma Berrada',
+    auth: auth,
+    biometrics: biometrics,
+    settings: settings,
+    privacy: privacy,
     packages: packages,
     accounts: accounts,
     dossiers: dossiers,

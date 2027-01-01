@@ -5,6 +5,7 @@ import static com.edudrive.users.web.dto.UserDtos.*;
 import com.edudrive.security.AuthenticatedUser;
 import com.edudrive.users.application.service.ProfileService;
 import com.edudrive.users.application.service.ProfileService.MyProfile;
+import com.edudrive.users.application.service.ProfileService.ProfileChange;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,10 +31,21 @@ public class MeController {
   }
 
   @PutMapping
-  @Operation(summary = "Modifier mon nom ; email, téléphone et catégorie via le secrétariat")
+  @Operation(
+      summary =
+          "Modifier mon nom, mon téléphone et, avant toute leçon confirmée, ma catégorie visée ;"
+              + " email via le secrétariat")
   public MeView update(
       @AuthenticationPrincipal AuthenticatedUser me, @Valid @RequestBody UpdateMeInput in) {
-    return view(profiles.rename(me.id(), in.expectedVersion(), in.firstName(), in.lastName()));
+    return view(
+        profiles.update(
+            me.id(),
+            new ProfileChange(
+                in.expectedVersion(),
+                in.firstName(),
+                in.lastName(),
+                in.phone(),
+                in.licenseCategory())));
   }
 
   private static MeView view(MyProfile p) {
@@ -50,7 +62,10 @@ public class MeController {
             .map(
                 s ->
                     new MeView.StudentPart(
-                        s.licenseCategory(), s.status(), s.referentInstructorId()))
+                        s.licenseCategory(),
+                        s.status(),
+                        s.referentInstructorId(),
+                        p.categoryLocked()))
             .orElse(null),
         p.hasPhoto() ? ProfilePhotoController.pathOf(a.id()) : null);
   }

@@ -4,6 +4,8 @@ import com.edudrive.administration.domain.model.StudentDocument;
 import com.edudrive.administration.domain.port.StudentDocuments;
 import com.edudrive.administration.infrastructure.persistence.entity.StudentDocumentEntity;
 import jakarta.persistence.EntityManager;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,6 +15,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 @Transactional
 public class JpaStudentDocuments implements StudentDocuments {
+  private static final int BATCH = 1000;
+
   private final SpringDataStudentDocumentRepository repository;
   private final EntityManager entities;
 
@@ -24,6 +28,19 @@ public class JpaStudentDocuments implements StudentDocuments {
   @Override
   public List<StudentDocument> ofStudent(UUID studentId) {
     return repository.ofStudent(studentId).stream().map(StudentDocumentEntity::toDomain).toList();
+  }
+
+  /** Par lots : PostgreSQL limite le nombre de paramètres d'une requête. */
+  @Override
+  @Transactional(readOnly = true)
+  public List<StudentDocument> ofStudents(Collection<UUID> studentIds) {
+    var ids = List.copyOf(studentIds);
+    var found = new ArrayList<StudentDocument>();
+    for (int from = 0; from < ids.size(); from += BATCH)
+      repository.ofStudents(ids.subList(from, Math.min(from + BATCH, ids.size()))).stream()
+          .map(StudentDocumentEntity::toDomain)
+          .forEach(found::add);
+    return found;
   }
 
   @Override

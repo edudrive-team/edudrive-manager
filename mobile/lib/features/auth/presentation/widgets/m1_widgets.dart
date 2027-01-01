@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -24,6 +25,28 @@ String? failureKey(Object? error) {
     'UNSUPPORTED_FILE_TYPE' => 'm1.error.fileType',
     'EXPIRY_NOT_ALLOWED' => 'm1.error.expiryNotAllowed',
     'INVALID_TOTP_FORMAT' => 'm1.error.totpFormat',
+    'STALE_VERSION' => 'm1.error.stale',
+    'CONTACT_ALREADY_USED' => 'm1.error.accountExists',
+    'INVALID_PHONE' => 'm1.error.invalidPhone',
+    'INVALID_NAME' => 'm1.error.invalidName',
+    'INVALID_IDENTIFIER' => 'm1.auth.error.invalidIdentifier',
+    'INVALID_REFERENT' => 'm1.error.referent',
+    'INVALID_EXTENSION' => 'm1.error.extension',
+    'START_IN_PAST' || 'START_TOO_FAR' => 'm1.error.startDate',
+    'DOCUMENT_EXPIRED' || 'INVALID_EXPIRY' => 'm1.error.documentExpiry',
+    'DUPLICATE_DOCUMENT' => 'm1.error.duplicateDocument',
+    'FILE_TYPE_NOT_ALLOWED' => 'm1.error.fileType',
+    'OFFER_NOT_FOUND' => 'm1.offer.notFound',
+    'OFFER_NAME_TAKEN' => 'm1.error.offerName',
+    'SAME_PASSWORD' => 'm1.error.samePassword',
+    'INVALID_PERIOD' => 'm1.error.datesOrder',
+    'INVALID_EMAIL' => 'm1.create.invalidEmail',
+    'UNKNOWN_CATEGORY' => 'm1.auth.error.unknownCategory',
+    'LICENSE_CATEGORY_LOCKED' => 'm1.profile.categoryLocked',
+    'INVALID_OPENING_HOURS' => 'm1.settings.rangeInvalid',
+    'INVALID_MEETING_POINT' => 'm1.meeting.invalid',
+    'INVALID_REMINDER_DAYS' => 'm1.settings.reminderDaysInvalid',
+    'LAST_LICENSE_CATEGORY' => 'm1.settings.lastCategory',
     'VALIDATION_FAILED' when error.fields.containsKey('reason') => 'm1.error.reasonMin',
     'VALIDATION_FAILED' when error.fields.containsKey('minutes') => 'm1.error.adjustZero',
     'VALIDATION_FAILED' when error.fields.containsKey('newExpiresOn') => 'm1.error.extendAfter',
@@ -149,6 +172,39 @@ class FailureView extends StatelessWidget {
             ],
           ),
         ),
+      );
+}
+
+/// Nombre entier de [min] à [max] ; [check] ajoute un contrôle une fois ces bornes respectées.
+class NumberField extends StatelessWidget {
+  const NumberField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.enabled,
+    this.min = 0,
+    required this.max,
+    this.check,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final bool enabled;
+  final int min, max;
+  final String? Function(int value)? check;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: controller,
+        readOnly: !enabled,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(labelText: label, errorMaxLines: 3),
+        validator: (v) {
+          final n = int.tryParse(v ?? '');
+          if (n == null || n < min || n > max) return context.t('m1.error.number', {'min': '$min', 'max': '$max'});
+          return check?.call(n);
+        },
       );
 }
 

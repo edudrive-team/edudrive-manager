@@ -62,7 +62,10 @@ public class RegistrationService {
                     new ApiException(
                         ApiException.Kind.INVALID,
                         "INVALID_IDENTIFIER",
-                        "Email ou numéro de téléphone invalide."));
+                        "Email ou numéro de téléphone marocain invalide.",
+                        "identifier"));
+    // Avant de chercher le compte : la réponse ne doit pas dépendre de son existence.
+    students.requireNames(r.firstName(), r.lastName());
     students.requireCategory(r.licenseCategory());
     var student =
         new NewStudent(

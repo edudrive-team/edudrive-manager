@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import '../../../../core/config/m1_dependencies.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/package_entities.dart';
+import '../../domain/usecases/package_usecases.dart' show maxMinutes, maxReasonLength;
 import '../state/student_package_controller.dart';
 import '../widgets/ledger_list.dart';
 import '../widgets/package_summary.dart';
@@ -166,8 +169,11 @@ class _AssignDialog extends StatefulWidget {
 
 class _AssignDialogState extends State<_AssignDialog> {
   late final Future<List<PackageOffer>> offers = widget.offers(activeOnly: true).then((list) {
-    // Offres de la catégorie de l'élève en premier.
-    return [...list]..sort((a, b) => (a.licenseCategory == widget.category ? 0 : 1) - (b.licenseCategory == widget.category ? 0 : 1));
+    // Le serveur refuse une offre d'une autre catégorie que celle de l'élève.
+    return [
+      for (final o in list)
+        if (widget.category == null || o.licenseCategory == widget.category) o,
+    ];
   });
   String? offerId;
   late DateTime startsOn = DateUtils.dateOnly(widget.today);
@@ -332,7 +338,7 @@ class _ExtendDialogState extends State<_ExtendDialog> {
                   TextFormField(
                     controller: reason,
                     readOnly: busy,
-                    maxLength: 500,
+                    maxLength: maxReasonLength,
                     maxLines: 2,
                     decoration: InputDecoration(labelText: context.t('m1.sp.reasonAudit')),
                     validator: (v) => (v ?? '').trim().length < 3 ? context.t('m1.error.reasonMin') : null,
@@ -411,14 +417,26 @@ class _AdjustDialogState extends State<_AdjustDialog> {
                     controller: minutes,
                     readOnly: busy,
                     keyboardType: TextInputType.number,
-                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                    decoration: InputDecoration(labelText: context.t('m1.sp.minutes'), suffixText: context.t('m1.unit.min')),
-                    validator: (v) => (int.tryParse(v ?? '') ?? 0) <= 0 ? context.t('m1.sp.minutesPositive') : null,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
+                    decoration: InputDecoration(
+                      labelText: context.t('m1.sp.minutes'),
+                      suffixText: context.t('m1.unit.min'),
+                      errorMaxLines: 3,
+                    ),
+                    validator: (v) {
+                      final n = int.tryParse(v ?? '') ?? 0;
+                      if (n <= 0) return context.t('m1.sp.minutesPositive');
+                      if (n > maxMinutes) return context.t('m1.error.number', {'min': '1', 'max': '$maxMinutes'});
+                      // Le serveur refuse de retirer plus que le disponible.
+                      return !credit && n > available
+                          ? context.t('m1.sp.debitTooLarge', {'value': context.minutes(max(0, available))})
+                          : null;
+                    },
                   ),
                   TextFormField(
                     controller: reason,
                     readOnly: busy,
-                    maxLength: 500,
+                    maxLength: maxReasonLength,
                     maxLines: 2,
                     decoration: InputDecoration(labelText: context.t('m1.sp.reasonAudit')),
                     validator: (v) => (v ?? '').trim().length < 3 ? context.t('m1.error.reasonMin') : null,

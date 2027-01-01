@@ -28,6 +28,9 @@ public final class AuthDtos {
       @NotNull @Pattern(regexp = "\\d{6}", message = "6 chiffres attendus") String code,
       @NotBlank @Size(max = 200) String password) {}
 
+  /** idToken : jeton d'identité signé par le fournisseur. */
+  public record OAuthInput(@NotBlank @Size(max = 4096) String idToken) {}
+
   public record ResendInput(@NotBlank @Size(max = 255) String identifier) {}
 
   public record PasswordResetInput(
@@ -51,6 +54,21 @@ public final class AuthDtos {
           s.expiresInSeconds(),
           s.refreshToken(),
           new UserView(u.id(), u.firstName(), u.lastName(), u.role()));
+    }
+  }
+
+  /** SessionView, avec accountCreated : compte élève créé par cette connexion. */
+  public record OAuthSessionView(
+      String tokenType,
+      String accessToken,
+      long expiresIn,
+      String refreshToken,
+      UserView user,
+      boolean accountCreated) {
+    public static OAuthSessionView of(Session s, boolean accountCreated) {
+      var v = SessionView.of(s);
+      return new OAuthSessionView(
+          v.tokenType(), v.accessToken(), v.expiresIn(), v.refreshToken(), v.user(), accountCreated);
     }
   }
 }

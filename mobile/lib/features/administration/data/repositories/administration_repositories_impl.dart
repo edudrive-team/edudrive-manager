@@ -1,3 +1,4 @@
+import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/paged.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../domain/entities/accounts.dart';
@@ -65,6 +66,10 @@ class SettingsRepositoryImpl implements SettingsRepository {
   @override
   Future<SchoolSettings> updateSettings(SettingsChanges changes, {required int expectedVersion}) =>
       _remote.update(changes, expectedVersion);
+  @override
+  Future<List<ManagedCategory>> licenseCategories() => _remote.categories();
+  @override
+  Future<List<ManagedCategory>> setCategoryActive(String code, bool active) => _remote.setCategoryActive(code, active);
 }
 
 class DossierRepositoryImpl implements DossierRepository {

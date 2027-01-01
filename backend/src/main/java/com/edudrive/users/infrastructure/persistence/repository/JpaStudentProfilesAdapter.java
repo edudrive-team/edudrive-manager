@@ -26,6 +26,12 @@ public class JpaStudentProfilesAdapter implements StudentProfiles {
 
   @Override
   @Transactional(readOnly = true)
+  public Optional<String> defaultCategory() {
+    return repository.defaultCategory();
+  }
+
+  @Override
+  @Transactional(readOnly = true)
   public Optional<StudentProfile> find(UUID userId) {
     return repository
         .findById(userId)

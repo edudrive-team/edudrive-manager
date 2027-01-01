@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../domain/entities/login_outcome.dart';
 import '../../domain/usecases/auth_usecases.dart';
 import '../state/login_controller.dart';
 import '../widgets/auth_form.dart';
+import '../widgets/google_sign_in_button.dart';
 import 'activation_page.dart';
 import 'forgot_password_page.dart';
 import 'register_page.dart';
@@ -27,8 +29,12 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
+  /// Code de l'application (6 chiffres) ou code de secours (ABCD-EF23).
+  static final _secondFactorFormat = RegExp(r'^(?:\d{6}|[A-Za-z0-9]{4}-?[A-Za-z0-9]{4})$');
+
   late final controller = LoginController(
     login: widget.auth.login,
+    googleLogin: widget.auth.googleLogin,
     verifySecondFactor: widget.auth.verifySecondFactor,
   );
   final form = GlobalKey<FormState>(), codeForm = GlobalKey<FormState>();
@@ -49,6 +55,28 @@ class _LoginPageState extends State<LoginPage> {
     await controller.submit(identifier: identifier.text, password: password.text);
     // Le mot de passe ne reste pas en mémoire pendant le second facteur.
     if (mounted && controller.step != LoginStep.credentials) password.clear();
+  }
+
+  Future<void> _google() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final cancelled = context.t('m1.google.cancelled'), created = context.t('m1.google.created');
+    final outcome = await controller.submitGoogle();
+    if (outcome == null && controller.failure == null) return showGoogleMessage(messenger, cancelled);
+    if (outcome is SignedIn && outcome.accountCreated) showGoogleMessage(messenger, created);
+    if (mounted && outcome is SecondFactorRequired) password.clear();
+  }
+
+  Future<void> _register() async {
+    final outcome = await _open<SecondFactorRequired>(RegisterPage(
+      registerStudent: widget.auth.registerStudent,
+      activateAccount: widget.auth.activateAccount,
+      offeredCategories: widget.auth.offeredCategories,
+      googleLogin: widget.auth.googleLogin,
+    ));
+    if (outcome == null || !mounted) return;
+    password.clear();
+    code.clear();
+    controller.continueWith(outcome);
   }
 
   Future<void> verify() async {
@@ -121,15 +149,11 @@ class _LoginPageState extends State<LoginPage> {
               child: Text(context.t('m1.login.activate')),
             ),
           ),
+        if (widget.auth.googleLogin.isAvailable) GoogleSignInButton(onPressed: idle ? _google : null),
         const SizedBox(height: 8),
         TextButton(onPressed: idle ? _forgot : null, child: Text(context.t('m1.login.forgot'))),
         TextButton(
-          onPressed: idle
-              ? () => _open<void>(RegisterPage(
-                    registerStudent: widget.auth.registerStudent,
-                    activateAccount: widget.auth.activateAccount,
-                  ))
-              : null,
+          onPressed: idle ? _register : null,
           child: Text(context.t('m1.login.register')),
         ),
       ],
@@ -155,8 +179,12 @@ class _LoginPageState extends State<LoginPage> {
               enableSuggestions: false,
               autofillHints: const [AutofillHints.oneTimeCode],
               maxLength: 20,
-              decoration: InputDecoration(labelText: context.t('m1.login.totpCode')),
-              validator: requiredField(context),
+              decoration: InputDecoration(labelText: context.t('m1.login.totpCode'), errorMaxLines: 3),
+              validator: (v) =>
+                  requiredField(context)(v) ??
+                  (_secondFactorFormat.hasMatch(v!.replaceAll(RegExp(r'\s'), ''))
+                      ? null
+                      : context.t('m1.login.codeFormat')),
               onFieldSubmitted: (_) => verify(),
             ),
           ),

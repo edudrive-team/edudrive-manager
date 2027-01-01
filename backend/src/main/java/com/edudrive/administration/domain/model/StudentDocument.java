@@ -19,6 +19,8 @@ public record StudentDocument(
     String rejectionReason,
     long version) {
 
+  public static final int MAX_VALIDITY_YEARS = 10;
+
   /** Statuts enregistrés. */
   public enum Status {
     PENDING,
@@ -78,7 +80,11 @@ public record StudentDocument(
     if (!type.canExpire())
       throw new DocumentRuleException(
           "EXPIRY_NOT_ALLOWED", "Seul le certificat médical porte une date d'expiration.");
-    if (expiresOn.isBefore(today))
-      throw new DocumentRuleException("DOCUMENT_EXPIRED", "Cette pièce est déjà expirée.");
+    if (!expiresOn.isAfter(today))
+      throw new DocumentRuleException(
+          "DOCUMENT_EXPIRED", "La date d'expiration doit être dans le futur.");
+    if (expiresOn.isAfter(today.plusYears(MAX_VALIDITY_YEARS)))
+      throw new DocumentRuleException(
+          "INVALID_EXPIRY", "Date d'expiration à plus de " + MAX_VALIDITY_YEARS + " ans : à vérifier.");
   }
 }

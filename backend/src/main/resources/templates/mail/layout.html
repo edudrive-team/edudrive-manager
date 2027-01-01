@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" th:fragment="page(content)">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title th:text="${subject}">Sujet</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f4f6fa;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#f4f6fa;">
+  <tr>
+    <td align="center" style="padding:32px 16px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+             style="max-width:560px;background-color:#ffffff;border:1px solid #e2e7ef;border-radius:12px;font-family:Arial,Helvetica,sans-serif;color:#1f2a37;">
+        <tr>
+          <td style="background-color:#163b69;border-radius:11px 11px 0 0;padding:20px 32px;">
+            <span style="font-size:20px;font-weight:bold;color:#ffffff;" th:text="${school}">Auto-école</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:32px;font-size:16px;line-height:24px;">
+            <h1 style="margin:0 0 16px;font-size:22px;line-height:28px;color:#153659;" th:text="${subject}">Sujet</h1>
+            <th:block th:replace="${content}"/>
+          </td>
+        </tr>
+        <tr>
+          <td style="border-top:1px solid #e2e7ef;padding:20px 32px;font-size:13px;line-height:20px;color:#5b6b7f;">
+            <strong th:text="${school}">Auto-école</strong>
+            <span th:if="${schoolAddress}"><br><span th:text="${schoolAddress}">Adresse</span></span>
+            <span th:if="${schoolPhone}"><br>Tél. <span dir="ltr" th:text="${schoolPhone}">Téléphone</span></span>
+            <br>Message automatique, merci de ne pas y répondre.
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+</body>
+</html>

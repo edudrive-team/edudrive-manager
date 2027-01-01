@@ -43,7 +43,8 @@ class StudentRegistrationController extends ChangeNotifier {
       fieldErrors = switch (e.code) {
         'CONTACT_REQUIRED' => const {'email': 'm1.error.contactRequired', 'phone': 'm1.error.contactRequired'},
         'WEAK_PASSWORD' => const {'initialPassword': 'm1.error.weakPassword'},
-        _ => e.fields,
+        // Règle connue : message traduit sous le champ ; sinon celui du serveur.
+        _ => {for (final f in e.fields.entries) f.key: failureKey(e) ?? f.value},
       };
       error = fieldErrors.isEmpty ? _message(e) : null;
       _notify();

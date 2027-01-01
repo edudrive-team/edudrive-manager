@@ -4,6 +4,10 @@ import '../../features/administration/domain/repositories/administration_reposit
 import '../../features/administration/domain/repositories/document_files.dart';
 import '../../features/administration/domain/usecases/administration_usecases.dart';
 import '../../features/auth/domain/entities/user_role.dart';
+import '../../features/auth/domain/repositories/auth_repository.dart';
+import '../../features/auth/domain/usecases/auth_usecases.dart';
+import '../../features/auth/presentation/state/biometric_controller.dart';
+import '../../features/auth/presentation/widgets/biometric_widgets.dart';
 import '../../features/packages/domain/repositories/package_repository.dart';
 import '../../features/packages/domain/usecases/package_usecases.dart';
 
@@ -17,23 +21,36 @@ class M1Dependencies {
     required this.role,
     required this.userId,
     required this.displayName,
+    required AuthRepository auth,
+    required this.biometrics,
     required PackageRepository packages,
     required AccountAdminRepository accounts,
     required DossierRepository dossiers,
     required AuditRepository audit,
+    required SettingsRepository settings,
+    required PrivacyRepository privacy,
     required this.picker,
     required this.files,
-  })  : myPackage = GetMyPackage(packages),
+  })  : myProfile = GetMyProfile(auth),
+        updateMyProfile = UpdateMyProfile(auth),
+        offeredCategories = GetOfferedCategories(auth),
+        profilePhoto = ManageProfilePhoto(dossiers),
+        myPackage = GetMyPackage(packages),
         myLedger = GetMyLedger(packages),
         offers = GetOffers(packages),
+        saveOffer = SaveOffer(packages),
         studentPackages = GetStudentPackages(packages),
         assignPackage = AssignPackage(packages),
         adjustPackage = AdjustPackageMinutes(packages),
         extendPackage = ExtendPackage(packages),
         searchStudents = SearchStudents(accounts),
         getStudent = GetStudent(accounts),
+        updateStudent = UpdateStudent(accounts),
         registerStudent = RegisterStudentAtDesk(accounts),
         searchStaff = SearchStaff(accounts),
+        manageStaff = ManageStaff(accounts),
+        manageSettings = ManageSettings(settings),
+        erasureRequests = DecideErasureRequests(privacy),
         reviewDossier = ReviewStudentDossier(dossiers),
         auditLog = BrowseAuditLog(audit);
 
@@ -45,23 +62,38 @@ class M1Dependencies {
   final DocumentPicker picker;
   final DocumentFiles files;
 
+  /// Déverrouillage biométrique de cet appareil (option de la page profil).
+  final BiometricController biometrics;
+
+  final GetMyProfile myProfile;
+  final UpdateMyProfile updateMyProfile;
+  final GetOfferedCategories offeredCategories;
+  final ManageProfilePhoto profilePhoto;
   final GetMyPackage myPackage;
   final GetMyLedger myLedger;
   final GetOffers offers;
+  final SaveOffer saveOffer;
   final GetStudentPackages studentPackages;
   final AssignPackage assignPackage;
   final AdjustPackageMinutes adjustPackage;
   final ExtendPackage extendPackage;
   final SearchStudents searchStudents;
   final GetStudent getStudent;
+  final UpdateStudent updateStudent;
   final RegisterStudentAtDesk registerStudent;
   final SearchStaff searchStaff;
+  final ManageStaff manageStaff;
+  final ManageSettings manageSettings;
+  final DecideErasureRequests erasureRequests;
   final ReviewStudentDossier reviewDossier;
   final BrowseAuditLog auditLog;
 }
 
 class M1Scope extends InheritedWidget {
-  const M1Scope({super.key, required this.dependencies, required super.child});
+  /// [child] est l'application connectée ; la proposition du déverrouillage biométrique s'affiche
+  /// dessous après une première connexion.
+  M1Scope({super.key, required this.dependencies, required Widget child})
+      : super(child: BiometricOffer(controller: dependencies.biometrics, child: child));
   final M1Dependencies dependencies;
 
   static M1Dependencies of(BuildContext context) =>

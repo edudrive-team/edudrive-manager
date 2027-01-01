@@ -1,5 +1,6 @@
 package com.edudrive.auth.application.service;
 
+import com.edudrive.auth.domain.model.OAuthProvider;
 import com.edudrive.security.ApiException;
 import com.edudrive.security.AuthenticatedUser;
 import com.edudrive.security.JwtProperties;
@@ -29,6 +30,7 @@ public class AuthService {
   private final OffHoursWatch offHours;
   private final MfaChallengeIssuer mfa;
   private final TotpService totp;
+  private final AuthAudit audit;
 
   public AuthService(
       UserAccounts users,
@@ -39,7 +41,9 @@ public class AuthService {
       LoginAttemptService attempts,
       OffHoursWatch offHours,
       MfaChallengeIssuer mfa,
-      TotpService totp) {
+      TotpService totp,
+      AuthAudit audit) {
+    this.audit = audit;
     this.mfa = mfa;
     this.totp = totp;
     this.users = users;
@@ -59,6 +63,25 @@ public class AuthService {
         attempts
             .register(user.map(UserAccount::id).orElse(null), valid)
             .orElseThrow(AuthService::invalidCredentials);
+    return proceed(account);
+  }
+
+  /**
+   * Identité déjà prouvée par un fournisseur tiers. Un compte bloqué après trop d'échecs le reste :
+   * ce chemin ne contourne aucun refus de la connexion par mot de passe.
+   */
+  LoginOutcome loginWithProvider(UserAccount account, OAuthProvider provider) {
+    if (attempts.locked(account)) {
+      audit.loginFailed(account.id(), "TEMPORARILY_LOCKED");
+      throw new ApiException(
+          ApiException.Kind.UNAUTHENTICATED, "TEMPORARILY_LOCKED", "Trop d'échecs : réessayez plus tard.");
+    }
+    audit.providerAccepted(account, provider);
+    return proceed(account);
+  }
+
+  /** Premier facteur accepté : refus selon le statut, étape TOTP pour un admin, ou session. */
+  private LoginOutcome proceed(UserAccount account) {
     requireActive(account);
     // Admin : TOTP obligatoire (§3.4.1). Pas de session avant le second facteur.
     if (account.role() == UserRole.ADMIN) return new LoginOutcome(null, mfa.issue(account));
@@ -97,7 +120,7 @@ public class AuthService {
         user);
   }
 
-  /** L'état n'est révélé qu'après un mot de passe correct. */
+  /** L'état n'est révélé qu'après un premier facteur correct. */
   private static void requireActive(UserAccount user) {
     switch (user.status()) {
       case ACTIVE -> {}

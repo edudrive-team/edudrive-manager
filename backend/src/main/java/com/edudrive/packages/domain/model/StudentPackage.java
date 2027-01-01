@@ -23,6 +23,9 @@ public record StudentPackage(
     int usedMockExams,
     long version) {
 
+  /** Même maximum que la validité d'une offre (3 ans). */
+  public static final int MAX_EXTENSION_DAYS = 1_095;
+
   public int availableMinutes() {
     return totalMinutes - heldMinutes - consumedMinutes;
   }
@@ -72,13 +75,22 @@ public record StudentPackage(
         totalMockExams, usedMockExams, version);
   }
 
-  /** Prolongation : seulement plus tard, et seulement un forfait non clos. */
-  public StudentPackage extendTo(LocalDate newExpiry) {
+  /**
+   * Prolongation : seulement plus tard, pas dans le passé (le forfait resterait expiré), de
+   * {@value #MAX_EXTENSION_DAYS} jours au plus, et seulement un forfait non clos.
+   */
+  public StudentPackage extendTo(LocalDate newExpiry, LocalDate today) {
     if (status != PackageStatus.ACTIVE)
       throw new PackageRuleException("PACKAGE_CLOSED", "Forfait clos : en attribuer un nouveau.");
     if (!newExpiry.isAfter(expiresOn))
       throw new PackageRuleException(
           "INVALID_EXTENSION", "La nouvelle date doit être après le " + expiresOn + ".");
+    if (newExpiry.isBefore(today))
+      throw new PackageRuleException("INVALID_EXTENSION", "La nouvelle date est déjà passée.");
+    LocalDate from = expiresOn.isAfter(today) ? expiresOn : today;
+    if (newExpiry.isAfter(from.plusDays(MAX_EXTENSION_DAYS)))
+      throw new PackageRuleException(
+          "INVALID_EXTENSION", "Prolongation de " + MAX_EXTENSION_DAYS + " jours au maximum.");
     return new StudentPackage(
         id, studentId, offerId, status, startsOn, newExpiry, totalMinutes, heldMinutes,
         consumedMinutes, totalMockExams, usedMockExams, version);

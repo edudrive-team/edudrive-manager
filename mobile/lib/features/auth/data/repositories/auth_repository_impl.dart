@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../../domain/entities/license_categories.dart';
 import '../../domain/entities/login_outcome.dart';
 import '../../domain/entities/my_profile.dart';
 import '../../domain/entities/session.dart';
@@ -32,6 +33,13 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<LoginOutcome> login({required String identifier, required String password}) async {
     final outcome = await _remote.login(identifier, password);
+    if (outcome is SignedIn) await _open(outcome.session);
+    return outcome;
+  }
+
+  @override
+  Future<LoginOutcome> loginWithGoogle({required String idToken}) async {
+    final outcome = await _remote.loginWithGoogle(idToken);
     if (outcome is SignedIn) await _open(outcome.session);
     return outcome;
   }
@@ -103,8 +111,23 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<MyProfile> myProfile() => _remote.myProfile();
 
   @override
-  Future<MyProfile> updateMyProfile({required int expectedVersion, required String firstName, required String lastName}) =>
-      _remote.updateMyProfile(expectedVersion, firstName, lastName);
+  Future<List<LicenseCategory>> offeredCategories() => _remote.offeredCategories();
+
+  @override
+  Future<MyProfile> updateMyProfile({
+    required int expectedVersion,
+    required String firstName,
+    required String lastName,
+    required String phone,
+    String? licenseCategory,
+  }) =>
+      _remote.updateMyProfile({
+        'expectedVersion': expectedVersion,
+        'firstName': firstName,
+        'lastName': lastName,
+        'phone': phone,
+        'licenseCategory': ?licenseCategory,
+      });
 
   @override
   Future<TotpStatus> totpStatus() => _remote.totpStatus();

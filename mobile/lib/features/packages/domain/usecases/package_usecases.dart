@@ -5,6 +5,14 @@ import '../../../auth/domain/entities/paged.dart';
 import '../entities/package_entities.dart';
 import '../repositories/package_repository.dart';
 
+/// Limites du serveur pour une offre ou un ajustement, et pour un motif.
+const maxMinutes = 60000;
+const maxReasonLength = 255;
+const minOfferMinutes = 30;
+const maxOfferNameLength = 150;
+const maxOfferMockExams = 100;
+const maxOfferValidityDays = 1095;
+
 class GetMyPackage {
   const GetMyPackage(this._repository);
   final PackageRepository _repository;
@@ -24,6 +32,14 @@ class GetOffers {
   final PackageRepository _repository;
 
   Future<List<PackageOffer>> call({bool activeOnly = false}) => _repository.offers(activeOnly: activeOnly);
+
+  /// L'API n'a pas de lecture unitaire : l'offre est cherchée dans le catalogue complet.
+  Future<PackageOffer> byId(String id) async {
+    for (final o in await call()) {
+      if (o.id == id) return o;
+    }
+    throw const DomainFailure(code: 'OFFER_NOT_FOUND', message: 'Offre introuvable.');
+  }
 }
 
 /// Création ou modification d'une offre (administrateur).
@@ -32,10 +48,19 @@ class SaveOffer {
   final PackageRepository _repository;
 
   Future<PackageOffer> call(OfferDraft draft, {String? offerId}) {
-    if (draft.name.trim().isEmpty) throw _invalid('name', 'Nom obligatoire.');
-    if (draft.drivingMinutes < 30) throw _invalid('drivingMinutes', '30 minutes minimum.');
-    if (draft.validityDays < 1) throw _invalid('validityDays', 'Au moins un jour.');
-    if (draft.mockExams < 0) throw _invalid('mockExams', 'Nombre négatif interdit.');
+    final name = draft.name.trim();
+    if (name.isEmpty || name.length > maxOfferNameLength) {
+      throw _invalid('name', 'Nom obligatoire ($maxOfferNameLength caractères au maximum).');
+    }
+    if (draft.drivingMinutes < minOfferMinutes || draft.drivingMinutes > maxMinutes) {
+      throw _invalid('drivingMinutes', 'Entre $minOfferMinutes et $maxMinutes minutes.');
+    }
+    if (draft.validityDays < 1 || draft.validityDays > maxOfferValidityDays) {
+      throw _invalid('validityDays', 'Entre 1 et $maxOfferValidityDays jours.');
+    }
+    if (draft.mockExams < 0 || draft.mockExams > maxOfferMockExams) {
+      throw _invalid('mockExams', 'Entre 0 et $maxOfferMockExams.');
+    }
     return offerId == null ? _repository.createOffer(draft) : _repository.updateOffer(offerId, draft);
   }
 }
@@ -72,7 +97,7 @@ class ExtendPackage {
   final PackageRepository _repository;
 
   Future<StudentPackage> call(StudentPackage package, {required DateTime newExpiresOn, required String reason}) {
-    if (reason.trim().length < 3) throw _invalid('reason', 'Motif obligatoire (3 caractères minimum).');
+    _requireReason(reason);
     if (!newExpiresOn.isAfter(package.expiresOn)) {
       throw _invalid('newExpiresOn', 'La nouvelle date doit être après le ${package.expiresOn}.');
     }
@@ -92,7 +117,8 @@ class AdjustPackageMinutes {
   Future<StudentPackage> call(StudentPackage package,
       {required int minutes, required String reason, required String idempotencyKey}) {
     if (minutes == 0) throw _invalid('minutes', 'Ajustement nul.');
-    if (reason.trim().length < 3) throw _invalid('reason', 'Motif obligatoire (3 caractères minimum).');
+    if (minutes.abs() > maxMinutes) throw _invalid('minutesRange', '$maxMinutes minutes au maximum.');
+    _requireReason(reason);
     return _repository.adjust(
       studentId: package.studentId,
       packageId: package.id,
@@ -111,6 +137,11 @@ class AdjustPackageMinutes {
     final h = b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
     return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
+}
+
+void _requireReason(String reason) {
+  final length = reason.trim().length;
+  if (length < 3 || length > maxReasonLength) throw _invalid('reason', 'Motif obligatoire (3 à $maxReasonLength caractères).');
 }
 
 DomainFailure _invalid(String field, String message) =>

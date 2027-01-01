@@ -1,3 +1,4 @@
+import '../entities/license_categories.dart';
 import '../entities/login_outcome.dart';
 import '../entities/my_profile.dart';
 import '../entities/session.dart';
@@ -11,7 +12,13 @@ abstract interface class AuthRepository {
   /// ou session expirée (refresh refusé) : la présentation revient alors à l'écran de connexion.
   Stream<Session?> get sessionChanges;
 
+  /// Catégories de permis proposées à l'inscription ; public, sans connexion.
+  Future<List<LicenseCategory>> offeredCategories();
+
   Future<LoginOutcome> login({required String identifier, required String password});
+
+  /// Jeton d'identité Google, vérifié par le serveur ; crée un compte élève si l'email est inconnu.
+  Future<LoginOutcome> loginWithGoogle({required String idToken});
 
   /// Administrateur : code TOTP à 6 chiffres ou code de secours (`ABCD-EF23`).
   Future<Session> verifySecondFactor({required String challengeToken, required String code});
@@ -47,7 +54,14 @@ abstract interface class AuthRepository {
 
   Future<MyProfile> myProfile();
 
-  Future<MyProfile> updateMyProfile({required int expectedVersion, required String firstName, required String lastName});
+  /// [phone] vide : numéro retiré. [licenseCategory] null : inchangée (et toujours pour le personnel).
+  Future<MyProfile> updateMyProfile({
+    required int expectedVersion,
+    required String firstName,
+    required String lastName,
+    required String phone,
+    String? licenseCategory,
+  });
 
   Future<TotpStatus> totpStatus();
 

@@ -161,8 +161,11 @@ class DossierHttpTests extends PostgresTestSupport {
     as(student, multipart("/api/v1/me/documents").param("type", "NATIONAL_ID")).andExpect(status().isBadRequest());
     as(student, upload("/api/v1/me/documents", "NATIONAL_ID", "cin.pdf", PDF).param("expiresOn", TODAY.plusYears(1).toString()))
         .andExpect(jsonPath("$.code").value("EXPIRY_NOT_ALLOWED"));
-    as(student, upload("/api/v1/me/documents", "MEDICAL_CERTIFICATE", "cm.pdf", PDF).param("expiresOn", TODAY.minusDays(1).toString()))
-        .andExpect(jsonPath("$.code").value("DOCUMENT_EXPIRED"));
+    for (var date : List.of(TODAY.minusDays(1), TODAY))
+      as(student, upload("/api/v1/me/documents", "MEDICAL_CERTIFICATE", "cm.pdf", PDF).param("expiresOn", date.toString()))
+          .andExpect(jsonPath("$.code").value("DOCUMENT_EXPIRED"));
+    as(student, upload("/api/v1/me/documents", "MEDICAL_CERTIFICATE", "cm.pdf", PDF).param("expiresOn", TODAY.plusYears(11).toString()))
+        .andExpect(jsonPath("$.code").value("INVALID_EXPIRY"));
     assertThat(jdbc.queryForObject("select count(*) from student_documents where student_id = ?", Long.class, student)).isZero();
     assertThat(actions(student)).isEmpty();
   }
@@ -274,6 +277,17 @@ class DossierHttpTests extends PostgresTestSupport {
     // En base, le statut reste VALIDATED : EXPIRED est calculé à la lecture.
     assertThat(jdbc.queryForObject("select status from student_documents where id = ?", String.class, medical))
         .isEqualTo("VALIDATED");
+  }
+
+  @Test
+  void theSameFileIsNotAddedTwiceUnlessItWasRejected() throws Exception {
+    UUID first = ownUpload("NATIONAL_ID", PDF);
+    as(student, upload("/api/v1/me/documents", "NATIONAL_ID", "copie.pdf", PDF))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("DUPLICATE_DOCUMENT"));
+    ownUpload("PROOF_OF_ADDRESS", PDF); // même fichier, autre pièce
+    review(first, "REJECTED", "Copie illisible", null).andExpect(status().isOk());
+    ownUpload("NATIONAL_ID", PDF);
   }
 
   // --- Guichet et suppression ---

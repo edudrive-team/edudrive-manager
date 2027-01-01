@@ -115,12 +115,17 @@ public class DossierService {
     var today = calendar.today();
     // Règles avant stockage : une pièce refusée n'écrit aucun fichier.
     rule(() -> StudentDocument.upload(studentId, type, expiresOn, null, actor, clock.instant(), today));
-    StoredFile file;
-    try {
-      file = intake.accept(content, fileName, MAX_BYTES, allowedFor(type));
-    } catch (FileRejectedException e) {
-      throw new ApiException(ApiException.Kind.INVALID, e.getCode(), e.getMessage());
-    }
+    StoredFile file = accept(content, fileName, type);
+    // Le fichier déjà stocké est supprimé par FileIntake quand la transaction est annulée.
+    if (documents.ofStudent(studentId).stream()
+        .anyMatch(
+            d ->
+                d.type() == type
+                    && d.status() != StudentDocument.Status.REJECTED
+                    && d.displayStatus(today) != StudentDocument.Display.EXPIRED
+                    && d.file().sha256().equals(file.sha256())))
+      throw new ApiException(
+          ApiException.Kind.CONFLICT, "DUPLICATE_DOCUMENT", "Ce fichier est déjà dans le dossier.");
     var doc = StudentDocument.upload(studentId, type, expiresOn, file, actor, clock.instant(), today);
     documents.create(doc);
     trace(actor, "DOCUMENT_UPLOADED", "STUDENT_DOCUMENT", doc.id(), Map.of(
@@ -186,6 +191,14 @@ public class DossierService {
         .find(documentId)
         .filter(d -> d.studentId().equals(studentId))
         .orElseThrow(() -> new ApiException(ApiException.Kind.NOT_FOUND, "NOT_FOUND", "Pièce introuvable."));
+  }
+
+  private StoredFile accept(InputStream content, String fileName, DocumentType type) {
+    try {
+      return intake.accept(content, fileName, MAX_BYTES, allowedFor(type));
+    } catch (FileRejectedException e) {
+      throw new ApiException(ApiException.Kind.INVALID, e.getCode(), e.getMessage());
+    }
   }
 
   private void trace(UUID actor, String action, String entityType, UUID id, Map<String, Object> values) {

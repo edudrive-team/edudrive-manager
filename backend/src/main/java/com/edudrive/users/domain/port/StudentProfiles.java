@@ -8,6 +8,9 @@ import java.util.UUID;
 public interface StudentProfiles {
   boolean isCategoryOffered(String licenseCategory);
 
+  /** B si l'école la propose, sinon la première catégorie proposée. */
+  Optional<String> defaultCategory();
+
   Optional<StudentProfile> find(UUID userId);
 
   void update(UUID userId, String licenseCategory, StudentStatus status);

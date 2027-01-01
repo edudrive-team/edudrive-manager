@@ -2,6 +2,7 @@ package com.edudrive.administration.application.service;
 
 import com.edudrive.administration.domain.model.AuditEntry;
 import com.edudrive.administration.domain.model.DocumentType;
+import com.edudrive.administration.domain.model.MeetingPoint;
 import com.edudrive.administration.domain.model.OpeningHours;
 import com.edudrive.administration.domain.model.SchoolSettings;
 import com.edudrive.administration.domain.model.SettingsRuleException;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @Transactional
 public class SchoolSettingsService {
+  /** meetingPoints et reminderDays null : inchangés (application mobile d'une version précédente). */
   public record Draft(
       String name,
       String address,
@@ -27,7 +29,9 @@ public class SchoolSettingsService {
       Map<DayOfWeek, List<OpeningHours.TimeRange>> openingHours,
       Set<DocumentType> requiredDocuments,
       int lowBalanceMinutes,
-      int expiringWithinDays) {}
+      int expiringWithinDays,
+      List<MeetingPoint> meetingPoints,
+      List<Integer> reminderDays) {}
 
   private final SchoolSettingsStore store;
   private final AuditTrail audit;
@@ -46,7 +50,7 @@ public class SchoolSettingsService {
 
   public SchoolSettings update(UUID actor, Draft d, long expectedVersion) {
     var before = store.get();
-    var after = build(actor, d, before.version());
+    var after = build(actor, d, before);
     var changed = diff(describe(before), describe(after));
     if (changed.before().isEmpty()) {
       if (before.version() != expectedVersion) throw stale();
@@ -60,7 +64,7 @@ public class SchoolSettingsService {
     return store.get();
   }
 
-  private SchoolSettings build(UUID actor, Draft d, long version) {
+  private SchoolSettings build(UUID actor, Draft d, SchoolSettings before) {
     try {
       return new SchoolSettings(
           d.name().trim(),
@@ -71,9 +75,11 @@ public class SchoolSettingsService {
           d.requiredDocuments(),
           d.lowBalanceMinutes(),
           d.expiringWithinDays(),
+          d.meetingPoints() == null ? before.meetingPoints() : d.meetingPoints(),
+          d.reminderDays() == null ? before.reminderDays() : d.reminderDays(),
           clock.instant(),
           actor,
-          version);
+          before.version());
     } catch (SettingsRuleException e) {
       throw new ApiException(ApiException.Kind.INVALID, e.getCode(), e.getMessage());
     }
@@ -84,7 +90,7 @@ public class SchoolSettingsService {
     return ContactIdentifier.parse(raw)
         .filter(c -> c.type() == ContactIdentifier.Type.PHONE)
         .map(ContactIdentifier::value)
-        .orElseThrow(() -> new ApiException(ApiException.Kind.INVALID, "INVALID_PHONE", "Téléphone invalide."));
+        .orElseThrow(() -> new ApiException(ApiException.Kind.INVALID, "INVALID_PHONE", "Téléphone invalide : 05, 06 ou 07 suivi de 8 chiffres, ou +212 suivi de 9 chiffres.", "phone"));
   }
 
   private static String email(String raw) {
@@ -92,7 +98,7 @@ public class SchoolSettingsService {
     return ContactIdentifier.parse(raw)
         .filter(c -> c.type() == ContactIdentifier.Type.EMAIL)
         .map(ContactIdentifier::value)
-        .orElseThrow(() -> new ApiException(ApiException.Kind.INVALID, "INVALID_EMAIL", "Email invalide."));
+        .orElseThrow(() -> new ApiException(ApiException.Kind.INVALID, "INVALID_EMAIL", "Email invalide.", "email"));
   }
 
   private static String blankToNull(String s) {
@@ -120,6 +126,17 @@ public class SchoolSettingsService {
     m.put("requiredDocuments", s.requiredDocuments().stream().map(Enum::name).sorted().toList());
     m.put("lowBalanceMinutes", s.lowBalanceMinutes());
     m.put("expiringWithinDays", s.expiringWithinDays());
+    m.put("meetingPoints", s.meetingPoints().stream().map(SchoolSettingsService::describe).toList());
+    m.put("reminderDays", s.reminderDays());
+    return m;
+  }
+
+  private static Map<String, Object> describe(MeetingPoint p) {
+    var m = new LinkedHashMap<String, Object>();
+    m.put("name", p.name());
+    m.put("address", p.address());
+    m.put("latitude", p.latitude());
+    m.put("longitude", p.longitude());
     return m;
   }
 

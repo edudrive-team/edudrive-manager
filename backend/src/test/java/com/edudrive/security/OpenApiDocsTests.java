@@ -36,7 +36,7 @@ class OpenApiDocsTests extends PostgresTestSupport {
   void everyM1RouteIsDocumented() throws Exception {
     JsonNode paths = docs().get("paths");
     assertThat(paths.fieldNames()).toIterable().contains(
-        "/api/v1/auth/login", "/api/v1/auth/login/totp", "/api/v1/auth/totp/enrollment",
+        "/api/v1/auth/login", "/api/v1/auth/oauth/google", "/api/v1/auth/login/totp", "/api/v1/auth/totp/enrollment",
         "/api/v1/auth/refresh", "/api/v1/me", "/api/v1/me/package", "/api/v1/me/personal-data",
         "/api/v1/me/erasure-request", "/api/v1/admin/students", "/api/v1/admin/staff",
         "/api/v1/admin/packages", "/api/v1/admin/audit-logs", "/api/v1/admin/settings",

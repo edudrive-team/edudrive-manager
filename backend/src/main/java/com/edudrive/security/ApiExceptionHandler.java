@@ -38,7 +38,9 @@ public class ApiExceptionHandler {
           case TOO_MANY_REQUESTS -> HttpStatus.TOO_MANY_REQUESTS;
           case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
-    return ResponseEntity.status(status).body(ApiError.of(e.getCode(), e.getMessage()));
+    Map<String, String> fields =
+        e.getField() == null ? Map.of() : Map.of(e.getField(), e.getMessage());
+    return ResponseEntity.status(status).body(new ApiError(e.getCode(), e.getMessage(), fields));
   }
 
   @ExceptionHandler(MethodArgumentNotValidException.class)

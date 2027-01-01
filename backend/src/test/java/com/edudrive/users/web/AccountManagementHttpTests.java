@@ -59,7 +59,12 @@ class AccountManagementHttpTests extends PostgresTestSupport {
 
   @BeforeEach
   void prepare() {
-    tag = "T" + UUID.randomUUID().toString().substring(0, 8);
+    // Lettres seulement : sert de nom de famille.
+    tag =
+        "T"
+            + UUID.randomUUID().toString().replace("-", "").substring(0, 8)
+                .chars().mapToObj(c -> String.valueOf((char) ('a' + Character.digit(c, 16))))
+                .collect(java.util.stream.Collectors.joining());
     admin = insert(UserRole.ADMIN);
     secretary = insert(UserRole.SECRETARY);
     instructorB = insert(UserRole.INSTRUCTOR, "B");
@@ -70,10 +75,16 @@ class AccountManagementHttpTests extends PostgresTestSupport {
   void clean() {
     for (UUID id : created) {
       jdbc.update(
+          "delete from package_holds where student_package_id in"
+              + " (select id from student_packages where student_id = ?)",
+          id);
+      jdbc.update("delete from student_packages where student_id = ?", id);
+      jdbc.update(
           "delete from audit_logs where entity_id = ? or actor_id = ?", id.toString(), id);
       jdbc.update("delete from student_profiles where user_id = ?", id);
     }
     for (UUID id : created) jdbc.update("delete from users where id = ?", id);
+    jdbc.update("delete from package_offers where name = ?", tag);
   }
 
   private String token(UUID id) {
@@ -235,6 +246,71 @@ class AccountManagementHttpTests extends PostgresTestSupport {
   }
 
   @Test
+  void namesFollowTheSameRuleEverywhere() throws Exception {
+    var desk = deskStudent(email("anas"));
+    desk.put("firstName", "Anas2");
+    as(secretary, withJson(post("/api/v1/admin/students"), desk))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_NAME"))
+        .andExpect(jsonPath("$.fields.firstName").exists());
+    as(admin, withJson(post("/api/v1/admin/staff"),
+            Map.of("role", "SECRETARY", "email", email("nom"), "firstName", "Nadia", "lastName", "A",
+                "initialPassword", PASSWORD)))
+        .andExpect(jsonPath("$.code").value("INVALID_NAME"))
+        .andExpect(jsonPath("$.fields.lastName").exists());
+    as(instructorB, withJson(put("/api/v1/me"),
+            Map.of("expectedVersion", 0, "firstName", "@@", "lastName", "Alami")))
+        .andExpect(jsonPath("$.code").value("INVALID_NAME"));
+
+    desk.put("firstName", "  Aït-Ben   Haddou ");
+    assertThat(createStudent(secretary, desk).get("firstName").asText()).isEqualTo("Aït-Ben Haddou");
+  }
+
+  /** Comptes d'avant ces règles : le contact et la catégorie laissés tels quels n'empêchent rien. */
+  @Test
+  void oldContactAndWithdrawnCategoryDoNotBlockOtherChanges() throws Exception {
+    var student = createStudent(secretary, deskStudent(email("ancien")));
+    UUID id = UUID.fromString(student.get("id").asText());
+    String foreign = "+336" + String.format("%08d", Math.floorMod(id.getLeastSignificantBits(), 100_000_000));
+    jdbc.update("update users set phone = ? where id = ?", foreign, id);
+    jdbc.update("update license_categories set active = false where code = 'B'");
+    try {
+      var change = new HashMap<String, Object>();
+      change.put("expectedVersion", student.get("version").asLong());
+      change.put("email", email("ancien"));
+      change.put("phone", foreign);
+      change.put("firstName", "Yasmina");
+      change.put("lastName", tag);
+      change.put("licenseCategory", "B");
+      change.put("studentStatus", student.get("studentStatus").asText());
+      var saved = body(as(secretary, withJson(put("/api/v1/admin/students/" + id), change)).andExpect(status().isOk()));
+      login(foreign, PASSWORD).andExpect(status().isOk());
+
+      change.put("expectedVersion", saved.get("version").asLong());
+      change.put("phone", "+33600000000");
+      as(secretary, withJson(put("/api/v1/admin/students/" + id), change))
+          .andExpect(jsonPath("$.code").value("INVALID_PHONE"))
+          .andExpect(jsonPath("$.fields.phone").exists());
+
+      var instructor = body(as(admin, get("/api/v1/admin/staff/" + instructorB)));
+      as(admin, withJson(put("/api/v1/admin/staff/" + instructorB + "/categories"),
+              Map.of("expectedVersion", instructor.get("version").asLong(), "categories", List.of("A", "B"))))
+          .andExpect(status().isOk());
+    } finally {
+      jdbc.update("update license_categories set active = true where code = 'B'");
+    }
+  }
+
+  @Test
+  void searchParametersAreBounded() throws Exception {
+    as(secretary, get("/api/v1/admin/students").param("page", "2000000000")).andExpect(status().isBadRequest());
+    as(secretary, get("/api/v1/admin/students").param("q", "x".repeat(101))).andExpect(status().isBadRequest());
+    as(admin, get("/api/v1/admin/audit-logs").param("from", "2027-01-02T00:00:00Z").param("to", "2027-01-01T00:00:00Z"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_PERIOD"));
+  }
+
+  @Test
   void referentMustTeachTheStudentsCategory() throws Exception {
     String id = createStudent(secretary, deskStudent(email("ref"))).get("id").asText();
     String path = "/api/v1/admin/students/" + id + "/referent";
@@ -362,6 +438,103 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     as(instructorB, get("/api/v1/me")).andExpect(jsonPath("$.student").doesNotExist());
   }
 
+  /** Numéro propre à ce test : « 06 » et huit chiffres. */
+  private String localPhone() {
+    return "06" + String.format("%08d", Math.floorMod(UUID.randomUUID().hashCode(), 100_000_000));
+  }
+
+  private Map<String, Object> profileChange(JsonNode profile, String phone, String category) {
+    var change = new HashMap<String, Object>();
+    change.put("expectedVersion", profile.get("version").asLong());
+    change.put("firstName", "Yasmine");
+    change.put("lastName", tag);
+    change.put("phone", phone);
+    change.put("licenseCategory", category);
+    return change;
+  }
+
+  @Test
+  void studentChangesPhoneAndCategoryBeforeAnyConfirmedLesson() throws Exception {
+    UUID me = UUID.fromString(createStudent(secretary, deskStudent(email("profil"))).get("id").asText());
+    var profile = body(as(me, get("/api/v1/me")));
+    assertThat(profile.at("/student/licenseCategoryLocked").asBoolean(true)).isFalse();
+
+    String phone = localPhone();
+    var change = profileChange(profile, phone, "A");
+    change.put("email", "pirate@gestion.test");
+    as(me, withJson(put("/api/v1/me"), change))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.phone").value("+212" + phone.substring(1)))
+        .andExpect(jsonPath("$.student.licenseCategory").value("A"))
+        .andExpect(jsonPath("$.email").value(email("profil")));
+    login(phone, PASSWORD).andExpect(status().isOk());
+
+    as(me, withJson(put("/api/v1/me"), change))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+
+    var row =
+        audit(me).stream().filter(r -> "PROFILE_UPDATED".equals(r.get("action"))).findFirst().orElseThrow();
+    assertThat(row).containsEntry("actor_id", me);
+    assertThat(row.get("old_v").toString()).contains("\"licenseCategory\": \"B\"", "\"phone\": null");
+    assertThat(row.get("new_v").toString())
+        .contains("\"licenseCategory\": \"A\"", phone.substring(1))
+        .doesNotContain("lastName");
+  }
+
+  @Test
+  void profileRefusesBadPhoneTakenPhoneAndUnknownCategory() throws Exception {
+    String taken = localPhone();
+    var other = deskStudent(email("autre"));
+    other.put("phone", taken);
+    createStudent(secretary, other);
+    UUID me = UUID.fromString(createStudent(secretary, deskStudent(email("refus"))).get("id").asText());
+    var profile = body(as(me, get("/api/v1/me")));
+
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, "06 12", null)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_PHONE"));
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, "0".repeat(31), null)))
+        .andExpect(status().isBadRequest());
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, taken, null)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CONTACT_ALREADY_USED"));
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, null, "Z")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("UNKNOWN_CATEGORY"));
+    as(instructorB, withJson(put("/api/v1/me"), profileChange(body(as(instructorB, get("/api/v1/me"))), null, "A")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("NOT_A_STUDENT"));
+    assertThat(audit(me)).extracting(r -> r.get("action")).doesNotContain("PROFILE_UPDATED");
+  }
+
+  @Test
+  void categoryIsLockedByAConfirmedLessonButThePhoneIsNot() throws Exception {
+    UUID me = UUID.fromString(createStudent(secretary, deskStudent(email("verrou"))).get("id").asText());
+    UUID offer = UUID.randomUUID(), pack = UUID.randomUUID();
+    jdbc.update(
+        "insert into package_offers (id, name, license_category, driving_minutes, validity_days)"
+            + " values (?, ?, 'B', 600, 180)",
+        offer, tag);
+    jdbc.update(
+        "insert into student_packages (id, student_id, offer_id, starts_on, expires_on, total_minutes)"
+            + " values (?, ?, ?, current_date, current_date + 180, 600)",
+        pack, me, offer);
+    jdbc.update(
+        "insert into package_holds (lesson_id, student_package_id, held_minutes) values (?, ?, 60)",
+        UUID.randomUUID(), pack);
+
+    var profile = body(as(me, get("/api/v1/me")));
+    assertThat(profile.at("/student/licenseCategoryLocked").asBoolean()).isTrue();
+    String phone = localPhone();
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, phone, "A")))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("LICENSE_CATEGORY_LOCKED"));
+    // Refus complet : le téléphone envoyé avec la catégorie n'est pas enregistré non plus.
+    as(me, get("/api/v1/me")).andExpect(jsonPath("$.phone").doesNotExist());
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, phone, "B"))).andExpect(status().isOk());
+  }
+
   @Test
   void passwordChangeNeedsTheCurrentPasswordAndClosesSessions() throws Exception {
     UUID me = UUID.fromString(createStudent(secretary, deskStudent(email("mdp"))).get("id").asText());
@@ -371,6 +544,8 @@ class AccountManagementHttpTests extends PostgresTestSupport {
         .andExpect(jsonPath("$.code").value("INVALID_PASSWORD"));
     as(me, withJson(put("/api/v1/me/password"), Map.of("currentPassword", PASSWORD, "newPassword", "faible")))
         .andExpect(jsonPath("$.code").value("WEAK_PASSWORD"));
+    as(me, withJson(put("/api/v1/me/password"), Map.of("currentPassword", PASSWORD, "newPassword", PASSWORD)))
+        .andExpect(jsonPath("$.code").value("SAME_PASSWORD"));
     as(me, withJson(put("/api/v1/me/password"), Map.of("currentPassword", PASSWORD, "newPassword", "Nouveau456?")))
         .andExpect(status().isNoContent());
 

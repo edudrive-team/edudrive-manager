@@ -1,11 +1,11 @@
 package com.edudrive.users.web.controller;
 
+import com.edudrive.security.AuthenticatedUser;
 import static com.edudrive.users.web.dto.UserDtos.*;
 
-import com.edudrive.security.AuthenticatedUser;
-import com.edudrive.users.application.service.StudentAdminService;
 import com.edudrive.users.application.service.StudentAdminService.DeskStudent;
 import com.edudrive.users.application.service.StudentAdminService.StudentChange;
+import com.edudrive.users.application.service.StudentAdminService;
 import com.edudrive.users.domain.model.StudentStatus;
 import com.edudrive.users.domain.port.AccountDirectory.StudentSearch;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,6 +14,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -54,11 +55,11 @@ public class StudentAdminController {
   @GetMapping
   @Operation(summary = "Rechercher des élèves (nom, email, téléphone, statut, catégorie, référent)")
   public PageView<StudentView> search(
-      @RequestParam(required = false) String q,
+      @RequestParam(required = false) @Size(max = 100) String q,
       @RequestParam(required = false) StudentStatus status,
-      @RequestParam(required = false) String licenseCategory,
+      @RequestParam(required = false) @Size(max = 30) String licenseCategory,
       @RequestParam(required = false) UUID referentInstructorId,
-      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
     return PageView.of(
         students.search(

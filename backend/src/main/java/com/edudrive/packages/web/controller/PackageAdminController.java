@@ -68,7 +68,7 @@ public class PackageAdminController {
       description = "alert : LOW_BALANCE, EXPIRING_SOON, EXHAUSTED ou EXPIRED ; vide = tous")
   public OverviewView overview(
       @RequestParam(required = false) PackageAlert alert,
-      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
     return OverviewView.of(packages.overview(alert, page, size));
   }

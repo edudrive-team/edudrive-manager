@@ -2,63 +2,124 @@ package com.edudrive.users.application.service;
 
 import static com.edudrive.users.application.service.AccountRules.*;
 
+import com.edudrive.security.ApiException;
 import com.edudrive.users.application.service.AccountAudit.Diff;
 import com.edudrive.users.domain.model.StudentProfile;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.port.AccountDirectory;
-import com.edudrive.users.domain.port.StudentProfiles;
+import com.edudrive.users.domain.port.ConfirmedLessons;
 import com.edudrive.users.domain.port.ProfilePhotos;
+import com.edudrive.users.domain.port.StudentProfiles;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Profil de l'utilisateur connecté. Il modifie son nom ; email, téléphone et catégorie passent par
- * le secrétariat, car ils servent à se connecter et conditionnent la formation.
+ * Profil de l'utilisateur connecté (cahier §3.1.1). Chacun modifie son nom et son téléphone ;
+ * l'élève choisit aussi la catégorie visée tant qu'aucune leçon n'a été confirmée. L'email passe
+ * par le secrétariat.
  */
 @Service
 public class ProfileService {
   public record MyProfile(
-      UserAccount account, Optional<StudentProfile> student, boolean hasPhoto) {}
+      UserAccount account,
+      Optional<StudentProfile> student,
+      boolean hasPhoto,
+      boolean categoryLocked) {}
+
+  /**
+   * phone null : inchangé ; vide : retiré (refusé si le compte n'a pas d'email). licenseCategory
+   * null : inchangée.
+   */
+  public record ProfileChange(
+      long expectedVersion,
+      String firstName,
+      String lastName,
+      String phone,
+      String licenseCategory) {}
 
   private final UserAccounts users;
   private final StudentProfiles profiles;
   private final AccountDirectory directory;
+  private final ConfirmedLessons lessons;
   private final AccountAudit audit;
   private final ProfilePhotos photos;
+  private final TransactionTemplate transaction;
 
   public ProfileService(
       UserAccounts users,
       StudentProfiles profiles,
       AccountDirectory directory,
+      ConfirmedLessons lessons,
       AccountAudit audit,
-      ProfilePhotos photos) {
+      ProfilePhotos photos,
+      PlatformTransactionManager transactions) {
     this.users = users;
     this.profiles = profiles;
     this.directory = directory;
+    this.lessons = lessons;
     this.audit = audit;
     this.photos = photos;
+    this.transaction = new TransactionTemplate(transactions);
   }
 
   @Transactional(readOnly = true)
   public MyProfile get(UUID me) {
     var account = users.findById(me).orElseThrow(() -> notFound("Compte"));
-    return new MyProfile(account, profiles.find(me), photos.find(me).isPresent());
+    var student = profiles.find(me);
+    return new MyProfile(
+        account,
+        student,
+        photos.find(me).isPresent(),
+        student.isPresent() && lessons.existFor(me));
   }
 
-  @Transactional
-  public MyProfile rename(UUID me, long expectedVersion, String firstName, String lastName) {
-    var before = get(me).account();
-    var change =
-        contact(firstName, lastName, before.email(), before.phone());
-    if (!directory.updateContact(me, expectedVersion, change)) throw stale();
-    var diff =
-        new Diff()
-            .field("firstName", before.firstName(), change.firstName())
-            .field("lastName", before.lastName(), change.lastName());
-    if (!diff.isEmpty()) audit.record(me, "PROFILE_UPDATED", me, diff);
+  /** Nom, téléphone et catégorie changent ensemble ou pas du tout. */
+  public MyProfile update(UUID me, ProfileChange c) {
+    saving(
+        transaction,
+        () -> {
+          var before = get(me);
+          var account = before.account();
+          var contact =
+              contact(
+                  c.firstName(),
+                  c.lastName(),
+                  account.email(),
+                  c.phone() == null ? account.phone() : c.phone(),
+                  account);
+          if (!directory.updateContact(me, c.expectedVersion(), contact)) throw stale();
+          var diff =
+              new Diff()
+                  .field("firstName", account.firstName(), contact.firstName())
+                  .field("lastName", account.lastName(), contact.lastName())
+                  .field("phone", account.phone(), contact.phone());
+          if (c.licenseCategory() != null) changeCategory(me, before, c.licenseCategory(), diff);
+          if (!diff.isEmpty()) audit.record(me, "PROFILE_UPDATED", me, diff);
+          return null;
+        });
     return get(me);
+  }
+
+  private void changeCategory(UUID me, MyProfile before, String wanted, Diff diff) {
+    var student =
+        before
+            .student()
+            .orElseThrow(
+                () -> invalid("NOT_A_STUDENT", "Seul un élève vise une catégorie de permis."));
+    if (wanted.equals(student.licenseCategory())) return;
+    if (!profiles.isCategoryOffered(wanted))
+      throw invalid("UNKNOWN_CATEGORY", "Catégorie de permis non proposée.");
+    if (before.categoryLocked())
+      throw new ApiException(
+          ApiException.Kind.CONFLICT,
+          "LICENSE_CATEGORY_LOCKED",
+          "Une leçon a déjà été confirmée : adressez-vous au secrétariat pour changer de catégorie.");
+    profiles.save(me, wanted);
+    diff.field("licenseCategory", student.licenseCategory(), wanted);
   }
 }

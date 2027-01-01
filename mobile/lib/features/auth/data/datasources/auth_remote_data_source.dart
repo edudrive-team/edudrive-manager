@@ -1,3 +1,4 @@
+import '../../domain/entities/license_categories.dart';
 import '../../domain/entities/login_outcome.dart';
 import '../../domain/entities/my_profile.dart';
 import '../../domain/entities/session.dart';
@@ -22,6 +23,10 @@ class AuthRemoteDataSource {
         ApiRequest('POST', '$_auth/login', json: {'identifier': identifier, 'password': password}));
     return LoginOutcomeModel.fromJson(json, receivedAt: _clock());
   }
+
+  Future<LoginOutcome> loginWithGoogle(String idToken) async => LoginOutcomeModel.fromJson(
+      await _public.callObject(ApiRequest('POST', '$_auth/oauth/google', json: {'idToken': idToken})),
+      receivedAt: _clock());
 
   Future<Session> verifySecondFactor(String challengeToken, String code) async => SessionModel.fromJson(
       await _public.callObject(
@@ -68,12 +73,16 @@ class AuthRemoteDataSource {
   Future<void> changePassword(String currentPassword, String newPassword) => _authorized.call(ApiRequest(
       'PUT', '/api/v1/me/password', json: {'currentPassword': currentPassword, 'newPassword': newPassword}));
 
+  Future<List<LicenseCategory>> offeredCategories() async => [
+        for (final c in await _public.callList(const ApiRequest.get('/api/v1/school/license-categories')))
+          LicenseCategory(code: str(c as Map<String, dynamic>, 'code'), label: str(c, 'label')),
+      ];
+
   Future<MyProfile> myProfile() async =>
       MyProfileModel.fromJson(await _authorized.callObject(const ApiRequest.get('/api/v1/me')));
 
-  Future<MyProfile> updateMyProfile(int expectedVersion, String firstName, String lastName) async =>
-      MyProfileModel.fromJson(await _authorized.callObject(ApiRequest('PUT', '/api/v1/me',
-          json: {'expectedVersion': expectedVersion, 'firstName': firstName, 'lastName': lastName})));
+  Future<MyProfile> updateMyProfile(Map<String, Object> body) async =>
+      MyProfileModel.fromJson(await _authorized.callObject(ApiRequest('PUT', '/api/v1/me', json: body)));
 
   Future<TotpStatus> totpStatus() async {
     final json = await _authorized.callObject(const ApiRequest.get('/api/v1/me/totp'));

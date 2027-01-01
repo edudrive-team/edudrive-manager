@@ -108,12 +108,15 @@ public class StudentAdminService {
   }
 
   public StudentRecord update(UUID actor, UUID id, StudentChange c) {
-    var contact = contact(c.firstName(), c.lastName(), c.email(), c.phone());
-    students.requireCategory(c.licenseCategory());
     saving(
         transaction,
         () -> {
           var before = get(id);
+          var contact =
+              contact(c.firstName(), c.lastName(), c.email(), c.phone(), before.account());
+          // Une catégorie que l'école ne propose plus reste acquise aux élèves déjà inscrits.
+          if (!c.licenseCategory().equals(before.profile().licenseCategory()))
+            students.requireCategory(c.licenseCategory());
           if (!directory.updateContact(id, c.expectedVersion(), contact)) throw stale();
           profiles.update(id, c.licenseCategory(), c.studentStatus());
           var diff =

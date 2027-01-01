@@ -3,8 +3,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../domain/entities/failure.dart';
+import '../../domain/usecases/auth_usecases.dart' show brokenPasswordRules;
 import '../state/auth_form_controller.dart';
 import 'm1_widgets.dart';
+
+export 'person_fields.dart';
 
 /// Briques des écrans de connexion, d'inscription, d'activation et de mot de passe oublié.
 
@@ -25,11 +28,17 @@ String authFailureMessage(BuildContext context, DomainFailure failure) {
     'INVALID_IDENTIFIER' => 'm1.auth.error.invalidIdentifier',
     'UNKNOWN_CATEGORY' => 'm1.auth.error.unknownCategory',
     'CODE_DELIVERY_UNAVAILABLE' => 'm1.auth.error.deliveryUnavailable',
+    'INVALID_OAUTH_TOKEN' => 'm1.google.error.refused',
+    'OAUTH_EMAIL_NOT_VERIFIED' => 'm1.google.error.emailNotVerified',
+    'OAUTH_ACCOUNT_MISMATCH' => 'm1.google.error.mismatch',
+    'OAUTH_NOT_CONFIGURED' || 'OAUTH_UNAVAILABLE' => 'm1.google.error.unavailable',
+    'GOOGLE_SIGN_IN_FAILED' => 'm1.google.error.failed',
     'UNEXPECTED' => 'm1.error.unexpected',
     _ => null,
   };
   if (key != null) return context.t(key);
-  if (failure.fields.isNotEmpty) return failure.fields.values.toSet().join('\n');
+  // Un code connu est traduit ; le détail par champ, lui, reste dans la langue du serveur.
+  if (failureKey(failure) == null && failure.fields.isNotEmpty) return failure.fields.values.toSet().join('\n');
   return failureMessage(context, failure);
 }
 
@@ -63,27 +72,10 @@ class AuthScaffold extends StatelessWidget {
 String? Function(String?) requiredField(BuildContext context) =>
     (value) => (value ?? '').trim().isEmpty ? context.t('m1.create.required') : null;
 
-/// Email ou téléphone, toujours écrit de gauche à droite (arabe compris).
-class IdentifierField extends StatelessWidget {
-  const IdentifierField({super.key, required this.controller, required this.enabled});
-
-  final TextEditingController controller;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) => TextFormField(
-        controller: controller,
-        readOnly: !enabled,
-        textDirection: TextDirection.ltr,
-        keyboardType: TextInputType.emailAddress,
-        textInputAction: TextInputAction.next,
-        autocorrect: false,
-        enableSuggestions: false,
-        autofillHints: const [AutofillHints.username],
-        decoration: InputDecoration(labelText: context.t('m1.auth.identifier')),
-        validator: requiredField(context),
-      );
-}
+String? Function(String?) newPasswordValidator(BuildContext context) => (value) {
+      if ((value ?? '').isEmpty) return context.t('m1.create.required');
+      return brokenPasswordRules(value!).isEmpty ? null : context.t('m1.error.weakPassword');
+    };
 
 class PasswordField extends StatefulWidget {
   const PasswordField({
@@ -121,14 +113,17 @@ class _PasswordFieldState extends State<PasswordField> {
         autofillHints: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
         decoration: InputDecoration(
           labelText: widget.label,
+          errorMaxLines: 3,
           suffixIcon: IconButton(
             tooltip: context.t(visible ? 'm1.create.hide' : 'm1.create.show'),
             icon: Icon(visible ? Icons.visibility_off : Icons.visibility),
             onPressed: () => setState(() => visible = !visible),
           ),
         ),
-        // Pas de trim : une espace fait partie du mot de passe.
-        validator: (value) => (value ?? '').isEmpty ? context.t('m1.create.required') : null,
+        validator: widget.isNew
+            ? newPasswordValidator(context)
+            // Pas de trim : une espace fait partie du mot de passe.
+            : (value) => (value ?? '').isEmpty ? context.t('m1.create.required') : null,
         onFieldSubmitted: widget.onSubmitted == null ? null : (_) => widget.onSubmitted!(),
       );
 }

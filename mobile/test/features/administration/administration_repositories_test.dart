@@ -56,12 +56,12 @@ void main() {
 
   test('inscription au guichet : contact et mot de passe vérifiés avant l\'appel', () async {
     final repo = AccountAdminRepositoryImpl(AccountAdminRemoteDataSource(server));
-    expect(() => RegisterStudentAtDesk(repo)(const NewStudent(firstName: 'A', lastName: 'B', licenseCategory: 'B', initialPassword: 'Demo2026!')),
+    expect(() => RegisterStudentAtDesk(repo)(const NewStudent(firstName: 'Ali', lastName: 'Bennis', licenseCategory: 'B', initialPassword: 'Demo2026!')),
         throwsA(isA<DomainFailure>().having((f) => f.code, 'code', 'CONTACT_REQUIRED')));
     expect(server.requests, isEmpty);
 
     server.handler = (_) async => jsonResponse(201, studentJson);
-    await RegisterStudentAtDesk(repo)(const NewStudent(phone: '0600000000', firstName: 'A', lastName: 'B', licenseCategory: 'B', initialPassword: 'Demo2026!'));
+    await RegisterStudentAtDesk(repo)(const NewStudent(phone: '0600000000', firstName: 'Ali', lastName: 'Bennis', licenseCategory: 'B', initialPassword: 'Demo2026!'));
     expect((server.requests.single.json! as Map)['phone'], '0600000000');
   });
 
@@ -120,6 +120,53 @@ void main() {
     expect(server.requests, isEmpty, reason: 'route publique, sans jeton');
     expect({'MONDAY': [{'opens': '08:00', 'closes': '12:00'}]},
         {'MONDAY': [{'opens': '${ClockTime.parse('8:00')}', 'closes': '12:00'}]});
+  });
+
+  test('configuration : lieux et relances lus puis renvoyés ; catégories', () async {
+    final settings = ManageSettings(SettingsRepositoryImpl(SettingsRemoteDataSource(public: server, authorized: server)));
+    Map<String, dynamic> body({bool recent = true}) => {
+          'name': 'Atlas',
+          'openingHours': <String, dynamic>{},
+          'documentTypes': <Object>[],
+          'lowBalanceMinutes': 120,
+          'expiringWithinDays': 14,
+          'version': 2,
+          if (recent) 'meetingPoints': [{'id': 'p-1', 'name': 'Gare', 'latitude': 33, 'longitude': -7.5}],
+          if (recent) 'reminderDays': [0, 3],
+        };
+    server.handler = (_) async => jsonResponse(200, body());
+    final current = await settings.current();
+    expect(current.meetingPoints.single.latitude, 33.0);
+    expect(current.reminderDays, [0, 3]);
+    await settings.update(
+      current,
+      SettingsChanges(
+        name: 'Atlas',
+        openingHours: const {},
+        requiredDocuments: const {},
+        lowBalanceMinutes: 120,
+        expiringWithinDays: 14,
+        meetingPoints: [...current.meetingPoints, const MeetingPoint(name: 'Port', latitude: 1, longitude: 2)],
+        reminderDays: const [1],
+      ),
+    );
+    final sent = server.requests.last.json! as Map;
+    expect(sent['reminderDays'], [1]);
+    expect(sent['meetingPoints'], [
+      {'id': 'p-1', 'name': 'Gare', 'address': null, 'latitude': 33.0, 'longitude': -7.5},
+      {'name': 'Port', 'address': null, 'latitude': 1.0, 'longitude': 2.0},
+    ]);
+
+    server.handler = (_) async => jsonResponse(200, body(recent: false));
+    final old = await settings.current();
+    expect(old.meetingPoints, isEmpty, reason: 'ancien serveur');
+    expect(old.reminderDays, isEmpty, reason: 'ancien serveur');
+
+    server.handler = (_) async => jsonResponse(200, [{'code': 'D', 'label': 'Bus', 'active': false}]);
+    expect((await settings.setCategoryActive('D', false)).single.active, isFalse);
+    final put = server.requests.last;
+    expect((put.method, put.path), ('PUT', '/api/v1/admin/license-categories/D'));
+    expect(put.json, {'active': false});
   });
 
   test('dossier : envoi vérifié (type, taille, expiration) puis multipart', () async {

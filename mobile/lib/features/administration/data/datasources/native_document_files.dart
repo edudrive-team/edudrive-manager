@@ -14,11 +14,12 @@ class NativeDocumentPicker implements DocumentPicker {
   final ImagePicker _picker;
 
   @override
-  Future<LocalFile?> pick(PickSource source) async {
+  Future<LocalFile?> pick(PickSource source, {bool portrait = false}) async {
+    final side = portrait ? 1024.0 : 2400.0;
     final file = await _picker.pickImage(
       source: source == PickSource.camera ? ImageSource.camera : ImageSource.gallery,
-      maxWidth: 2400,
-      maxHeight: 2400,
+      maxWidth: side,
+      maxHeight: side,
       imageQuality: 85,
     );
     if (file == null) return null;

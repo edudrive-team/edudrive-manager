@@ -2,16 +2,19 @@ import 'dart:typed_data';
 
 import 'session.dart';
 
-/// Résultat d'une connexion par mot de passe.
+/// Résultat d'une connexion par mot de passe ou avec Google.
 sealed class LoginOutcome {
   const LoginOutcome();
 }
 
 /// Session ouverte (élève, moniteur, secrétaire).
 class SignedIn extends LoginOutcome {
-  const SignedIn(this.session);
+  const SignedIn(this.session, {this.accountCreated = false});
 
   final Session session;
+
+  /// Compte élève créé par une première connexion Google : la catégorie reste à choisir.
+  final bool accountCreated;
 }
 
 /// Administrateur : le second facteur TOTP est obligatoire avant toute session (§3.4.1).

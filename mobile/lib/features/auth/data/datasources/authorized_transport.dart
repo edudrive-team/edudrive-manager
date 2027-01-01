@@ -35,6 +35,13 @@ class AuthorizedTransport implements ApiTransport {
     return _renew(session);
   }
 
+  /// Renouvelle la session enregistrée même si son jeton d'accès est encore valable (déverrouillage
+  /// biométrique) ; null sans session ou si le serveur la refuse.
+  Future<Session?> renewStoredSession() async {
+    final session = await _store.read();
+    return session == null ? null : _renew(session);
+  }
+
   @override
   Future<ApiResponse> send(ApiRequest request) => _send(request);
 

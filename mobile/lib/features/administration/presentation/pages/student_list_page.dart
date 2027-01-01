@@ -150,7 +150,11 @@ class _StudentListPageState extends State<StudentListPage> {
               title: Text(s.fullName),
               subtitle: Text([context.t('m1.list.license', {'value': s.licenseCategory}), s.email ?? s.phone ?? ''].where((v) => v.isNotEmpty).join(' · ')),
               trailing: StudentStatusChip(s.studentStatus),
-              onTap: () => Navigator.pushNamed(context, '/admin/students/${s.id}'),
+              // La fiche permet de modifier l'élève : la liste a pu changer.
+              onTap: () async {
+                await Navigator.pushNamed(context, '/admin/students/${s.id}');
+                if (context.mounted) c.search();
+              },
             );
           },
         ),

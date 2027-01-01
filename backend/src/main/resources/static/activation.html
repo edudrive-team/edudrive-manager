@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex">
+  <title>Activer mon compte</title>
+  <link rel="stylesheet" href="activation.css">
+</head>
+<body>
+<main>
+  <h1>Activer mon compte</h1>
+  <form id="form">
+    <label>Email <input id="identifier" type="email" autocomplete="username" required></label>
+    <label>Code reçu <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label>
+    <label>Mot de passe <input id="password" type="password" autocomplete="current-password" required></label>
+    <p class="hint">Le mot de passe choisi à l'inscription.</p>
+    <button id="submit">Activer</button>
+  </form>
+  <p id="message" role="status"></p>
+</main>
+<script src="activation.js"></script>
+</body>
+</html>

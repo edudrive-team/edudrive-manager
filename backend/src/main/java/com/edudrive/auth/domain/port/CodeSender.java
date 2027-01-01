@@ -4,7 +4,8 @@ import com.edudrive.auth.domain.model.CodePurpose;
 import java.time.Instant;
 
 /**
- * Port fourni par M4 (notifications) : remettre un code à usage unique par email ou SMS.
+ * Remettre un code à usage unique par email ou SMS. Adaptateurs de M1 choisis par
+ * edudrive.security.code.delivery : log (démo) ou smtp (emails réels, téléphone simulé).
  *
  * <ul>
  *   <li>Appelé après le commit de M1, dans le fil de la requête : rendre la main vite (file
