@@ -23,7 +23,13 @@ public class JpaOneTimeCodeAdapter implements OneTimeCodeRepository {
   public void save(OneTimeCode c) {
     repository.save(
         new OneTimeCodeEntity(
-            c.id(), c.userId(), c.purpose(), c.codeHash(), c.expiresAt(), c.attempts()));
+            c.id(),
+            c.userId(),
+            c.purpose(),
+            c.codeHash(),
+            c.linkHash(),
+            c.expiresAt(),
+            c.attempts()));
   }
 
   @Override
@@ -37,8 +43,14 @@ public class JpaOneTimeCodeAdapter implements OneTimeCodeRepository {
                     e.getUserId(),
                     e.getPurpose(),
                     e.getCodeHash(),
+                    e.getLinkHash(),
                     e.getExpiresAt(),
                     e.getAttempts()));
+  }
+
+  @Override
+  public Optional<UUID> findUserByLink(String linkHash) {
+    return repository.findByLinkHash(linkHash).map(OneTimeCodeEntity::getUserId);
   }
 
   @Override

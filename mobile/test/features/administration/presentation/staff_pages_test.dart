@@ -47,17 +47,13 @@ void main() {
     await tester.enterText(field('Prénom'), 'Hicham');
     await tester.enterText(field('Nom'), 'Fassi');
     await tester.enterText(field('Email'), 'hicham@exemple.ma');
-    await tester.enterText(field('Mot de passe initial'), 'faible');
     await tester.tap(find.text('A – Moto'));
-    await submit(tester);
-    expect(find.textContaining('Mot de passe trop faible'), findsOneWidget);
-    await tester.enterText(field('Mot de passe initial'), 'Conduite#2026');
     await submit(tester);
 
     final created = f.accounts.createdStaff.single;
     expect((created.role, created.phone), (UserRole.instructor, null));
     expect(created.categories, {'A'});
-    expect(find.text('Compte créé pour Hicham Fassi.'), findsOneWidget);
+    expect(find.text('Compte créé pour Hicham Fassi : invitation envoyée.'), findsOneWidget);
     expect(find.text('Hicham Fassi'), findsOneWidget);
   });
 
@@ -68,7 +64,6 @@ void main() {
     await tester.enterText(field('Nom'), 'F');
     await tester.enterText(field('Email'), 'hicham@exemple');
     await tester.enterText(field('Téléphone'), '0812345678');
-    await tester.enterText(field('Mot de passe initial'), 'Conduite#2026');
     await submit(tester);
     expect(find.textContaining('2 à 50 lettres'), findsNWidgets(2));
     expect(find.textContaining('Adresse email invalide'), findsOneWidget);

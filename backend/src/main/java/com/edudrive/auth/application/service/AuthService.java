@@ -5,9 +5,12 @@ import com.edudrive.security.ApiException;
 import com.edudrive.security.AuthenticatedUser;
 import com.edudrive.security.JwtProperties;
 import com.edudrive.security.JwtService;
+import com.edudrive.users.domain.model.Permission;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.model.UserRole;
+import com.edudrive.users.domain.port.RolePermissions;
 import com.edudrive.users.domain.port.UserAccounts;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +19,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
   /** Résultat d'une connexion ou d'un rafraîchissement. */
   public record Session(
-      String accessToken, String refreshToken, long expiresInSeconds, UserAccount user) {}
+      String accessToken,
+      String refreshToken,
+      long expiresInSeconds,
+      UserAccount user,
+      Set<Permission> permissions) {}
 
   /** Connexion : soit une session, soit (admin) un jeton d'étape pour le second facteur. */
   public record LoginOutcome(Session session, MfaChallengeIssuer.Issued challenge) {}
@@ -31,6 +38,7 @@ public class AuthService {
   private final MfaChallengeIssuer mfa;
   private final TotpService totp;
   private final AuthAudit audit;
+  private final RolePermissions permissions;
 
   public AuthService(
       UserAccounts users,
@@ -42,7 +50,9 @@ public class AuthService {
       OffHoursWatch offHours,
       MfaChallengeIssuer mfa,
       TotpService totp,
-      AuthAudit audit) {
+      AuthAudit audit,
+      RolePermissions permissions) {
+    this.permissions = permissions;
     this.audit = audit;
     this.mfa = mfa;
     this.totp = totp;
@@ -117,7 +127,8 @@ public class AuthService {
         jwt.createAccessToken(new AuthenticatedUser(user.id(), user.role())),
         refreshTokens.issue(user.id()),
         properties.accessTokenTtl().toSeconds(),
-        user);
+        user,
+        permissions.of(user.role()));
   }
 
   /** L'état n'est révélé qu'après un premier facteur correct. */

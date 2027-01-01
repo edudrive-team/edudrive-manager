@@ -1,6 +1,8 @@
 package com.edudrive.auth.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -31,6 +33,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @Import({TestDatabaseGuard.class, FakeCodeSender.Config.class})
 class RegistrationHttpTests extends PostgresTestSupport {
   private static final String PASSWORD = "Secret123!";
+  private static final String LINK = "/api/v1/auth/activate/link";
 
   @Autowired MockMvc mvc;
   @Autowired ObjectMapper json;
@@ -306,5 +309,188 @@ class RegistrationHttpTests extends PostgresTestSupport {
         UserStatus.ACTIVE);
     assertThat(sender.sent).isEmpty();
     login(PASSWORD).andExpect(jsonPath("$.accessToken").isNotEmpty());
+  }
+
+  private String linkToken() {
+    return sender.sent.get(sender.sent.size() - 1).linkToken();
+  }
+
+  private ResultActions openLink(String token) throws Exception {
+    return mvc.perform(get(LINK).param("token", token));
+  }
+
+  private ResultActions activateByLink(String token, String password) throws Exception {
+    return mvc.perform(
+        post(LINK).contentType("application/x-www-form-urlencoded").param("token", token).param("password", password));
+  }
+
+  private ResultActions cancel(String token) throws Exception {
+    return mvc.perform(
+        post(LINK + "/cancel").contentType("application/x-www-form-urlencoded").param("token", token));
+  }
+
+  private static org.springframework.test.web.servlet.ResultMatcher shows(String text) {
+    return content().string(org.hamcrest.Matchers.containsString(text));
+  }
+
+  private List<String> traces(Object userId) {
+    return jdbc.queryForList(
+        "select action from audit_logs where entity_id = ? order by seq", String.class, userId.toString());
+  }
+
+  private UUID userId() {
+    return jdbc.queryForObject("select id from users where email = ?", UUID.class, email);
+  }
+
+  @Test
+  void openingTheLinkOnlyAsksForThePassword() throws Exception {
+    register(email, PASSWORD).andExpect(status().isAccepted());
+    String token = linkToken();
+    assertThat(sender.sent.get(0).toString()).doesNotContain(token);
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from one_time_codes where link_hash = ? or code_hash = ?", Integer.class, token, token))
+        .as("jeton jamais conservé en clair")
+        .isZero();
+
+    mvc.perform(head(LINK).param("token", token)).andExpect(status().isOk());
+    openLink(token)
+        .andExpect(status().isOk())
+        .andExpect(content().contentType("text/html;charset=UTF-8"))
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(header().string("Referrer-Policy", "no-referrer"))
+        .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("frame-ancestors 'none'")))
+        .andExpect(shows("type=\"password\""))
+        .andExpect(shows("value=\"" + token + "\""))
+        .andExpect(shows("Je n'ai pas créé ce compte"));
+    openLink(token).andExpect(status().isOk());
+    // Le mot de passe n'est lu que dans le formulaire envoyé, jamais dans l'adresse.
+    mvc.perform(get(LINK).param("token", token).param("password", PASSWORD)).andExpect(status().isOk());
+    assertThat(accountStatus()).isEqualTo("PENDING");
+  }
+
+  @Test
+  void theLinkActivatesOnceWithTheRightPassword() throws Exception {
+    register(email, PASSWORD);
+    String token = linkToken();
+    activateByLink(token, "MauvaisMotDePasse1!")
+        .andExpect(status().isUnauthorized())
+        .andExpect(shows("Mot de passe incorrect"))
+        .andExpect(shows("type=\"password\""));
+    for (String bad : List.of("", "x".repeat(201))) activateByLink(token, bad).andExpect(status().isUnauthorized());
+    mvc.perform(post(LINK).contentType("application/x-www-form-urlencoded").param("token", token))
+        .andExpect(status().isUnauthorized());
+    assertThat(accountStatus()).isEqualTo("PENDING");
+
+    activateByLink(token, PASSWORD).andExpect(status().isOk()).andExpect(shows("Compte activé"));
+    assertThat(accountStatus()).isEqualTo("ACTIVE");
+    assertThat(jdbc.queryForObject("select failed_login_attempts from users where email = ?", Integer.class, email))
+        .isZero();
+    assertThat(traces(userId())).contains("ACTIVATION_FAILED", "ACCOUNT_ACTIVATED");
+
+    activateByLink(token, PASSWORD).andExpect(status().isGone());
+    openLink(token).andExpect(status().isGone()).andExpect(shows("déjà utilisé"));
+    activate(lastCode(), PASSWORD).andExpect(jsonPath("$.code").value("INVALID_CODE"));
+    login(PASSWORD).andExpect(jsonPath("$.accessToken").isNotEmpty());
+  }
+
+  /** Cinq échecs bloquent 15 minutes, et le compteur est celui de la connexion. */
+  @Test
+  void wrongPasswordsLockTheLinkLikeTheLogin() throws Exception {
+    register(email, PASSWORD);
+    String token = linkToken();
+    login("MauvaisMotDePasse1!").andExpect(status().isUnauthorized());
+    for (int i = 0; i < 3; i++) activateByLink(token, "MauvaisMotDePasse1!").andExpect(status().isUnauthorized());
+    activateByLink(token, "MauvaisMotDePasse1!").andExpect(status().isTooManyRequests()).andExpect(shows("Trop d'essais"));
+    activateByLink(token, PASSWORD).andExpect(status().isTooManyRequests());
+    assertThat(accountStatus()).isEqualTo("PENDING");
+    assertThat(traces(userId())).contains("ACCOUNT_LOCKED");
+
+    jdbc.update("update users set locked_until = now() - interval '1 second' where email = ?", email);
+    activateByLink(token, PASSWORD).andExpect(status().isOk());
+    assertThat(accountStatus()).isEqualTo("ACTIVE");
+  }
+
+  /** Inscription faite par un tiers avec l'email de la victime : elle peut l'effacer, puis s'inscrire. */
+  @Test
+  void theOwnerOfTheMailboxCancelsARegistrationTheyDidNotMake() throws Exception {
+    register(email, "MotDePasseDuTiers1!");
+    String token = linkToken(), code = lastCode();
+    UUID id = userId();
+    cancel(token).andExpect(status().isOk()).andExpect(shows("Inscription annulée"));
+    assertThat(jdbc.queryForObject("select count(*) from users where id = ?", Integer.class, id)).isZero();
+    assertThat(jdbc.queryForObject("select count(*) from student_profiles where user_id = ?", Integer.class, id)).isZero();
+    assertThat(traces(id)).contains("REGISTRATION_CANCELLED");
+    jdbc.update("delete from audit_logs where entity_id = ?", id.toString());
+
+    cancel(token).andExpect(status().isGone());
+    activateByLink(token, "MotDePasseDuTiers1!").andExpect(status().isGone());
+    activate(code, "MotDePasseDuTiers1!").andExpect(jsonPath("$.code").value("INVALID_CODE"));
+
+    register(email, PASSWORD).andExpect(status().isAccepted());
+    activateByLink(linkToken(), PASSWORD).andExpect(status().isOk());
+  }
+
+  @Test
+  void anActivatedAccountCannotBeCancelled() throws Exception {
+    register(email, PASSWORD);
+    String token = linkToken();
+    activateByLink(token, PASSWORD).andExpect(status().isOk());
+    cancel(token).andExpect(status().isGone());
+    for (String bad : List.of("", "inconnu", "\"><script>")) cancel(bad).andExpect(status().isGone());
+    assertThat(accountStatus()).isEqualTo("ACTIVE");
+  }
+
+  @Test
+  void theEmailLinkExpiresWithTheCodeAndIsReplacedWithIt() throws Exception {
+    register(email, PASSWORD);
+    String first = linkToken();
+    age("2 minutes");
+    call("activation-code", Map.of("identifier", email)).andExpect(status().isAccepted());
+    String second = linkToken();
+    assertThat(second).isNotEqualTo(first);
+    openLink(first).andExpect(status().isGone());
+    activateByLink(first, PASSWORD).andExpect(status().isGone());
+    age("15 minutes");
+    openLink(second).andExpect(status().isGone());
+    activateByLink(second, PASSWORD).andExpect(status().isGone());
+    cancel(second).andExpect(status().isGone());
+    assertThat(accountStatus()).isEqualTo("PENDING");
+  }
+
+  @Test
+  void usingTheCodeClosesTheLinkAndUnknownLinksAreRefused() throws Exception {
+    register(email, PASSWORD);
+    String token = linkToken();
+    for (String bad : List.of("", "inconnu", "x".repeat(500), lastCode())) openLink(bad).andExpect(status().isGone());
+    mvc.perform(get(LINK)).andExpect(status().isGone());
+    assertThat(accountStatus()).isEqualTo("PENDING");
+    activate(lastCode(), PASSWORD).andExpect(jsonPath("$.accessToken").isNotEmpty());
+    openLink(token).andExpect(status().isGone());
+  }
+
+  /** Un tiers qui épuise les essais du code n'empêche pas le titulaire d'ouvrir son lien. */
+  @Test
+  void failedCodesDoNotBlockTheLink() throws Exception {
+    register(email, PASSWORD);
+    for (int i = 0; i < 6; i++) activate(otherThan(lastCode()), PASSWORD);
+    activate(lastCode(), PASSWORD).andExpect(jsonPath("$.code").value("INVALID_CODE"));
+    activateByLink(linkToken(), PASSWORD).andExpect(status().isOk());
+    assertThat(accountStatus()).isEqualTo("ACTIVE");
+  }
+
+  @Test
+  void aFormSentTwiceAtOnceActivatesOnce() throws Exception {
+    register(email, PASSWORD);
+    String token = linkToken();
+    var pool = Executors.newFixedThreadPool(2);
+    try {
+      Callable<Integer> open = () -> activateByLink(token, PASSWORD).andReturn().getResponse().getStatus();
+      var codes = new ArrayList<Integer>();
+      for (var f : pool.invokeAll(List.of(open, open))) codes.add(f.get());
+      assertThat(codes).containsExactlyInAnyOrder(200, 410);
+    } finally {
+      pool.shutdownNow();
+    }
   }
 }

@@ -5,12 +5,15 @@ import 'package:edudrive_mobile/features/administration/domain/entities/accounts
 import 'package:edudrive_mobile/features/administration/domain/entities/audit.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/documents.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/privacy.dart';
+import 'package:edudrive_mobile/features/administration/domain/entities/role_rights.dart';
 import 'package:edudrive_mobile/features/administration/domain/entities/school.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/administration_repositories.dart';
 import 'package:edudrive_mobile/features/administration/domain/repositories/document_files.dart';
 import 'dart:typed_data';
 
 import 'package:edudrive_mobile/features/auth/data/datasources/biometric_preferences.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/admin_permission.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/contacts.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/license_categories.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/my_profile.dart';
@@ -23,6 +26,8 @@ import 'package:edudrive_mobile/features/packages/domain/entities/package_entiti
 import 'package:edudrive_mobile/features/packages/domain/repositories/package_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+
+import 'auth_app.dart' show FakeGoogleIdentity;
 
 /// Faux dépôts en mémoire pour les écrans de M1 : les écrans passent par les vrais cas d'usage.
 
@@ -115,6 +120,18 @@ class FakePackages extends Fake implements PackageRepository {
   @override
   Future<List<PackageOffer>> offers({bool activeOnly = false}) async =>
       catalog.where((o) => !activeOnly || o.active).toList();
+
+  /// Vue d'ensemble : lignes du serveur, et demandes reçues (alerte, page).
+  List<PackageOverviewItem> tracked = [];
+  final List<(PackageAlert?, int)> overviews = [];
+
+  @override
+  Future<Paged<PackageOverviewItem>> overview({PackageAlert? alert, int page = 0, int size = 20}) async {
+    overviews.add((alert, page));
+    if (failure != null) throw failure!;
+    final matching = tracked.where((i) => alert == null || i.package.alerts.contains(alert)).toList();
+    return Paged(items: matching.skip(page * size).take(size).toList(), total: matching.length, page: page, size: size);
+  }
 
   final List<(String?, OfferDraft)> savedOffers = [];
 
@@ -224,6 +241,8 @@ PackageOffer offer(String id, String name, {String category = 'B', int minutes =
         validityDays: 180,
         active: active);
 
+const wrongCode = DomainFailure(code: 'INVALID_CODE', message: 'x', statusCode: 400);
+
 class FakeAccounts extends Fake implements AccountAdminRepository {
   List<StudentAccount> students = [];
   final List<StudentSearch> searches = [];
@@ -278,6 +297,54 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
     return updated;
   }
 
+  final List<(String, String?)> referents = [];
+
+  @override
+  Future<StudentAccount> setReferent(String studentId, String? instructorId) async {
+    _failOnce();
+    referents.add((studentId, instructorId));
+    final s = await student(studentId);
+    final updated = StudentAccount(
+      id: s.id,
+      firstName: s.firstName,
+      lastName: s.lastName,
+      email: s.email,
+      phone: s.phone,
+      accountStatus: s.accountStatus,
+      licenseCategory: s.licenseCategory,
+      studentStatus: s.studentStatus,
+      referentInstructorId: instructorId,
+      version: s.version + 1,
+    );
+    students = [for (final x in students) x.id == studentId ? updated : x];
+    return updated;
+  }
+
+  /// Invitations et contacts : « students s-1 confirm phone 123456 »... Le bon code est 123456.
+  final List<String> contactActions = [];
+
+  @override
+  Future<void> resendInvitation(AccountKind account, String id) async {
+    _failOnce();
+    contactActions.add('${account.path} $id invite');
+  }
+
+  @override
+  Future<void> sendContactCode(AccountKind account, String id, ContactKind kind) async {
+    _failOnce();
+    contactActions.add('${account.path} $id send ${kind.name}');
+  }
+
+  @override
+  Future<void> confirmContact(AccountKind account, String id, ContactKind kind, String code) async {
+    contactActions.add('${account.path} $id confirm ${kind.name} $code');
+    if (code != '123456') throw wrongCode;
+  }
+
+  @override
+  Future<void> cancelContact(AccountKind account, String id, ContactKind kind) async =>
+      contactActions.add('${account.path} $id cancel ${kind.name}');
+
   List<StaffMember> staff = [];
   final List<NewStudent> created = [];
 
@@ -294,7 +361,8 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
       lastName: s.lastName,
       email: s.email,
       phone: s.phone,
-      accountStatus: AccountStatus.active,
+      accountStatus: AccountStatus.pending,
+      invitedAt: DateTime(2027, 1, 2, 9, 30),
       licenseCategory: s.licenseCategory,
       studentStatus: StudentStatus.active,
       referentInstructorId: s.referentInstructorId,
@@ -411,7 +479,43 @@ class FakeAuth extends Fake implements AuthRepository {
   Future<List<LicenseCategory>> offeredCategories() async => offered;
 
   late MyProfile profile;
-  final List<({String first, String last, String phone, String? category})> updates = [];
+  final List<({String first, String last, String email, String phone, String? category})> updates = [];
+
+  /// Preuve d'identité jointe à chaque envoi du profil.
+  final List<({String? password, String? google})> proofs = [];
+
+  /// Actions sur mes contacts en attente : « confirm email 123456 »... Le bon code est 123456.
+  final List<String> contactActions = [];
+
+  @override
+  Future<void> sendContactCode(ContactKind kind) async {
+    _failOnce();
+    contactActions.add('send ${kind.name}');
+  }
+
+  @override
+  Future<void> confirmContact(ContactKind kind, String code) async {
+    contactActions.add('confirm ${kind.name} $code');
+    if (code != '123456') throw wrongCode;
+    final p = profile;
+    set(
+        role: p.role,
+        email: kind == ContactKind.email ? p.pending.email : p.email,
+        phone: kind == ContactKind.phone ? p.pending.phone : p.phone,
+        version: p.version + 1);
+  }
+
+  @override
+  Future<void> cancelContact(ContactKind kind) async {
+    contactActions.add('cancel ${kind.name}');
+    set(role: profile.role, email: profile.email, phone: profile.phone, version: profile.version);
+  }
+
+  void _failOnce() {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+  }
   Object? nextFailure;
 
   void set({
@@ -424,6 +528,8 @@ class FakeAuth extends Fake implements AuthRepository {
     bool locked = false,
     String? photoPath,
     int version = 1,
+    PendingContacts pending = PendingContacts.none,
+    bool hasPassword = true,
   }) =>
       profile = MyProfile(
         id: 'u-1',
@@ -441,31 +547,58 @@ class FakeAuth extends Fake implements AuthRepository {
                 licenseCategoryLocked: locked)
             : null,
         photoPath: photoPath,
+        pending: pending,
+        hasPassword: hasPassword,
       );
 
   @override
   Future<MyProfile> myProfile() async => profile;
+
+  final List<(String, String)> passwordChanges = [];
+  int logouts = 0;
+
+  @override
+  Future<void> changePassword({required String currentPassword, required String newPassword}) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    passwordChanges.add((currentPassword, newPassword));
+  }
+
+  @override
+  Future<void> logout() async => logouts++;
 
   @override
   Future<MyProfile> updateMyProfile({
     required int expectedVersion,
     required String firstName,
     required String lastName,
+    required String email,
     required String phone,
     String? licenseCategory,
+    String? currentPassword,
+    String? googleIdToken,
   }) async {
+    proofs.add((password: currentPassword, google: googleIdToken));
     final failure = nextFailure;
     nextFailure = null;
     if (failure != null) throw failure;
     if (expectedVersion != profile.version) throw stale;
-    updates.add((first: firstName, last: lastName, phone: phone, category: licenseCategory));
+    updates.add((first: firstName, last: lastName, email: email, phone: phone, category: licenseCategory));
     set(
         role: profile.role,
         first: firstName,
         last: lastName,
-        phone: phone.isEmpty ? null : phone,
+        // Comme le serveur : un nouveau contact attend sa confirmation, un contact vidé est retiré.
+        email: email.isEmpty ? null : profile.email,
+        phone: phone.isEmpty ? null : profile.phone,
+        pending: PendingContacts(
+          email: email.isEmpty || email == profile.email ? profile.pending.email : email,
+          phone: phone.isEmpty || phone == profile.phone ? profile.pending.phone : phone,
+        ),
         category: licenseCategory ?? profile.student?.licenseCategory ?? 'B',
         photoPath: profile.photoPath,
+        hasPassword: profile.hasPassword,
         version: profile.version + 1);
     return profile;
   }
@@ -488,6 +621,33 @@ class FakeSettings extends Fake implements SettingsRepository {
     return categories = [
       for (final c in categories) c.code == code ? ManagedCategory(code: code, label: c.label, active: active) : c,
     ];
+  }
+
+  /// Matrice du serveur, et changements demandés.
+  Map<UserRole, Set<AdminPermission>> rights = {
+    for (final r in const [UserRole.admin, UserRole.secretary, UserRole.instructor])
+      r: {...AdminPermission.defaultsOf(r)},
+  };
+  final List<(UserRole, AdminPermission, bool)> rightChanges = [];
+
+  @override
+  Future<List<RoleRights>> roles() async => [
+        for (final MapEntry(key: role, value: granted) in rights.entries)
+          RoleRights(
+            role: role,
+            granted: {...granted},
+            locked: role == UserRole.admin ? {AdminPermission.staffManage, AdminPermission.settingsEdit} : {},
+          ),
+      ];
+
+  @override
+  Future<List<RoleRights>> setPermission(UserRole role, AdminPermission permission, bool granted) async {
+    final failure = nextFailure;
+    nextFailure = null;
+    if (failure != null) throw failure;
+    rightChanges.add((role, permission, granted));
+    granted ? rights[role]!.add(permission) : rights[role]!.remove(permission);
+    return roles();
   }
 
   SchoolSettings current = SchoolSettings(
@@ -791,8 +951,11 @@ AuditRecord auditRecord(String id, String module, String action, DateTime at, {S
     );
 
 class M1Fixture {
-  M1Fixture({this.role = UserRole.student});
+  M1Fixture({this.role = UserRole.student, this.permissions});
   final UserRole role;
+
+  /// Droits de la session ; null : ceux d'origine du rôle.
+  final Set<AdminPermission>? permissions;
   final packages = FakePackages();
   final accounts = FakeAccounts();
   final dossiers = FakeDossiers();
@@ -801,6 +964,7 @@ class M1Fixture {
   late final auth = FakeAuth()..set(role: role);
   final settings = FakeSettings();
   final privacy = FakePrivacy();
+  final google = FakeGoogleIdentity();
   final authenticator = FakeAuthenticator();
   final biometricPreferences = InMemoryBiometricPreferences();
   late final biometrics = BiometricController(
@@ -811,6 +975,7 @@ class M1Fixture {
 
   late final dependencies = M1Dependencies(
     role: role,
+    permissions: permissions,
     userId: 'u-1',
     displayName: 'Salma Berrada',
     auth: auth,
@@ -823,11 +988,13 @@ class M1Fixture {
     audit: audit,
     picker: device,
     files: device,
+    google: google,
   );
 
   /// Application minimale : portée M1 et routes nommées gardées, comme l'app commune.
   /// Traductions de l'application commune (AppStrings), en français par défaut.
-  Widget app(String initialRoute, {Locale locale = const Locale('fr')}) => MaterialApp(
+  Widget app(String initialRoute, {Locale locale = const Locale('fr'), ThemeData? theme}) => MaterialApp(
+        theme: theme,
         initialRoute: initialRoute,
         locale: locale,
         supportedLocales: AppStrings.supported,

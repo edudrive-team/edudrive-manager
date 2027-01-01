@@ -9,6 +9,7 @@ import 'package:edudrive_mobile/features/administration/domain/entities/privacy.
 import 'package:edudrive_mobile/features/administration/domain/entities/school.dart';
 import 'package:edudrive_mobile/features/administration/domain/usecases/administration_usecases.dart';
 import 'package:edudrive_mobile/features/auth/data/datasources/api_transport.dart';
+import 'package:edudrive_mobile/features/auth/domain/entities/contacts.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/failure.dart';
 import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -54,15 +55,39 @@ void main() {
     expect(server.requests.single.query, {'q': 'ber', 'status': 'ACTIVE', 'page': '0', 'size': '20'});
   });
 
-  test('inscription au guichet : contact et mot de passe vérifiés avant l\'appel', () async {
+  test('inscription au guichet : contact vérifié avant l\'appel', () async {
     final repo = AccountAdminRepositoryImpl(AccountAdminRemoteDataSource(server));
-    expect(() => RegisterStudentAtDesk(repo)(const NewStudent(firstName: 'Ali', lastName: 'Bennis', licenseCategory: 'B', initialPassword: 'Demo2026!')),
+    expect(() => RegisterStudentAtDesk(repo)(const NewStudent(firstName: 'Ali', lastName: 'Bennis', licenseCategory: 'B')),
         throwsA(isA<DomainFailure>().having((f) => f.code, 'code', 'CONTACT_REQUIRED')));
     expect(server.requests, isEmpty);
 
     server.handler = (_) async => jsonResponse(201, studentJson);
-    await RegisterStudentAtDesk(repo)(const NewStudent(phone: '0600000000', firstName: 'Ali', lastName: 'Bennis', licenseCategory: 'B', initialPassword: 'Demo2026!'));
+    await RegisterStudentAtDesk(repo)(const NewStudent(phone: '0600000000', firstName: 'Ali', lastName: 'Bennis', licenseCategory: 'B'));
     expect((server.requests.single.json! as Map)['phone'], '0600000000');
+    expect(server.requests.single.json! as Map, isNot(contains('initialPassword')));
+  });
+
+  test('invitation et contacts en attente : lecture et routes', () async {
+    final repo = AccountAdminRepositoryImpl(AccountAdminRemoteDataSource(server));
+    server.handler = (r) async => r.method == 'GET'
+        ? jsonResponse(200, {...studentJson, 'pendingPhone': '+212600000000', 'invitedAt': '2027-01-02T08:30:00Z'})
+        : jsonResponse(204, null);
+    final s = await repo.student('s-1');
+    expect(s.pending.values, {ContactKind.phone: '+212600000000'});
+    expect(s.invitedAt, DateTime.utc(2027, 1, 2, 8, 30));
+
+    final contacts = ManageAccountContacts(repo), own = contacts.of(AccountKind.staff, 'i-1');
+    await contacts.resendInvitation(AccountKind.student, 's-1');
+    await own.sendCode(ContactKind.email);
+    await own.confirm(ContactKind.email, '123456');
+    await own.cancel(ContactKind.phone);
+    expect(server.requests.skip(1).map((r) => '${r.method} ${r.path}'), [
+      'POST /api/v1/admin/students/s-1/invitation',
+      'POST /api/v1/admin/staff/i-1/contacts/EMAIL/code',
+      'POST /api/v1/admin/staff/i-1/contacts/EMAIL/confirm',
+      'DELETE /api/v1/admin/staff/i-1/contacts/PHONE',
+    ]);
+    expect(server.requests[3].json, {'code': '123456'});
   });
 
   test('personnel et statut de compte', () async {

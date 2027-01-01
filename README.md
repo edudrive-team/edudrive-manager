@@ -166,6 +166,10 @@ Maven inclut ces fichiers sous `db/migration` dans le classpath et dans le JAR ;
 
 Pour arrêter PostgreSQL, exécuter `docker compose stop postgres` depuis la racine. Le volume conserve les données ; ne pas utiliser `docker compose down -v` pour un arrêt normal.
 
+## Droits par rôle M1
+
+Les droits d'administration (`STUDENT_MANAGE`, `PACKAGE_ADJUST`, `AUDIT_READ`…) sont accordés aux rôles dans la table `role_permissions` et vérifiés par `SecurityConfig` à chaque requête. L'administrateur les modifie dans l'écran « Droits par rôle » (`/admin/roles`) ; il garde toujours `STAFF_MANAGE` et `SETTINGS_EDIT`, et chaque changement est tracé dans le journal d'audit. Ces droits couvrent les routes `/api/v1/admin/**` ; les modules M2, M3 et M4 raisonnent toujours par rôle.
+
 ## Emails et relances M1
 
 ### Voir les emails en développement
@@ -181,17 +185,34 @@ $env:SPRING_PROFILES_ACTIVE = 'dev'
 .\mvnw.cmd spring-boot:run
 ```
 
-Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code et lien), réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
+Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code, et lien à usage unique qui demande le mot de passe choisi à l'inscription, valable aussi longtemps que le code ; la page permet aussi d'annuler une inscription qu'on n'a pas faite), invitation d'un compte créé par l'école, confirmation d'un nouvel email et avertissement à l'ancien, réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
+
+### Vérification des contacts
+
+- **Compte créé par l'école** (élève au guichet, personnel) : il reste en attente. La personne reçoit un lien à usage unique, valable 7 jours (`edudrive.security.code.invitation-ttl`), pour choisir son mot de passe, ce qui active le compte. L'invitation se renvoie depuis la fiche ; le lien précédent ne fonctionne alors plus. Un administrateur ne peut pas activer à la main un compte jamais vérifié.
+- **Email et téléphone donnés ensemble** : l'invitation part par email, le téléphone reste à confirmer.
+- **Changement d'email ou de téléphone** (profil ou secrétariat) : la nouvelle valeur reste en attente jusqu'à la saisie du code envoyé au nouveau contact, par la personne dans son profil ou par le secrétariat au guichet. D'ici là, l'ancien contact sert à la connexion et aux envois. L'ancien email est ensuite prévenu.
+- **Identité redemandée dans le profil** : changer ou retirer un contact exige le mot de passe actuel, avec le même compteur d'essais et le même blocage que la connexion. Un compte ouvert avec Google, sans mot de passe choisi, présente à la place une connexion Google de moins de 5 minutes. Au secrétariat, aucun mot de passe : la pièce d'identité fait foi et l'action est auditée au nom de son auteur. Un membre du personnel change ses propres contacts depuis son profil seulement.
+
+### Limites d'essais
+
+| Secret saisi | Limite |
+| --- | --- |
+| Mot de passe (connexion, lien d'activation, profil, changement de mot de passe), code TOTP, code de secours | Compteur commun au compte : 5 échecs, puis blocage de 15 minutes (`edudrive.security.login`). |
+| Code reçu (activation, mot de passe oublié, confirmation d'un contact) | 5 essais par code, un envoi par minute, 10 par jour (`edudrive.security.code`). |
+| Lien d'invitation | Aucun essai à compter : jeton aléatoire de 256 bits, à usage unique. |
+
+Tout nouvel endpoint M1 qui accepte un mot de passe ou un code doit être limité puis déclaré dans `SecretEndpointsTests`.
 
 ### Choisir l'envoi des codes
 
 | `CODE_DELIVERY` | Effet |
 | --- | --- |
-| vide (défaut) | Inscription et mot de passe oublié répondent 503 : aucun code ne peut partir. |
+| vide (défaut) | Inscription, création de compte, changement de contact et mot de passe oublié répondent 503 : aucun code ne peut partir. |
 | `log` | Codes écrits dans les journaux, pour une démonstration sans Mailpit. |
 | `smtp` | Emails réels. Le profil `dev` choisit `smtp` vers Mailpit. |
 
-Avec `smtp` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` et `MAIL_FROM`. `PUBLIC_URL` est l'adresse de l'API écrite dans le lien d'activation : sur un vrai téléphone, `http://localhost:8080` ne fonctionne pas, mettre l'adresse du PC sur le réseau.
+Avec `smtp` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` et `MAIL_FROM`. `PUBLIC_URL` est l'adresse de l'API écrite dans les liens d'activation et d'invitation : sur un vrai téléphone, `http://localhost:8080` ne fonctionne pas, mettre l'adresse du PC sur le réseau.
 
 **Le téléphone est simulé.** Aucun SMS n'est envoyé : pour un compte identifié par son numéro, le code est écrit dans les journaux, **même avec `smtp`**. Ne pas ouvrir l'inscription par téléphone en production sans fournisseur de SMS.
 

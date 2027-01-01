@@ -22,14 +22,28 @@ public interface CodeSender {
     SMS
   }
 
-  /** destination : email, ou téléphone au format international (+212...). */
+  /**
+   * destination : email, ou téléphone au format international (+212...). code : null pour une
+   * invitation, qui n'a qu'un lien. linkToken : jeton du lien, à protéger comme le code ; null s'il n'y
+   * a pas de lien.
+   */
   record CodeMessage(
       CodePurpose purpose,
       Channel channel,
       String destination,
       String firstName,
       String code,
+      String linkToken,
       Instant expiresAt) {
+
+    /** Chemin du lien dans l'API ; null s'il n'y a pas de lien. */
+    public String linkPath() {
+      if (linkToken == null) return null;
+      return (purpose == CodePurpose.INVITATION
+              ? "/api/v1/auth/invitation?token="
+              : "/api/v1/auth/activate/link?token=")
+          + linkToken;
+    }
 
     /** Le code ne doit pas fuiter par un affichage accidentel. */
     @Override

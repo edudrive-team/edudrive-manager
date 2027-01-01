@@ -1,13 +1,15 @@
+import '../../../auth/domain/entities/admin_permission.dart';
+import '../../../auth/domain/entities/contacts.dart';
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/failure.dart';
 import '../../../auth/domain/entities/paged.dart';
 import '../../../auth/domain/entities/person_rules.dart';
 import '../../../auth/domain/entities/user_role.dart';
-import '../../../auth/domain/usecases/auth_usecases.dart' show passwordProblems;
 import '../entities/accounts.dart';
 import '../entities/audit.dart';
 import '../entities/documents.dart';
 import '../entities/privacy.dart';
+import '../entities/role_rights.dart';
 import '../entities/school.dart';
 import '../repositories/administration_repositories.dart';
 
@@ -28,7 +30,7 @@ class GetStudent {
   Future<StudentAccount> call(String id) => _repository.student(id);
 }
 
-/// Inscription au guichet : email ou téléphone obligatoire, mot de passe initial conforme.
+/// Inscription au guichet : email ou téléphone obligatoire, il reçoit l'invitation.
 class RegisterStudentAtDesk {
   const RegisterStudentAtDesk(this._repository);
   final AccountAdminRepository _repository;
@@ -36,7 +38,6 @@ class RegisterStudentAtDesk {
   Future<StudentAccount> call(NewStudent student) {
     requireContact(student.email, student.phone);
     _requireNames(student.firstName, student.lastName);
-    _requireStrongPassword(student.initialPassword);
     return _repository.createStudent(student);
   }
 }
@@ -61,6 +62,20 @@ class SearchStaff {
 
   Future<Paged<StaffMember>> call({UserRole? role, String? text, int page = 0, int size = 20}) =>
       _repository.searchStaff(role: role, text: text, page: page, size: size);
+
+  /// Moniteurs actifs qui enseignent [category] : les seuls que le serveur accepte comme référents.
+  Future<List<StaffMember>> qualifiedInstructors(String category) async {
+    final all = <StaffMember>[];
+    for (var page = 0;; page++) {
+      final result = await call(role: UserRole.instructor, page: page, size: 100);
+      all.addAll(result.items);
+      if (result.items.isEmpty || all.length >= result.total) break;
+    }
+    return [
+      for (final m in all)
+        if (m.accountStatus == AccountStatus.active && m.categories.contains(category)) m,
+    ];
+  }
 }
 
 class ManageStaff {
@@ -75,7 +90,6 @@ class ManageStaff {
     }
     requireContact(member.email, member.phone);
     _requireNames(member.firstName, member.lastName);
-    _requireStrongPassword(member.initialPassword);
     return _repository.createStaff(member);
   }
 
@@ -91,6 +105,32 @@ class ManageStaff {
   Future<void> setAccountStatus(String userId, AccountStatus status) => _repository.setAccountStatus(userId, status);
 
   Future<void> resetTotp(String adminId) => _repository.resetTotp(adminId);
+}
+
+/// Invitation et contacts en attente d'un compte géré par l'école.
+class ManageAccountContacts {
+  const ManageAccountContacts(this._repository);
+  final AccountAdminRepository _repository;
+
+  Future<void> resendInvitation(AccountKind account, String id) => _repository.resendInvitation(account, id);
+
+  ContactVerification of(AccountKind account, String id) => _AccountContact(_repository, account, id);
+}
+
+class _AccountContact implements ContactVerification {
+  const _AccountContact(this._repository, this._account, this._id);
+  final AccountAdminRepository _repository;
+  final AccountKind _account;
+  final String _id;
+
+  @override
+  Future<void> sendCode(ContactKind kind) => _repository.sendContactCode(_account, _id, kind);
+
+  @override
+  Future<void> confirm(ContactKind kind, String code) => _repository.confirmContact(_account, _id, kind, code);
+
+  @override
+  Future<void> cancel(ContactKind kind) => _repository.cancelContact(_account, _id, kind);
 }
 
 // ---- Journal d'audit ----
@@ -153,6 +193,22 @@ class ManageSettings {
       throw const DomainFailure(code: 'VALIDATION_FAILED', message: '« Autre » ne peut pas être obligatoire.');
     }
     return _repository.updateSettings(changes, expectedVersion: current.version);
+  }
+}
+
+// ---- Droits par rôle ----
+
+class ManageRoles {
+  const ManageRoles(this._repository);
+  final SettingsRepository _repository;
+
+  Future<List<RoleRights>> matrix() => _repository.roles();
+
+  Future<List<RoleRights>> set(RoleRights role, AdminPermission permission, bool granted) {
+    if (!granted && role.locked.contains(permission)) {
+      throw const DomainFailure(code: 'PERMISSION_LOCKED', message: 'L\'administrateur garde ce droit.');
+    }
+    return _repository.setPermission(role.role, permission, granted);
   }
 }
 
@@ -267,12 +323,6 @@ void _requireNames(String firstName, String lastName) {
   requirePersonName(lastName, 'lastName');
 }
 
-void _requireStrongPassword(String password) {
-  final problems = passwordProblems(password);
-  if (problems.isNotEmpty) {
-    throw DomainFailure(code: 'WEAK_PASSWORD', message: 'Mot de passe : ${problems.join(', ')}.');
-  }
-}
 
 void _checkUpload(DocumentType type, LocalFile file, DateTime? expiresOn) {
   final allowed = type == DocumentType.idPhoto ? _imageTypes : _documentTypes;

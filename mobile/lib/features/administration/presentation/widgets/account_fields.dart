@@ -50,5 +50,16 @@ class CategoryChips extends StatelessWidget {
       );
 }
 
+/// Sous l'email et le téléphone : un nouveau contact n'est pris en compte qu'une fois confirmé.
+class ContactChangeHint extends StatelessWidget {
+  const ContactChangeHint({super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(context.t('m1.contact.editHint'), style: Theme.of(context).textTheme.bodySmall),
+      );
+}
+
 /// Champ facultatif laissé vide : null, comme l'attend l'API.
 String? textOrNull(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();

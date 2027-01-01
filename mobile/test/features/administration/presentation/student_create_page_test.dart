@@ -17,11 +17,10 @@ void tall(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
-Future<void> fill(WidgetTester tester, {String email = 'nadia@exemple.ma', String password = 'Guichet#2026'}) async {
+Future<void> fill(WidgetTester tester, {String email = 'nadia@exemple.ma'}) async {
   await tester.enterText(field('Prénom'), 'Nadia');
   await tester.enterText(field('Nom'), 'Bennani');
   await tester.enterText(field('Email'), email);
-  await tester.enterText(field('Mot de passe initial'), password);
   await tester.tap(find.byKey(const Key('student-category')));
   await tester.pumpAndSettle();
   await tester.tap(find.text('B – Voiture').last);
@@ -59,9 +58,10 @@ void main() {
     expect(find.text('Fiche élève'), findsOneWidget);
     expect(find.text('Nadia Bennani'), findsOneWidget);
     expect(find.text('Référent : Karim Idrissi'), findsOneWidget);
+    expect(find.text('Invitation envoyée le 02/01/2027 09:30'), findsOneWidget);
   });
 
-  testWidgets('sans email ni téléphone, ou mot de passe faible : refus du domaine, rien envoyé', (tester) async {
+  testWidgets('sans email ni téléphone : refus du domaine, rien envoyé ; pas de mot de passe à saisir', (tester) async {
     final f = M1Fixture(role: UserRole.admin);
     tall(tester);
     await tester.pumpWidget(f.app('/admin/students/new'));
@@ -70,11 +70,7 @@ void main() {
     await fill(tester, email: '');
     await send(tester);
     expect(find.text('Email ou téléphone obligatoire.'), findsNWidgets(2));
-
-    await tester.enterText(field('Email'), 'nadia@exemple.ma');
-    await tester.enterText(field('Mot de passe initial'), 'faible');
-    await send(tester);
-    expect(find.textContaining('Mot de passe trop faible : 8 caractères minimum'), findsOneWidget);
+    expect(field('Mot de passe initial'), findsNothing);
     expect(f.accounts.created, isEmpty);
   });
 

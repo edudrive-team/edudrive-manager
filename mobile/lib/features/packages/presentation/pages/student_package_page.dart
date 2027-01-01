@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/package_entities.dart';
 import '../../domain/usecases/package_usecases.dart' show maxMinutes, maxReasonLength;
@@ -80,7 +81,7 @@ class _StudentPackagePageState extends State<StudentPackagePage> {
 
   @override
   Widget build(BuildContext context) {
-    final c = controller!;
+    final c = controller!, editable = M1Scope.of(context).can(AdminPermission.packageAdjust);
     return ListenableBuilder(
       listenable: c,
       builder: (context, _) {
@@ -107,19 +108,19 @@ class _StudentPackagePageState extends State<StudentPackagePage> {
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  if (c.canAssign)
+                  if (editable && c.canAssign)
                     FilledButton.icon(
                       onPressed: c.busy ? null : _assign,
                       icon: const Icon(Icons.add_card_outlined),
                       label: Text(context.t('m1.sp.assign')),
                     ),
-                  if (c.canAdjust)
+                  if (editable && c.canAdjust)
                     OutlinedButton.icon(
                       onPressed: c.busy ? null : _adjust,
                       icon: const Icon(Icons.tune),
                       label: Text(context.t('m1.sp.adjust')),
                     ),
-                  if (c.canExtend)
+                  if (editable && c.canExtend)
                     OutlinedButton.icon(
                       onPressed: c.busy ? null : _extend,
                       icon: const Icon(Icons.event_repeat),
@@ -209,19 +210,18 @@ class _AssignDialogState extends State<_AssignDialog> {
                     DropdownButtonFormField<String>(
                       initialValue: offerId,
                       isExpanded: true,
-                      decoration: InputDecoration(labelText: context.t('m1.sp.offer')),
+                      decoration: InputDecoration(label: FittedLabel(context.t('m1.sp.offer'))),
                       items: [
                         for (final o in snapshot.data!)
                           DropdownMenuItem(
                             value: o.id,
-                            child: Text(
+                            child: FittedLabel(
                               context.t('m1.sp.offerLine', {
                                 'name': o.name,
                                 'category': o.licenseCategory,
                                 'minutes': context.minutes(o.drivingMinutes),
                                 'days': '${o.validityDays}',
                               }),
-                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                       ],
@@ -340,7 +340,7 @@ class _ExtendDialogState extends State<_ExtendDialog> {
                     readOnly: busy,
                     maxLength: maxReasonLength,
                     maxLines: 2,
-                    decoration: InputDecoration(labelText: context.t('m1.sp.reasonAudit')),
+                    decoration: InputDecoration(label: FittedLabel(context.t('m1.sp.reasonAudit'))),
                     validator: (v) => (v ?? '').trim().length < 3 ? context.t('m1.error.reasonMin') : null,
                   ),
                   if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -419,7 +419,7 @@ class _AdjustDialogState extends State<_AdjustDialog> {
                     keyboardType: TextInputType.number,
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(5)],
                     decoration: InputDecoration(
-                      labelText: context.t('m1.sp.minutes'),
+                      label: FittedLabel(context.t('m1.sp.minutes')),
                       suffixText: context.t('m1.unit.min'),
                       errorMaxLines: 3,
                     ),
@@ -438,7 +438,7 @@ class _AdjustDialogState extends State<_AdjustDialog> {
                     readOnly: busy,
                     maxLength: maxReasonLength,
                     maxLines: 2,
-                    decoration: InputDecoration(labelText: context.t('m1.sp.reasonAudit')),
+                    decoration: InputDecoration(label: FittedLabel(context.t('m1.sp.reasonAudit'))),
                     validator: (v) => (v ?? '').trim().length < 3 ? context.t('m1.error.reasonMin') : null,
                   ),
                   if (error != null) Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),

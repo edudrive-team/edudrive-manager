@@ -10,6 +10,7 @@ import 'activation_page.dart';
 import 'forgot_password_page.dart';
 import 'register_page.dart';
 import 'totp_enrollment_page.dart';
+import '../widgets/m1_widgets.dart';
 
 /// Connexion par email ou téléphone, puis second facteur pour un administrateur : code TOTP (ou de
 /// secours), ou [TotpEnrollmentPage] s'il ne l'a pas encore activé.
@@ -179,7 +180,7 @@ class _LoginPageState extends State<LoginPage> {
               enableSuggestions: false,
               autofillHints: const [AutofillHints.oneTimeCode],
               maxLength: 20,
-              decoration: InputDecoration(labelText: context.t('m1.login.totpCode'), errorMaxLines: 3),
+              decoration: InputDecoration(label: FittedLabel(context.t('m1.login.totpCode')), errorMaxLines: 3),
               validator: (v) =>
                   requiredField(context)(v) ??
                   (_secondFactorFormat.hasMatch(v!.replaceAll(RegExp(r'\s'), ''))

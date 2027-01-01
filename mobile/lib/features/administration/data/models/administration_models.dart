@@ -1,5 +1,6 @@
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/data/datasources/api_transport.dart';
+import '../../../auth/data/models/auth_models.dart';
 import '../../../auth/data/models/json_read.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../domain/entities/accounts.dart';
@@ -25,6 +26,8 @@ class AdminModels {
         studentStatus: StudentStatus.fromApi(str(j, 'studentStatus')),
         referentInstructorId: optStr(j, 'referentInstructorId'),
         version: integer(j, 'version'),
+        pending: pendingContacts(j),
+        invitedAt: _invitedAt(j),
       );
 
   static StaffMember staff(Map<String, dynamic> j) => StaffMember(
@@ -37,7 +40,11 @@ class AdminModels {
         accountStatus: AccountStatus.fromApi(str(j, 'accountStatus')),
         categories: strings(j, 'categories'),
         version: integer(j, 'version'),
+        pending: pendingContacts(j),
+        invitedAt: _invitedAt(j),
       );
+
+  static DateTime? _invitedAt(Map<String, dynamic> j) => j['invitedAt'] == null ? null : instant(j, 'invitedAt');
 
   static AuditRecord audit(Map<String, dynamic> j) {
     final actor = j['actor'] as Map<String, dynamic>?;

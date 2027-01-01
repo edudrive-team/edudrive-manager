@@ -29,7 +29,11 @@ public class PasswordController {
 
   @PutMapping
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  @Operation(summary = "Changer son mot de passe ; ferme toutes les sessions")
+  @Operation(
+      summary = "Changer son mot de passe ; ferme toutes les sessions",
+      description =
+          "400 INVALID_PASSWORD, puis 429 TEMPORARILY_LOCKED : mêmes essais que la connexion et le profil."
+              + " 409 NO_PASSWORD : compte ouvert avec Google, sans mot de passe choisi.")
   public void change(
       @AuthenticationPrincipal AuthenticatedUser me, @Valid @RequestBody PasswordChangeInput in) {
     passwords.change(me.id(), in.currentPassword(), in.newPassword());

@@ -29,6 +29,7 @@ class PasswordRules extends StatelessWidget {
                         Icon(
                           broken.contains(rule) ? Icons.radio_button_unchecked : Icons.check_circle,
                           size: 18,
+                          semanticLabel: context.t(broken.contains(rule) ? 'm1.password.missing' : 'm1.password.ok'),
                           color: broken.contains(rule) ? colors.outline : colors.primary,
                         ),
                         const SizedBox(width: 8),

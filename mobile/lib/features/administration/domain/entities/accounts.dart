@@ -1,4 +1,14 @@
+import '../../../auth/domain/entities/contacts.dart';
 import '../../../auth/domain/entities/user_role.dart';
+
+/// Comptes gérés par l'école, avec leur chemin dans l'API.
+enum AccountKind {
+  student('students'),
+  staff('staff');
+
+  const AccountKind(this.path);
+  final String path;
+}
 
 /// Élève vu par le secrétariat (`StudentView`).
 class StudentAccount {
@@ -13,6 +23,8 @@ class StudentAccount {
     required this.studentStatus,
     required this.referentInstructorId,
     required this.version,
+    this.pending = PendingContacts.none,
+    this.invitedAt,
   });
 
   final String id;
@@ -26,10 +38,16 @@ class StudentAccount {
   final String? referentInstructorId;
   final int version;
 
+  /// Email ou téléphone à confirmer.
+  final PendingContacts pending;
+
+  /// Dernière invitation envoyée par l'école.
+  final DateTime? invitedAt;
+
   String get fullName => '$firstName $lastName';
 }
 
-/// Inscription au guichet : le compte est actif tout de suite (§3.3.1).
+/// Inscription au guichet (§3.3.1) : l'élève choisit son mot de passe depuis l'invitation reçue.
 class NewStudent {
   const NewStudent({
     this.email,
@@ -37,7 +55,6 @@ class NewStudent {
     required this.firstName,
     required this.lastName,
     required this.licenseCategory,
-    required this.initialPassword,
     this.referentInstructorId,
   });
 
@@ -46,7 +63,6 @@ class NewStudent {
   final String firstName;
   final String lastName;
   final String licenseCategory;
-  final String initialPassword;
   final String? referentInstructorId;
 }
 
@@ -91,6 +107,8 @@ class StaffMember {
     required this.accountStatus,
     required this.categories,
     required this.version,
+    this.pending = PendingContacts.none,
+    this.invitedAt,
   });
 
   final String id;
@@ -105,6 +123,12 @@ class StaffMember {
   final List<String> categories;
   final int version;
 
+  /// Email ou téléphone à confirmer.
+  final PendingContacts pending;
+
+  /// Dernière invitation envoyée par l'école.
+  final DateTime? invitedAt;
+
   String get fullName => '$firstName $lastName';
 }
 
@@ -115,7 +139,6 @@ class NewStaffMember {
     this.phone,
     required this.firstName,
     required this.lastName,
-    required this.initialPassword,
     this.categories = const {},
   });
 
@@ -124,7 +147,6 @@ class NewStaffMember {
   final String? phone;
   final String firstName;
   final String lastName;
-  final String initialPassword;
   final Set<String> categories;
 }
 

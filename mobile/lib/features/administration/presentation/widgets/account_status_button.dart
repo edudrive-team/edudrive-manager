@@ -65,7 +65,8 @@ class _AccountStatusButtonState extends State<AccountStatusButton> {
 
   @override
   Widget build(BuildContext context) {
-    final disable = widget.status == AccountStatus.active;
+    // Un compte en attente ne s'active pas à la main : c'est son titulaire qui le fait.
+    final disable = widget.status == AccountStatus.active || widget.status == AccountStatus.pending;
     return OutlinedButton.icon(
       onPressed: busy ? null : () => _change(disable),
       icon: Icon(disable ? Icons.person_off_outlined : Icons.how_to_reg_outlined),

@@ -293,7 +293,7 @@ class _PlanningShellState extends State<_PlanningShell> {
               ),
 
               // Fonctionnalités de communication (M4)
-              for (final path in m1MenuPaths(M1Scope.maybeOf(context)?.role))
+              for (final path in m1MenuPaths(M1Scope.maybeOf(context)?.role, M1Scope.maybeOf(context)?.permissions))
                 ListTile(
                   title: Text(context.t(m1RouteTitle(path))),
                   onTap: () {

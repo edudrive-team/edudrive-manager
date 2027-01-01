@@ -2,6 +2,7 @@ package com.edudrive.auth.infrastructure.delivery;
 
 import com.edudrive.administration.application.service.SchoolSettingsService;
 import com.edudrive.auth.domain.port.CodeSender;
+import com.edudrive.auth.domain.port.EmailChangeNotice;
 import com.edudrive.auth.domain.port.OffHoursAlert;
 import com.edudrive.users.domain.port.AccountDirectory;
 import java.time.Clock;
@@ -30,6 +31,15 @@ public class SmtpDeliveryConfiguration {
   @Bean
   CodeSender smtpCodeSender(SchoolMailer mailer, MailTemplates templates, Clock clock) {
     return new SmtpCodeSender(mailer, templates, new LogCodeSender(), clock);
+  }
+
+  @Bean
+  EmailChangeNotice smtpEmailChangeNotice(SchoolMailer mailer, MailTemplates templates) {
+    return change ->
+        mailer.later(
+            "EMAIL_CHANGED",
+            () ->
+                mailer.send(change.oldEmail(), school -> templates.emailChanged(change.firstName(), school)));
   }
 
   @Bean

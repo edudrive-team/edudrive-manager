@@ -1,3 +1,5 @@
+import '../../../auth/domain/entities/contacts.dart';
+import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/domain/entities/license_categories.dart';
 import '../../../auth/domain/entities/paged.dart';
 import '../../../auth/domain/entities/user_role.dart';
@@ -5,6 +7,7 @@ import '../../domain/entities/accounts.dart';
 import '../../domain/entities/audit.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/entities/privacy.dart';
+import '../../domain/entities/role_rights.dart';
 import '../../domain/entities/school.dart';
 import '../../domain/repositories/administration_repositories.dart';
 import '../datasources/administration_remote_data_sources.dart';
@@ -38,6 +41,17 @@ class AccountAdminRepositoryImpl implements AccountAdminRepository {
   Future<StaffMember> setCategories(String instructorId, {required int expectedVersion, required Set<String> categories}) =>
       _remote.setCategories(instructorId, expectedVersion, categories);
   @override
+  Future<void> resendInvitation(AccountKind account, String id) => _remote.resendInvitation(account, id);
+  @override
+  Future<void> sendContactCode(AccountKind account, String id, ContactKind kind) =>
+      _remote.sendContactCode(account, id, kind);
+  @override
+  Future<void> confirmContact(AccountKind account, String id, ContactKind kind, String code) =>
+      _remote.confirmContact(account, id, kind, code);
+  @override
+  Future<void> cancelContact(AccountKind account, String id, ContactKind kind) =>
+      _remote.cancelContact(account, id, kind);
+  @override
   Future<void> setAccountStatus(String userId, AccountStatus status) => _remote.setAccountStatus(userId, status);
   @override
   Future<void> resetTotp(String adminId) => _remote.resetTotp(adminId);
@@ -70,6 +84,11 @@ class SettingsRepositoryImpl implements SettingsRepository {
   Future<List<ManagedCategory>> licenseCategories() => _remote.categories();
   @override
   Future<List<ManagedCategory>> setCategoryActive(String code, bool active) => _remote.setCategoryActive(code, active);
+  @override
+  Future<List<RoleRights>> roles() => _remote.roles();
+  @override
+  Future<List<RoleRights>> setPermission(UserRole role, AdminPermission permission, bool granted) =>
+      _remote.setPermission(role, permission, granted);
 }
 
 class DossierRepositoryImpl implements DossierRepository {

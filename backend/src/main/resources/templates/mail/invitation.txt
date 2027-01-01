@@ -1,0 +1,14 @@
+Bonjour [(${firstName})],
+
+[(${school})] vous a ouvert un compte EduDrive. Choisissez votre mot de passe pour l'activer :
+[(${link})]
+
+Ce lien est personnel, valable [(${validity})], et ne sert qu'une fois.
+Passé ce délai, demandez à l'auto-école de vous le renvoyer.
+Ce message ne vous concerne pas ? Ignorez-le : sans mot de passe, le compte reste fermé.
+
+--
+[(${school})]
+[# th:if="${schoolAddress}"][(${schoolAddress})]
+[/][# th:if="${schoolPhone}"]Tél. [(${schoolPhone})]
+[/]Message automatique, merci de ne pas y répondre.

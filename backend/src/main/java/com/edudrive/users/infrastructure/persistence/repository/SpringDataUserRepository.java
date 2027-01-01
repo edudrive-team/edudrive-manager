@@ -24,6 +24,18 @@ public interface SpringDataUserRepository extends JpaRepository<UserEntity, UUID
       nativeQuery = true)
   boolean teaches(UUID id, String category);
 
+  @Query(
+      value = "select exists (select 1 from users where id = :id and invited_at is not null)",
+      nativeQuery = true)
+  boolean invited(UUID id);
+
+  @Query(value = "select has_password from users where id = :id", nativeQuery = true)
+  boolean hasPassword(UUID id);
+
+  @Modifying
+  @Query("update UserEntity u set u.hasPassword = false where u.id = :id")
+  void forgetPassword(UUID id);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select u from UserEntity u where u.id = :id")
   Optional<UserEntity> findForUpdate(UUID id);
@@ -37,17 +49,25 @@ public interface SpringDataUserRepository extends JpaRepository<UserEntity, UUID
   @Modifying
   @Query(
       "update UserEntity u set u.passwordHash = :passwordHash, u.firstName = :firstName,"
-          + " u.lastName = :lastName"
+          + " u.lastName = :lastName, u.hasPassword = true"
           + " where u.id = :id and u.status = com.edudrive.users.domain.model.UserStatus.PENDING")
   void updatePending(UUID id, String passwordHash, String firstName, String lastName);
 
   @Modifying
-  @Query("update UserEntity u set u.passwordHash = :passwordHash where u.id = :id")
+  @Query("update UserEntity u set u.passwordHash = :passwordHash, u.hasPassword = true where u.id = :id")
   void updatePassword(UUID id, String passwordHash);
 
   @Modifying
   @Query(
-      "update UserEntity u set u.status = com.edudrive.users.domain.model.UserStatus.ACTIVE"
+      "update UserEntity u set u.status = com.edudrive.users.domain.model.UserStatus.ACTIVE,"
+          + " u.unverified = false"
           + " where u.id = :id and u.status = com.edudrive.users.domain.model.UserStatus.PENDING")
   void activate(UUID id);
+
+  /** Code, profil et jetons suivent par ON DELETE CASCADE. */
+  @Modifying
+  @Query(
+      "delete from UserEntity u"
+          + " where u.id = :id and u.status = com.edudrive.users.domain.model.UserStatus.PENDING")
+  void deletePending(UUID id);
 }

@@ -25,18 +25,22 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('élève : nom, téléphone et catégorie enregistrés ; email en lecture seule', (tester) async {
+  testWidgets('élève : nom et catégorie enregistrés ; nouveau téléphone en attente', (tester) async {
     final f = M1Fixture();
     await open(tester, f);
     expect(find.text('Mon profil'), findsOneWidget);
     expect(find.text('salma@exemple.ma'), findsOneWidget);
-    expect(field('Email'), findsNothing);
+    expect(find.byKey(const Key('pending-contacts')), findsNothing);
 
     await tester.enterText(field('Prénom'), ' Salma  Zineb ');
     await tester.enterText(field('Téléphone'), '06 98 76 54 32');
+    await tester.pump();
+    await tester.enterText(field('Mot de passe actuel'), 'Secret123!');
     await choose(tester, 'A – Moto');
     await submit(tester);
-    expect(f.auth.updates.single, (first: 'Salma Zineb', last: 'Berrada', phone: '06 98 76 54 32', category: 'A'));
+    expect(f.auth.updates.single, (first: 'Salma Zineb', last: 'Berrada', email: 'salma@exemple.ma', phone: '06 98 76 54 32', category: 'A'));
+    expect(find.text('Nouveau téléphone à confirmer'), findsOneWidget);
+    expect(find.text('+212612345678'), findsOneWidget, reason: 'ancien numéro toujours utilisé');
     expect(find.text('Modifications enregistrées.'), findsOneWidget);
 
     // La version suivante est utilisée, et la catégorie inchangée n'est pas renvoyée.
@@ -87,6 +91,7 @@ void main() {
     await submit(tester);
     expect(find.textContaining('Numéro marocain attendu'), findsOneWidget);
     await tester.enterText(field('Téléphone'), '');
+    await tester.pump();
     await submit(tester);
     expect(find.text('Email ou téléphone obligatoire.'), findsOneWidget);
     expect(f.auth.updates, isEmpty);

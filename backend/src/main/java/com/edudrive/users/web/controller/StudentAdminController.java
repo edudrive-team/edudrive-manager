@@ -6,6 +6,7 @@ import static com.edudrive.users.web.dto.UserDtos.*;
 import com.edudrive.users.application.service.StudentAdminService.DeskStudent;
 import com.edudrive.users.application.service.StudentAdminService.StudentChange;
 import com.edudrive.users.application.service.StudentAdminService;
+import com.edudrive.users.domain.model.ContactIdentifier;
 import com.edudrive.users.domain.model.StudentStatus;
 import com.edudrive.users.domain.port.AccountDirectory.StudentSearch;
 import io.swagger.v3.oas.annotations.Operation;
@@ -36,7 +37,11 @@ public class StudentAdminController {
 
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
-  @Operation(summary = "Inscrire un élève au guichet : compte actif tout de suite")
+  @Operation(
+      summary = "Inscrire un élève au guichet : il reçoit un lien pour choisir son mot de passe",
+      description =
+          "Compte PENDING jusque-là. Si l'email et le téléphone sont donnés, l'invitation part par email"
+              + " et le téléphone reste à confirmer.")
   public StudentView create(
       @AuthenticationPrincipal AuthenticatedUser me, @Valid @RequestBody CreateStudentInput in) {
     return StudentView.of(
@@ -48,7 +53,6 @@ public class StudentAdminController {
                 in.firstName(),
                 in.lastName(),
                 in.licenseCategory(),
-                in.initialPassword(),
                 in.referentInstructorId())));
   }
 
@@ -91,6 +95,44 @@ public class StudentAdminController {
                 in.lastName(),
                 in.licenseCategory(),
                 in.studentStatus())));
+  }
+
+  @PostMapping("/{id}/invitation")
+  @Operation(
+      summary = "Renvoyer l'invitation d'un élève (une par minute)",
+      description = "Le lien précédent ne fonctionne plus. 409 si le compte n'attend pas d'activation.")
+  public StudentView invite(
+      @AuthenticationPrincipal AuthenticatedUser me, @PathVariable UUID id) {
+    return StudentView.of(students.resendInvitation(me.id(), id));
+  }
+
+  @PostMapping("/{id}/contacts/{type}/code")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  @Operation(summary = "Envoyer un nouveau code au contact en attente d'un élève")
+  public void contactCode(
+      @AuthenticationPrincipal AuthenticatedUser me,
+      @PathVariable UUID id,
+      @PathVariable ContactIdentifier.Type type) {
+    students.sendContactCode(me.id(), id, type);
+  }
+
+  @PostMapping("/{id}/contacts/{type}/confirm")
+  @Operation(summary = "Confirmer le contact en attente d'un élève, avec le code que la personne a reçu")
+  public StudentView confirmContact(
+      @AuthenticationPrincipal AuthenticatedUser me,
+      @PathVariable UUID id,
+      @PathVariable ContactIdentifier.Type type,
+      @Valid @RequestBody ContactCodeInput in) {
+    return StudentView.of(students.confirmContact(me.id(), id, type, in.code()));
+  }
+
+  @DeleteMapping("/{id}/contacts/{type}")
+  @Operation(summary = "Annuler le changement de contact en attente d'un élève")
+  public StudentView cancelContact(
+      @AuthenticationPrincipal AuthenticatedUser me,
+      @PathVariable UUID id,
+      @PathVariable ContactIdentifier.Type type) {
+    return StudentView.of(students.cancelContactChange(me.id(), id, type));
   }
 
   @PutMapping("/{id}/referent")

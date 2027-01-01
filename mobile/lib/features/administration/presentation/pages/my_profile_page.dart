@@ -4,6 +4,7 @@ import '../../../../core/config/m1_dependencies.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../auth/domain/entities/failure.dart';
 import '../../../auth/domain/entities/my_profile.dart';
+import '../../../auth/domain/usecases/auth_usecases.dart';
 import '../../../auth/presentation/state/auth_form_controller.dart';
 import '../../../auth/presentation/state/biometric_controller.dart';
 import '../../../auth/presentation/widgets/auth_form.dart';
@@ -12,8 +13,11 @@ import '../../../auth/presentation/widgets/license_category_field.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/documents.dart';
 import '../../domain/repositories/document_files.dart';
+import '../widgets/account_fields.dart';
+import '../widgets/pending_contacts_card.dart';
 
-/// Tous les rôles : photo, coordonnées, catégorie visée (élève) et déverrouillage biométrique.
+/// Tous les rôles : photo, coordonnées, catégorie visée (élève), mot de passe et déverrouillage
+/// biométrique.
 class MyProfilePage extends StatelessWidget {
   const MyProfilePage({super.key});
 
@@ -29,7 +33,15 @@ class MyProfilePage extends StatelessWidget {
           const SizedBox(height: 16),
           // Nouvelle version enregistrée : le formulaire repart des valeurs du serveur.
           _ProfileForm(key: ValueKey((profile.version, profile.student?.licenseCategoryLocked)), profile: profile, reload: reload),
+          PendingContactsCard(contacts: profile.pending, verification: d.verifyMyContact, onChanged: reload),
           const Divider(height: 40),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.lock_outline),
+            title: Text(context.t('m1.route.changePassword')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pushNamed(context, '/profile/password'),
+          ),
           _BiometricOption(controller: d.biometrics),
         ],
       ),
@@ -109,31 +121,36 @@ class _PhotoState extends State<_Photo> {
   Widget build(BuildContext context) {
     final p = widget.profile;
     final initials = [p.firstName, p.lastName].where((n) => n.isNotEmpty).map((n) => n.characters.first).join();
-    final fallback = Text(initials.toUpperCase(), style: Theme.of(context).textTheme.headlineMedium);
+    final description = context.t('m1.profile.photo');
+    // Taille fixe : les initiales suivent le cercle, pas la taille du texte.
+    final fallback = Text(
+      initials.toUpperCase(),
+      semanticsLabel: description,
+      textScaler: TextScaler.noScaling,
+      style: Theme.of(context).textTheme.headlineMedium,
+    );
     return Column(
       children: [
-        Semantics(
-          label: context.t('m1.profile.photo'),
-          child: CircleAvatar(
-            radius: 48,
-            child: busy
-                ? const CircularProgressIndicator()
-                : FutureBuilder<DownloadedFile?>(
-                    future: photo,
-                    builder: (context, snapshot) => snapshot.data == null
-                        ? fallback
-                        : ClipOval(
-                            child: Image.memory(
-                              snapshot.data!.bytes,
-                              key: const Key('profile-photo'),
-                              width: 96,
-                              height: 96,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, _, _) => fallback,
-                            ),
+        CircleAvatar(
+          radius: 48,
+          child: busy
+              ? CircularProgressIndicator(semanticsLabel: context.t('m1.loading'))
+              : FutureBuilder<DownloadedFile?>(
+                  future: photo,
+                  builder: (context, snapshot) => snapshot.data == null
+                      ? fallback
+                      : ClipOval(
+                          child: Image.memory(
+                            snapshot.data!.bytes,
+                            key: const Key('profile-photo'),
+                            semanticLabel: description,
+                            width: 96,
+                            height: 96,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => fallback,
                           ),
-                  ),
-          ),
+                        ),
+                ),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -177,13 +194,20 @@ class _ProfileFormState extends State<_ProfileForm> {
   final form = GlobalKey<FormState>();
   late final firstName = TextEditingController(text: widget.profile.firstName),
       lastName = TextEditingController(text: widget.profile.lastName),
-      phone = TextEditingController(text: widget.profile.phone);
+      email = TextEditingController(text: widget.profile.email),
+      phone = TextEditingController(text: widget.profile.phone),
+      password = TextEditingController();
+
+  /// Sans aucun contact, l'envoi sera refusé : inutile de demander le mot de passe.
+  bool get contactChanged =>
+      (email.text.trim().isNotEmpty || phone.text.trim().isNotEmpty) &&
+      UpdateMyProfile.changesContact(widget.profile, email: email.text, phone: phone.text);
   late String? category = widget.profile.student?.licenseCategory;
 
   @override
   void dispose() {
     controller.dispose();
-    for (final c in [firstName, lastName, phone]) {
+    for (final c in [firstName, lastName, email, phone, password]) {
       c.dispose();
     }
     super.dispose();
@@ -197,13 +221,36 @@ class _ProfileFormState extends State<_ProfileForm> {
           widget.profile,
           firstName: firstName.text,
           lastName: lastName.text,
+          email: email.text,
           phone: phone.text,
           licenseCategory: category,
+          currentPassword: password.text,
         ));
     if (!saved) return;
     messenger.showSnackBar(SnackBar(content: Text(done)));
     await widget.reload();
   }
+
+  /// Un téléphone laissé ouvert ne doit pas suffire à détourner le compte.
+  Widget _identityCheck(BuildContext context, bool idle) => Padding(
+        key: const Key('identity-check'),
+        padding: const EdgeInsets.only(top: 12),
+        child: widget.profile.hasPassword
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(context.t('m1.identity.passwordHint')),
+                  const SizedBox(height: 8),
+                  PasswordField(
+                    controller: password,
+                    enabled: idle,
+                    label: context.t('m1.changePassword.current'),
+                    onSubmitted: submit,
+                  ),
+                ],
+              )
+            : Text(context.t('m1.identity.googleHint')),
+      );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -217,15 +264,13 @@ class _ProfileFormState extends State<_ProfileForm> {
               children: [
                 NameField(controller: firstName, label: context.t('m1.create.firstName'), enabled: idle),
                 NameField(controller: lastName, label: context.t('m1.create.lastName'), enabled: idle),
-                PhoneField(controller: phone, enabled: idle, saved: p.phone),
+                EmailField(controller: email, enabled: idle, saved: p.email),
                 const SizedBox(height: 12),
-                InputDecorator(
-                  decoration: InputDecoration(
-                    labelText: context.t('m1.create.email'),
-                    helperText: context.t('m1.profile.emailHint'),
-                    enabled: false,
-                  ),
-                  child: Text(p.email ?? context.t('m1.profile.noEmail')),
+                PhoneField(controller: phone, enabled: idle, saved: p.phone),
+                const ContactChangeHint(),
+                ListenableBuilder(
+                  listenable: Listenable.merge([email, phone]),
+                  builder: (context, _) => contactChanged ? _identityCheck(context, idle) : const SizedBox.shrink(),
                 ),
                 if (student != null) ...[
                   const SizedBox(height: 12),
@@ -234,9 +279,9 @@ class _ProfileFormState extends State<_ProfileForm> {
                     load: student.licenseCategoryLocked ? () async => const [] : M1Scope.of(context).offeredCategories.call,
                     value: category,
                     decoration: InputDecoration(
-                      labelText: context.t('m1.profile.category'),
+                      label: FittedLabel(context.t('m1.profile.category')),
                       helperText: student.licenseCategoryLocked ? context.t('m1.profile.categoryLocked') : null,
-                      helperMaxLines: 3,
+                      helperMaxLines: 6,
                     ),
                     onChanged: student.licenseCategoryLocked || !idle ? null : (v) => setState(() => category = v),
                   ),
