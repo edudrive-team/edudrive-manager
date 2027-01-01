@@ -2,8 +2,10 @@ import 'package:edudrive_mobile/core/config/m1_wiring.dart';
 import 'package:edudrive_mobile/core/config/m2_dependencies.dart';
 import 'package:edudrive_mobile/core/config/school_time.dart';
 import 'package:edudrive_mobile/core/config/session_bridge.dart';
+import 'package:edudrive_mobile/features/auth/data/datasources/biometric_preferences.dart';
 import 'package:edudrive_mobile/features/auth/data/datasources/session_store.dart';
 import 'package:edudrive_mobile/features/auth/presentation/pages/login_page.dart';
+import 'package:edudrive_mobile/features/auth/presentation/state/biometric_controller.dart';
 import 'package:edudrive_mobile/features/booking/data/datasources/booking_remote.dart';
 import 'package:edudrive_mobile/features/booking/data/repositories/http_booking_repository.dart';
 import 'package:edudrive_mobile/features/planning/data/datasources/planning_remote.dart';
@@ -15,7 +17,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'support/auth_app.dart' show field, submit;
 import 'support/fake_transport.dart';
+import 'support/m1_fakes.dart' show FakeAuthenticator;
 import 'support/planning_fixtures.dart';
+
+const prompt = (title: 'titre', reason: 'raison', cancel: 'annuler');
 
 void main() {
   late SessionBridge bridge;
@@ -76,6 +81,87 @@ void main() {
     expect(other.session!.displayName, 'Salma Berrada');
   });
 
+  group('déverrouillage biométrique', () {
+    late FakeAuthenticator finger;
+    late InMemoryBiometricPreferences choice;
+
+    /// Application relancée sur le même appareil (même coffre).
+    Future<(M1Wiring, SessionBridge)> relaunch() async {
+      final other = SessionBridge();
+      final again =
+          M1Wiring(http: server, store: store, bridge: other, authenticator: finger, biometricPreferences: choice);
+      addTearDown(again.dispose);
+      await again.restore();
+      await pumpEventQueue();
+      return (again, other);
+    }
+
+    setUp(() {
+      finger = FakeAuthenticator();
+      choice = InMemoryBiometricPreferences();
+      role = 'STUDENT';
+    });
+
+    test('activé : session fermée au lancement, puis /auth/refresh après l’empreinte', () async {
+      await login();
+      choice.enabled = 'u-1';
+      server.requests.clear();
+      final (again, other) = await relaunch();
+      expect(other.session, isNull);
+      expect(again.biometrics.locked, isTrue);
+      expect(server.requests, isEmpty);
+
+      expect(await again.biometrics.unlock(prompt), isTrue);
+      await pumpEventQueue();
+      expect(server.requests.single.path, '/api/v1/auth/refresh');
+      expect(server.requests.single.json, {'refreshToken': 'r1'}, reason: 'rien de biométrique dans la requête');
+      expect(other.session!.actorId, 'u-1');
+      expect((await store.read())!.refreshToken, 'r2');
+      expect(again.biometrics.offering, isFalse);
+    });
+
+    test('annulé : session toujours fermée, aucun appel au serveur', () async {
+      await login();
+      choice.enabled = 'u-1';
+      finger.accept = false;
+      server.requests.clear();
+      final (again, other) = await relaunch();
+      expect(await again.biometrics.unlock(prompt), isFalse);
+      await pumpEventQueue();
+      expect(other.session, isNull);
+      expect(server.requests, isEmpty);
+    });
+
+    test('refresh refusé : session effacée', () async {
+      await login();
+      choice.enabled = 'u-1';
+      server.handler = (_) async => apiError(401, 'INVALID_REFRESH_TOKEN');
+      final (again, other) = await relaunch();
+      expect(await again.biometrics.unlock(prompt), isFalse);
+      await pumpEventQueue();
+      expect(again.biometrics.failure, UnlockFailure.sessionExpired);
+      expect(other.session, isNull);
+      expect(await store.read(), isNull);
+    });
+
+    test('proposé après une connexion, pas après une restauration ; désactivé à la déconnexion', () async {
+      final (again, _) = await relaunch();
+      await again.auth.login(identifier: 'x', password: 'y');
+      await pumpEventQueue();
+      expect(again.biometrics.offering, isTrue);
+
+      final (restored, _) = await relaunch();
+      expect(restored.biometrics.offering, isFalse);
+
+      expect(await again.biometrics.enable(prompt), isTrue);
+      expect(choice.enabled, 'u-1');
+      await again.logout();
+      await pumpEventQueue();
+      expect(choice.enabled, isNull);
+      expect(await store.read(), isNull);
+    });
+  });
+
   test('refresh refusé : retour à la connexion', () async {
     await login();
     server.handler = (_) async => apiError(401, 'INVALID_REFRESH_TOKEN');
@@ -113,10 +199,10 @@ void main() {
   });
 
   for (final (name, menu, hidden) in [
-    ('STUDENT', ['Mon forfait'], ['Élèves', 'Journal d’audit']),
-    ('INSTRUCTOR', <String>[], ['Mon forfait', 'Élèves', 'Journal d’audit']),
-    ('SECRETARY', ['Élèves'], ['Mon forfait', 'Journal d’audit']),
-    ('ADMIN', ['Élèves', 'Journal d’audit'], ['Mon forfait']),
+    ('STUDENT', ['Mon forfait', 'Mon profil'], ['Élèves', 'Journal d’audit', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement']),
+    ('INSTRUCTOR', ['Mon profil'], ['Mon forfait', 'Élèves', 'Journal d’audit', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement']),
+    ('SECRETARY', ['Élèves', 'Mon profil'], ['Mon forfait', 'Journal d’audit', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement']),
+    ('ADMIN', ['Élèves', 'Journal d’audit', 'Mon profil', 'Personnel', 'Paramètres de l’école', 'Demandes d’effacement'], ['Mon forfait']),
   ]) {
     testWidgets('application complète, $name : connexion, menu M1, déconnexion', (tester) async {
       tester.view.physicalSize = const Size(800, 2000);

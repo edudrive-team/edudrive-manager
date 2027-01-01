@@ -96,6 +96,42 @@ void main() {
     expect(server.requests.single.json, {'refreshToken': 'r1'});
   });
 
+  test('profil : téléphone vidé envoyé, catégorie envoyée seulement si elle change, verrou relu', () async {
+    Map<String, dynamic> me({bool? locked}) => {
+          'id': 'u-1',
+          'role': 'STUDENT',
+          'firstName': 'Salma',
+          'lastName': 'Berrada',
+          'email': 'salma@exemple.ma',
+          'phone': '+212612345678',
+          'version': 3,
+          'student': {'licenseCategory': 'B', 'status': 'ACTIVE', 'licenseCategoryLocked': ?locked},
+        };
+    server.handler = (_) async => jsonResponse(200, me(locked: true));
+    final profile = await repository.myProfile();
+    expect(profile.student!.licenseCategoryLocked, isTrue);
+
+    server.requests.clear();
+    final update = UpdateMyProfile(repository);
+    await update(profile, firstName: ' Salma ', lastName: 'Berrada', phone: '', licenseCategory: 'B');
+    await update(profile, firstName: 'Salma', lastName: 'Berrada', phone: '0612345678', licenseCategory: 'A');
+    expect([for (final r in server.requests) (r.method, r.path)],
+        everyElement(('PUT', '/api/v1/me')));
+    expect([for (final r in server.requests) r.json], [
+      {'expectedVersion': 3, 'firstName': 'Salma', 'lastName': 'Berrada', 'phone': ''},
+      {
+        'expectedVersion': 3,
+        'firstName': 'Salma',
+        'lastName': 'Berrada',
+        'phone': '0612345678',
+        'licenseCategory': 'A',
+      },
+    ]);
+
+    server.handler = (_) async => jsonResponse(200, me());
+    expect((await repository.myProfile()).student!.licenseCategoryLocked, isFalse, reason: 'ancien serveur');
+  });
+
   test('session : stockage local aller-retour', () {
     final s = SessionModel.fromJson(sessionJson('a1', 'r1', role: 'SECRETARY'), receivedAt: now);
     final back = SessionModel.fromStorage(SessionModel.toStorage(s));

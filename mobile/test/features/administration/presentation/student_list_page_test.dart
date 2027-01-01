@@ -104,6 +104,6 @@ void main() {
       expect(f.accounts.searches, isEmpty, reason: 'aucun appel pour $role');
       expect(m1MenuPaths(role), isNot(contains('/admin/students')));
     }
-    expect(m1MenuPaths(UserRole.secretary), ['/admin/students']);
+    expect(m1MenuPaths(UserRole.secretary), ['/admin/students', '/profile']);
   });
 }
