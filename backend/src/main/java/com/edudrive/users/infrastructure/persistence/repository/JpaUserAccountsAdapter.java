@@ -76,6 +76,11 @@ public class JpaUserAccountsAdapter implements UserAccounts {
   }
 
   @Override
+  public boolean invited(UUID id) {
+    return repository.invited(id);
+  }
+
+  @Override
   @Transactional
   public void activate(UUID id) {
     repository.activate(id);

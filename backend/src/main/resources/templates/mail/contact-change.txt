@@ -1,0 +1,13 @@
+Bonjour [(${firstName})],
+
+Votre code pour confirmer cette adresse : [(${code})]
+
+Saisissez-le dans votre profil EduDrive ; il est valable [(${validity})].
+Au guichet, vous pouvez aussi le donner au secrétariat. D'ici là, votre ancien contact reste utilisé.
+Vous n'avez rien demandé ? Ignorez ce message : rien ne change.
+
+--
+[(${school})]
+[# th:if="${schoolAddress}"][(${schoolAddress})]
+[/][# th:if="${schoolPhone}"]Tél. [(${schoolPhone})]
+[/]Message automatique, merci de ne pas y répondre.

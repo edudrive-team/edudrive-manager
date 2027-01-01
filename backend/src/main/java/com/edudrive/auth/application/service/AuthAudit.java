@@ -60,6 +60,16 @@ public class AuthAudit {
     record(userId, "ACCOUNT_ACTIVATED", userId, null);
   }
 
+  /** Mot de passe choisi depuis le lien envoyé par l'école. */
+  void invitationAccepted(UUID userId) {
+    record(userId, "ACCOUNT_ACTIVATED", userId, Map.of("via", "INVITATION"));
+  }
+
+  /** Renvoyée par une inscription en ligne avec le même contact, donc sans auteur connu. */
+  void invitationResent(UUID userId) {
+    record(null, "INVITATION_SENT", userId, null);
+  }
+
   void activationFailed(UUID userId) {
     record(null, "ACTIVATION_FAILED", userId, null);
   }

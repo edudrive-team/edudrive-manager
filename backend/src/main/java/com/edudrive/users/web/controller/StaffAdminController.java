@@ -6,6 +6,7 @@ import static com.edudrive.users.web.dto.UserDtos.*;
 import com.edudrive.users.application.service.AccountStatusService;
 import com.edudrive.users.application.service.StaffAdminService.NewStaff;
 import com.edudrive.users.application.service.StaffAdminService;
+import com.edudrive.users.domain.model.ContactIdentifier;
 import com.edudrive.users.domain.model.UserRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -40,7 +41,7 @@ public class StaffAdminController {
 
   @PostMapping("/staff")
   @ResponseStatus(HttpStatus.CREATED)
-  @Operation(summary = "Créer un moniteur, un secrétaire ou un administrateur")
+  @Operation(summary = "Créer un moniteur, un secrétaire ou un administrateur ; il reçoit un lien d'invitation")
   public StaffView create(
       @AuthenticationPrincipal AuthenticatedUser me, @Valid @RequestBody CreateStaffInput in) {
     return StaffView.of(
@@ -52,7 +53,6 @@ public class StaffAdminController {
                 in.phone(),
                 in.firstName(),
                 in.lastName(),
-                in.initialPassword(),
                 in.categories())));
   }
 
@@ -82,6 +82,44 @@ public class StaffAdminController {
         staff.update(
             me.id(), id, in.expectedVersion(), in.firstName(), in.lastName(), in.email(),
             in.phone()));
+  }
+
+  @PostMapping("/staff/{id}/invitation")
+  @Operation(
+      summary = "Renvoyer l'invitation d'un membre du personnel (une par minute)",
+      description = "Le lien précédent ne fonctionne plus. 409 si le compte n'attend pas d'activation.")
+  public StaffView invite(
+      @AuthenticationPrincipal AuthenticatedUser me, @PathVariable UUID id) {
+    return StaffView.of(staff.resendInvitation(me.id(), id));
+  }
+
+  @PostMapping("/staff/{id}/contacts/{type}/code")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  @Operation(summary = "Envoyer un nouveau code au contact en attente d'un membre du personnel")
+  public void contactCode(
+      @AuthenticationPrincipal AuthenticatedUser me,
+      @PathVariable UUID id,
+      @PathVariable ContactIdentifier.Type type) {
+    staff.sendContactCode(me.id(), id, type);
+  }
+
+  @PostMapping("/staff/{id}/contacts/{type}/confirm")
+  @Operation(summary = "Confirmer le contact en attente d'un membre du personnel, avec le code que la personne a reçu")
+  public StaffView confirmContact(
+      @AuthenticationPrincipal AuthenticatedUser me,
+      @PathVariable UUID id,
+      @PathVariable ContactIdentifier.Type type,
+      @Valid @RequestBody ContactCodeInput in) {
+    return StaffView.of(staff.confirmContact(me.id(), id, type, in.code()));
+  }
+
+  @DeleteMapping("/staff/{id}/contacts/{type}")
+  @Operation(summary = "Annuler le changement de contact en attente d'un membre du personnel")
+  public StaffView cancelContact(
+      @AuthenticationPrincipal AuthenticatedUser me,
+      @PathVariable UUID id,
+      @PathVariable ContactIdentifier.Type type) {
+    return StaffView.of(staff.cancelContactChange(me.id(), id, type));
   }
 
   @PutMapping("/staff/{id}/categories")

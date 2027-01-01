@@ -154,11 +154,13 @@ public class OAuthLoginService {
    * passe est remplacé, car il a pu être choisi par quelqu'un qui connaissait seulement l'adresse.
    */
   private void takeOver(UserAccount pending, OAuthIdentity identity) {
+    // Dossier ouvert par l'école : le nom saisi au guichet fait foi.
+    boolean invited = users.invited(pending.id());
     users.updatePending(
         pending.id(),
         unknownPasswordHash,
-        name(identity.givenName(), pending.firstName()),
-        name(identity.familyName(), pending.lastName()));
+        invited ? pending.firstName() : name(identity.givenName(), pending.firstName()),
+        invited ? pending.lastName() : name(identity.familyName(), pending.lastName()));
     users.activate(pending.id());
     audit.activated(pending.id());
   }

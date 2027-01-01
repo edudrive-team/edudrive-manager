@@ -12,7 +12,9 @@ import com.edudrive.administration.domain.port.AuditTrail;
 import com.edudrive.security.ApiException;
 import com.edudrive.users.application.service.ProfileService.ProfileChange;
 import com.edudrive.users.domain.model.*;
+import com.edudrive.users.domain.model.ContactIdentifier.Type;
 import com.edudrive.users.domain.port.*;
+import java.time.Clock;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,12 +30,20 @@ class ProfileServiceTests {
   private final UserAccounts users = mock(UserAccounts.class);
   private final StudentProfiles profiles = mock(StudentProfiles.class);
   private final AccountDirectory directory = mock(AccountDirectory.class);
+  private final PendingContacts pending = mock(PendingContacts.class);
+  private final AccountVerification verification = mock(AccountVerification.class);
   private final ConfirmedLessons lessons = mock(ConfirmedLessons.class);
   private final AuditTrail trail = mock(AuditTrail.class);
   private final PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
   private final ProfileService service =
       new ProfileService(
-          users, profiles, directory, lessons, new AccountAudit(trail), mock(ProfilePhotos.class),
+          users,
+          profiles,
+          new ContactService(
+              users, directory, pending, verification, new AccountAudit(trail), Clock.systemUTC(), transactions),
+          lessons,
+          new AccountAudit(trail),
+          mock(ProfilePhotos.class),
           transactions);
 
   @BeforeEach
@@ -41,6 +51,7 @@ class ProfileServiceTests {
     account(UserRole.STUDENT, "salma@profil.test");
     when(profiles.find(ME))
         .thenReturn(Optional.of(new StudentProfile(ME, "B", null, StudentStatus.ACTIVE)));
+    when(pending.of(ME)).thenReturn(ContactState.NONE);
     when(profiles.isCategoryOffered("A")).thenReturn(true);
     when(directory.updateContact(eq(ME), eq(3L), any())).thenReturn(true);
   }
@@ -55,7 +66,7 @@ class ProfileServiceTests {
   }
 
   private static ProfileChange change(String phone, String category) {
-    return new ProfileChange(3, "Salma", "Berrada", phone, category);
+    return new ProfileChange(3, "Salma", "Berrada", null, phone, category);
   }
 
   private void assertRefused(ProfileChange change, ApiException.Kind kind, String code) {
@@ -72,20 +83,22 @@ class ProfileServiceTests {
 
   @Test
   void savesEverythingAndAuditsOldAndNewValues() {
-    service.update(ME, new ProfileChange(3, " Salma ", "Alaoui", "06 98 76 54 32", "A"));
+    service.update(ME, new ProfileChange(3, " Salma ", "Alaoui", null, "06 98 76 54 32", "A"));
 
     verify(directory)
         .updateContact(
-            ME, 3, new ContactChange("Salma", "Alaoui", "salma@profil.test", "+212698765432"));
+            ME, 3, new ContactChange("Salma", "Alaoui", "salma@profil.test", "+212612345678"));
+    verify(pending).request(eq(ME), eq(Type.PHONE), eq("+212698765432"), any());
+    verify(verification).sendCode(any(), eq(Type.PHONE), eq("+212698765432"), eq(true));
     verify(profiles).save(ME, "A");
     var entry = ArgumentCaptor.forClass(AuditEntry.class);
-    verify(trail).record(entry.capture());
+    verify(trail, times(2)).record(entry.capture());
+    assertThat(entry.getAllValues().get(0).action()).isEqualTo("CONTACT_CHANGE_REQUESTED");
     assertThat(entry.getValue().action()).isEqualTo("PROFILE_UPDATED");
     assertThat(entry.getValue().oldValues())
-        .isEqualTo(
-            Map.of("lastName", "Berrada", "phone", "+212612345678", "licenseCategory", "B"));
+        .isEqualTo(Map.of("lastName", "Berrada", "licenseCategory", "B"));
     assertThat(entry.getValue().newValues())
-        .isEqualTo(Map.of("lastName", "Alaoui", "phone", "+212698765432", "licenseCategory", "A"));
+        .isEqualTo(Map.of("lastName", "Alaoui", "licenseCategory", "A"));
   }
 
   @Test

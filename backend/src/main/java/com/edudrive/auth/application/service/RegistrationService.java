@@ -6,6 +6,7 @@ import com.edudrive.users.application.service.StudentAccountService;
 import com.edudrive.users.application.service.StudentAccountService.NewStudent;
 import com.edudrive.users.domain.model.ContactIdentifier;
 import com.edudrive.users.domain.model.UserAccount;
+import com.edudrive.users.domain.model.UserRole;
 import com.edudrive.users.domain.model.UserStatus;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.util.Optional;
@@ -95,7 +96,10 @@ public class RegistrationService {
       audit.registered(created.id());
       return;
     }
-    lockPendingAllowedToReceive(existing)
+    var pending = lockPending(existing);
+    if (reinvited(pending)) return; // dossier déjà ouvert par l'école : il n'est pas réécrit
+    pending
+        .filter(u -> codes.canIssue(u.id(), CodePurpose.ACTIVATION))
         .ifPresent(
             user -> {
               students.replacePending(user.id(), student);
@@ -108,16 +112,36 @@ public class RegistrationService {
   public void resendCode(String identifier) {
     delivery.requireAvailable();
     transaction.executeWithoutResult(
-        t ->
-            lockPendingAllowedToReceive(users.findByIdentifier(identifier))
-                .ifPresent(user -> codes.issue(user, CodePurpose.ACTIVATION)));
+        t -> {
+          var pending = lockPending(users.findByIdentifier(identifier));
+          if (reinvited(pending)) return;
+          pending
+              .filter(u -> codes.canIssue(u.id(), CodePurpose.ACTIVATION))
+              .ifPresent(user -> codes.issue(user, CodePurpose.ACTIVATION));
+        });
   }
 
-  private Optional<UserAccount> lockPendingAllowedToReceive(Optional<UserAccount> found) {
+  private Optional<UserAccount> lockPending(Optional<UserAccount> found) {
     return found
         .flatMap(u -> users.findForUpdate(u.id()))
-        .filter(u -> u.status() == UserStatus.PENDING)
-        .filter(u -> codes.canIssue(u.id(), CodePurpose.ACTIVATION));
+        .filter(u -> u.status() == UserStatus.PENDING);
+  }
+
+  /**
+   * Compte créé par l'école, élève ou personnel : seule son invitation l'active. Une inscription en
+   * ligne avec le même contact la renvoie, sans toucher au compte.
+   */
+  private boolean reinvited(Optional<UserAccount> pending) {
+    var invited =
+        pending.filter(u -> u.role() != UserRole.STUDENT || users.invited(u.id()));
+    invited
+        .filter(u -> codes.canIssue(u.id(), CodePurpose.INVITATION))
+        .ifPresent(
+            u -> {
+              codes.issue(u, CodePurpose.INVITATION);
+              audit.invitationResent(u.id());
+            });
+    return invited.isPresent();
   }
 
   /**

@@ -24,7 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcAccountDirectory implements AccountDirectory {
   private static final String ACCOUNT_COLUMNS =
       "u.id, u.email, u.phone, u.first_name, u.last_name, u.role, u.status,"
-          + " u.failed_login_attempts, u.locked_until, u.version";
+          + " u.failed_login_attempts, u.locked_until, u.version, "
+          + JdbcPendingContacts.COLUMNS;
 
   private final NamedParameterJdbcTemplate jdbc;
   private final EntityManager entities;
@@ -75,7 +76,8 @@ public class JdbcAccountDirectory implements AccountDirectory {
                     rs.getObject("id", UUID.class),
                     rs.getString("license_category"),
                     rs.getObject("referent_instructor_id", UUID.class),
-                    StudentStatus.valueOf(rs.getString("student_status")))));
+                    StudentStatus.valueOf(rs.getString("student_status"))),
+                JdbcPendingContacts.state(rs)));
   }
 
   @Override
@@ -236,6 +238,7 @@ public class JdbcAccountDirectory implements AccountDirectory {
         account(rs),
         categories == null
             ? new TreeSet<>()
-            : new TreeSet<>(Arrays.asList(categories.split(","))));
+            : new TreeSet<>(Arrays.asList(categories.split(","))),
+        JdbcPendingContacts.state(rs));
   }
 }

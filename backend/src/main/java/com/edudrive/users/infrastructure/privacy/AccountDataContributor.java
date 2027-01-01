@@ -35,6 +35,12 @@ public class AccountDataContributor implements PersonalDataContributor {
     if (account.isEmpty()) return Map.of();
     out.put("account", JdbcRows.clean(account.get(0)));
 
+    var changes =
+        jdbc.queryForList(
+            "select type, new_value, requested_at from contact_changes where user_id = ? order by 1",
+            userId);
+    if (!changes.isEmpty()) out.put("pendingContacts", JdbcRows.clean(changes));
+
     var profile =
         jdbc.queryForList(
             "select p.license_category, p.registration_date, p.status,"
@@ -84,7 +90,7 @@ public class AccountDataContributor implements PersonalDataContributor {
         "update student_profiles set referent_instructor_id = null, status = 'ARCHIVED' where user_id = ?",
         userId);
     for (String table : List.of("refresh_tokens", "one_time_codes", "mfa_challenges", "totp_recovery_codes",
-        "oauth_identities"))
+        "oauth_identities", "contact_changes"))
       jdbc.update("delete from " + table + " where user_id = ?", userId);
   }
 

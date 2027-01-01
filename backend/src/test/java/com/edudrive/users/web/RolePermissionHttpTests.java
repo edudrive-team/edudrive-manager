@@ -222,7 +222,7 @@ class RolePermissionHttpTests extends PostgresTestSupport {
             body(
                 post("/api/v1/admin/staff"),
                 "{\"role\":\"ADMIN\",\"email\":\"pirate@droits.test\",\"firstName\":\"A\",\"lastName\":\"B\","
-                    + "\"initialPassword\":\"Secret123!\",\"categories\":[]}"))
+                    + "\"categories\":[]}"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("ADMIN_ACCOUNT_PROTECTED"));
     asSecretary(

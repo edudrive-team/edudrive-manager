@@ -5,6 +5,7 @@ import static org.mockito.Mockito.mock;
 
 import com.edudrive.administration.application.service.SchoolSettingsService;
 import com.edudrive.auth.domain.port.CodeSender;
+import com.edudrive.auth.domain.port.EmailChangeNotice;
 import com.edudrive.auth.domain.port.OffHoursAlert;
 import com.edudrive.users.domain.port.AccountDirectory;
 import java.time.Clock;
@@ -47,7 +48,8 @@ class CodeDeliverySelectionTests {
         .withPropertyValues("edudrive.security.code.delivery=smtp")
         .run(
             c -> {
-              assertThat(c).hasSingleBean(CodeSender.class).hasSingleBean(OffHoursAlert.class);
+              assertThat(c).hasSingleBean(CodeSender.class).hasSingleBean(OffHoursAlert.class)
+                  .hasSingleBean(EmailChangeNotice.class);
               assertThat(c.getBean(CodeSender.class)).isInstanceOf(SmtpCodeSender.class);
             });
   }

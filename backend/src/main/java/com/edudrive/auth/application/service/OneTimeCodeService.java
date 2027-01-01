@@ -7,6 +7,8 @@ import com.edudrive.auth.domain.port.CodeSender.CodeMessage;
 import com.edudrive.auth.domain.port.OneTimeCodeRepository;
 import com.edudrive.security.CodeProperties;
 import com.edudrive.security.JwtProperties;
+import com.edudrive.users.domain.model.ContactIdentifier;
+import com.edudrive.users.domain.model.ContactIdentifier.Type;
 import com.edudrive.users.domain.model.UserAccount;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -58,25 +60,47 @@ public class OneTimeCodeService {
 
   /** Faux si un code vient d'être envoyé ou si le plafond quotidien est atteint. */
   public boolean canIssue(UUID userId, CodePurpose purpose) {
-    // Un code envoyé après T expire après T + durée de validité.
-    Instant expiryIfSentNow = clock.instant().plus(properties.ttl());
-    return codes.countExpiringAfter(
-                userId, purpose, expiryIfSentNow.minus(properties.resendDelay()))
-            == 0
-        && codes.countExpiringAfter(userId, purpose, expiryIfSentNow.minus(Duration.ofDays(1)))
-            < properties.maxPerDay();
+    return sentSince(userId, purpose, properties.resendDelay()) == 0
+        && underDailyLimit(userId, purpose);
   }
 
-  /** Remplace le code précédent et demande l'envoi du nouveau après le commit. */
+  /** Sans le délai d'une minute : pour une destination qui vient de changer. */
+  public boolean underDailyLimit(UUID userId, CodePurpose purpose) {
+    return sentSince(userId, purpose, Duration.ofDays(1)) < properties.maxPerDay();
+  }
+
+  private long sentSince(UUID userId, CodePurpose purpose, Duration window) {
+    // Un code envoyé après T expire après T + durée de validité.
+    return codes.countExpiringAfter(
+        userId, purpose, clock.instant().plus(ttl(purpose)).minus(window));
+  }
+
+  private Duration ttl(CodePurpose purpose) {
+    return purpose == CodePurpose.INVITATION ? properties.invitationTtl() : properties.ttl();
+  }
+
+  /** Remplace le code précédent et demande l'envoi du nouveau, au contact du compte, après le commit. */
   public void issue(UserAccount user, CodePurpose purpose) {
+    issueTo(
+        user.email() != null
+            ? new ContactIdentifier(Type.EMAIL, user.email())
+            : new ContactIdentifier(Type.PHONE, user.phone()),
+        user,
+        purpose);
+  }
+
+  /** Comme {@link #issue}, à une autre destination que le contact du compte. */
+  public void issueTo(ContactIdentifier destination, UserAccount user, CodePurpose purpose) {
     Instant now = clock.instant();
     String code = String.format("%06d", random.nextInt(1_000_000));
     UUID id = UUID.randomUUID();
-    Instant expiresAt = now.plus(properties.ttl());
+    Instant expiresAt = now.plus(ttl(purpose));
     codes.closeAll(user.id(), purpose, now);
-    boolean byEmail = user.email() != null;
-    // Le lien ne sert qu'à l'email d'activation ; il vit et meurt avec le code.
-    String link = byEmail && purpose == CodePurpose.ACTIVATION ? newLinkToken() : null;
+    boolean byEmail = destination.type() == Type.EMAIL;
+    boolean invitation = purpose == CodePurpose.INVITATION;
+    // Le lien vit et meurt avec le code. Une invitation n'a que le lien, aussi par SMS.
+    String link =
+        invitation || (byEmail && purpose == CodePurpose.ACTIVATION) ? newLinkToken() : null;
     codes.save(
         new OneTimeCode(
             id,
@@ -90,9 +114,9 @@ public class OneTimeCodeService {
         new CodeMessage(
             purpose,
             byEmail ? Channel.EMAIL : Channel.SMS,
-            byEmail ? user.email() : user.phone(),
+            destination.value(),
             user.firstName(),
-            code,
+            invitation ? null : code,
             link,
             expiresAt));
   }

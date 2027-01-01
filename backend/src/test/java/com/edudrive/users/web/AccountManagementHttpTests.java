@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+import com.edudrive.auth.support.FakeCodeSender;
 import com.edudrive.booking.support.PostgresTestSupport;
 import com.edudrive.booking.support.TestDatabaseGuard;
 import com.edudrive.security.AuthenticatedUser;
@@ -26,7 +27,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
     properties =
         "spring.datasource.url=${TEST_DB_URL:jdbc:postgresql://127.0.0.1:${POSTGRES_PORT:5432}/edudrive_test}")
 @AutoConfigureMockMvc
-@Import(TestDatabaseGuard.class)
+@Import({TestDatabaseGuard.class, FakeCodeSender.Config.class})
 class AccountManagementHttpTests extends PostgresTestSupport {
   private static final String PASSWORD = "Guichet123!";
 
@@ -34,6 +35,7 @@ class AccountManagementHttpTests extends PostgresTestSupport {
   @Autowired ObjectMapper json;
   @Autowired JdbcTemplate jdbc;
   @Autowired JwtService jwt;
+  @Autowired FakeCodeSender sender;
 
   private final List<UUID> created = new ArrayList<>();
   private String tag;
@@ -59,6 +61,7 @@ class AccountManagementHttpTests extends PostgresTestSupport {
 
   @BeforeEach
   void prepare() {
+    sender.reset();
     // Lettres seulement : sert de nom de famille.
     tag =
         "T"
@@ -112,11 +115,27 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     body.put("firstName", "Yasmine");
     body.put("lastName", tag);
     body.put("licenseCategory", "B");
-    body.put("initialPassword", PASSWORD);
     return body;
   }
 
+  /** Inscrit l'élève, puis l'active par son lien avec {@link #PASSWORD}. */
   private JsonNode createStudent(UUID actor, Map<String, Object> body) throws Exception {
+    var student = createPending(actor, body);
+    acceptInvitation();
+    return body(as(secretary, get("/api/v1/admin/students/" + student.get("id").asText())));
+  }
+
+  private void acceptInvitation() throws Exception {
+    mvc.perform(
+            post("/api/v1/auth/invitation")
+                .contentType("application/x-www-form-urlencoded")
+                .param("token", sender.last().linkToken())
+                .param("password", PASSWORD)
+                .param("confirmation", PASSWORD))
+        .andExpect(status().isOk());
+  }
+
+  private JsonNode createPending(UUID actor, Map<String, Object> body) throws Exception {
     var result =
         as(actor, withJson(post("/api/v1/admin/students"), body)).andExpect(status().isCreated());
     JsonNode student = body(result);
@@ -143,17 +162,21 @@ class AccountManagementHttpTests extends PostgresTestSupport {
   // --- Élèves (§3.3.1) ---
 
   @Test
-  void deskStudentIsActiveAtOnceAndCanLogIn() throws Exception {
+  void deskStudentWaitsForTheInvitationBeforeLoggingIn() throws Exception {
     var body = deskStudent(email("yasmine").toUpperCase(Locale.ROOT));
     body.put("phone", "06 61 00 " + String.format("%02d %02d", tag.hashCode() & 63, 7));
     body.put("referentInstructorId", instructorB);
-    var student = createStudent(secretary, body);
+    var student = createPending(secretary, body);
 
-    assertThat(student.get("accountStatus").asText()).isEqualTo("ACTIVE");
+    assertThat(student.get("accountStatus").asText()).isEqualTo("PENDING");
+    assertThat(student.get("invitedAt").asText()).isNotBlank();
     assertThat(student.get("email").asText()).isEqualTo(email("yasmine"));
-    assertThat(student.get("phone").asText()).startsWith("+2126610");
+    assertThat(student.get("phone").isNull()).isTrue();
+    assertThat(student.get("pendingPhone").asText()).startsWith("+2126610");
     assertThat(student.get("referentInstructorId").asText()).isEqualTo(instructorB.toString());
     assertThat(student.toString()).doesNotContain("password", "$2a$");
+    login(email("yasmine"), PASSWORD).andExpect(status().isUnauthorized());
+    acceptInvitation();
     login(email("yasmine"), PASSWORD).andExpect(status().isOk());
 
     assertThat(audit(student.get("id").asText()).get(0))
@@ -164,11 +187,6 @@ class AccountManagementHttpTests extends PostgresTestSupport {
 
   @Test
   void deskStudentIsValidated() throws Exception {
-    var weak = deskStudent(email("a"));
-    weak.put("initialPassword", "faible");
-    as(secretary, withJson(post("/api/v1/admin/students"), weak))
-        .andExpect(jsonPath("$.code").value("WEAK_PASSWORD"));
-
     var noContact = deskStudent(null);
     as(secretary, withJson(post("/api/v1/admin/students"), noContact))
         .andExpect(jsonPath("$.code").value("CONTACT_REQUIRED"));
@@ -239,8 +257,8 @@ class AccountManagementHttpTests extends PostgresTestSupport {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("STALE_VERSION"));
 
-    var row = audit(id).get(1);
-    assertThat(row.get("action")).isEqualTo("STUDENT_UPDATED");
+    var row =
+        audit(id).stream().filter(r -> "STUDENT_UPDATED".equals(r.get("action"))).findFirst().orElseThrow();
     assertThat(row.get("old_v").toString()).contains("Yasmine", "ACTIVE").doesNotContain("email");
     assertThat(row.get("new_v").toString()).contains("Yasmina", "SUSPENDED");
   }
@@ -254,8 +272,7 @@ class AccountManagementHttpTests extends PostgresTestSupport {
         .andExpect(jsonPath("$.code").value("INVALID_NAME"))
         .andExpect(jsonPath("$.fields.firstName").exists());
     as(admin, withJson(post("/api/v1/admin/staff"),
-            Map.of("role", "SECRETARY", "email", email("nom"), "firstName", "Nadia", "lastName", "A",
-                "initialPassword", PASSWORD)))
+            Map.of("role", "SECRETARY", "email", email("nom"), "firstName", "Nadia", "lastName", "A")))
         .andExpect(jsonPath("$.code").value("INVALID_NAME"))
         .andExpect(jsonPath("$.fields.lastName").exists());
     as(instructorB, withJson(put("/api/v1/me"),
@@ -371,7 +388,6 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     instructor.put("email", email("moniteur"));
     instructor.put("firstName", "Karim");
     instructor.put("lastName", tag);
-    instructor.put("initialPassword", PASSWORD);
     instructor.put("categories", List.of("B", "A"));
 
     as(secretary, withJson(post("/api/v1/admin/staff"), instructor))
@@ -390,7 +406,8 @@ class AccountManagementHttpTests extends PostgresTestSupport {
         .andExpect(status().isForbidden());
     as(admin, withJson(put("/api/v1/admin/staff/" + id + "/categories"), categories))
         .andExpect(jsonPath("$.categories[0]").value("C"));
-    assertThat(audit(id)).extracting(r -> r.get("action")).containsExactly("STAFF_CREATED", "CATEGORIES_CHANGED");
+    assertThat(audit(id)).extracting(r -> r.get("action"))
+        .containsExactly("STAFF_CREATED", "INVITATION_SENT", "CATEGORIES_CHANGED");
   }
 
   @Test
@@ -400,7 +417,6 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     secretaryWithCategory.put("email", email("sec"));
     secretaryWithCategory.put("firstName", "Nadia");
     secretaryWithCategory.put("lastName", tag);
-    secretaryWithCategory.put("initialPassword", PASSWORD);
     secretaryWithCategory.put("categories", List.of("B"));
     as(admin, withJson(post("/api/v1/admin/staff"), secretaryWithCategory))
         .andExpect(jsonPath("$.code").value("NOT_AN_INSTRUCTOR"));
@@ -491,13 +507,13 @@ class AccountManagementHttpTests extends PostgresTestSupport {
 
     String phone = localPhone();
     var change = profileChange(profile, phone, "A");
-    change.put("email", "pirate@gestion.test");
     as(me, withJson(put("/api/v1/me"), change))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.phone").value("+212" + phone.substring(1)))
+        .andExpect(jsonPath("$.phone").doesNotExist())
+        .andExpect(jsonPath("$.pendingPhone").value("+212" + phone.substring(1)))
         .andExpect(jsonPath("$.student.licenseCategory").value("A"))
         .andExpect(jsonPath("$.email").value(email("profil")));
-    login(phone, PASSWORD).andExpect(status().isOk());
+    login(phone, PASSWORD).andExpect(status().isUnauthorized());
 
     as(me, withJson(put("/api/v1/me"), change))
         .andExpect(status().isConflict())
@@ -506,16 +522,16 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     var row =
         audit(me).stream().filter(r -> "PROFILE_UPDATED".equals(r.get("action"))).findFirst().orElseThrow();
     assertThat(row).containsEntry("actor_id", me);
-    assertThat(row.get("old_v").toString()).contains("\"licenseCategory\": \"B\"", "\"phone\": null");
+    assertThat(row.get("old_v").toString()).contains("\"licenseCategory\": \"B\"");
     assertThat(row.get("new_v").toString())
-        .contains("\"licenseCategory\": \"A\"", phone.substring(1))
-        .doesNotContain("lastName");
+        .contains("\"licenseCategory\": \"A\"")
+        .doesNotContain("lastName", "phone");
   }
 
   @Test
   void profileRefusesBadPhoneTakenPhoneAndUnknownCategory() throws Exception {
     String taken = localPhone();
-    var other = deskStudent(email("autre"));
+    var other = deskStudent(null);
     other.put("phone", taken);
     createStudent(secretary, other);
     UUID me = UUID.fromString(createStudent(secretary, deskStudent(email("refus"))).get("id").asText());
@@ -561,7 +577,7 @@ class AccountManagementHttpTests extends PostgresTestSupport {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("LICENSE_CATEGORY_LOCKED"));
     // Refus complet : le téléphone envoyé avec la catégorie n'est pas enregistré non plus.
-    as(me, get("/api/v1/me")).andExpect(jsonPath("$.phone").doesNotExist());
+    as(me, get("/api/v1/me")).andExpect(jsonPath("$.pendingPhone").doesNotExist());
     as(me, withJson(put("/api/v1/me"), profileChange(profile, phone, "B"))).andExpect(status().isOk());
   }
 

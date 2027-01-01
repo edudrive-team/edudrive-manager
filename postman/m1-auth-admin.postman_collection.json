@@ -548,6 +548,80 @@
           "event": []
         },
         {
+          "name": "Ouvrir le lien d'invitation (page)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/invitation?token={{invitationToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "invitation"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "{{invitationToken}}"
+                }
+              ]
+            },
+            "description": "Compte créé par l'école. Copier le jeton du lien reçu dans invitationToken. 410 si le lien est expiré, remplacé ou déjà utilisé.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Choisir mon mot de passe (active le compte)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/invitation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "invitation"
+              ]
+            },
+            "description": "Formulaire de la page. 400 : mot de passe trop faible ou confirmation différente ; 410 : lien expiré, remplacé ou déjà utilisé.",
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "token",
+                  "value": "{{invitationToken}}",
+                  "type": "text"
+                },
+                {
+                  "key": "password",
+                  "value": "{{password}}",
+                  "type": "text"
+                },
+                {
+                  "key": "confirmation",
+                  "value": "{{password}}",
+                  "type": "text"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": []
+        },
+        {
           "name": "Connexion avec Google",
           "request": {
             "method": "POST",
@@ -1119,7 +1193,7 @@
           ]
         },
         {
-          "name": "Inscrire un élève au guichet (compte actif)",
+          "name": "Inscrire un élève au guichet",
           "request": {
             "method": "POST",
             "header": [
@@ -1142,13 +1216,14 @@
             },
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"nouvel.eleve.{{$timestamp}}@edudrive.demo\",\n  \"phone\": null,\n  \"firstName\": \"Rachid\",\n  \"lastName\": \"Ouazzani\",\n  \"licenseCategory\": \"B\",\n  \"initialPassword\": \"{{password}}\"\n}",
+              "raw": "{\n  \"email\": \"nouvel.eleve.{{$timestamp}}@edudrive.demo\",\n  \"phone\": null,\n  \"firstName\": \"Rachid\",\n  \"lastName\": \"Ouazzani\",\n  \"licenseCategory\": \"B\"\n}",
               "options": {
                 "raw": {
                   "language": "json"
                 }
               }
-            }
+            },
+            "description": "Compte en attente : la personne reçoit un lien d'invitation pour choisir son mot de passe (email, ou logs en mode démo)."
           },
           "event": [
             {
@@ -1257,6 +1332,117 @@
               }
             }
           ]
+        },
+        {
+          "name": "Renvoyer l'invitation à l'élève inscrit",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{createdStudentId}}/invitation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{createdStudentId}}",
+                "invitation"
+              ]
+            },
+            "description": "429 CODE_RECENTLY_SENT dans la minute qui suit l'inscription ; 409 NOT_PENDING si le compte est activé."
+          },
+          "event": []
+        },
+        {
+          "name": "Envoyer un code au contact en attente (élève)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{createdStudentId}}/contacts/{{contactType}}/code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{createdStudentId}}",
+                "contacts",
+                "{{contactType}}",
+                "code"
+              ]
+            },
+            "description": "contactType : EMAIL ou PHONE. 409 NO_PENDING_CONTACT sans changement en attente ; 429 si un code vient de partir."
+          },
+          "event": []
+        },
+        {
+          "name": "Confirmer le contact en attente (élève)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{createdStudentId}}/contacts/{{contactType}}/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{createdStudentId}}",
+                "contacts",
+                "{{contactType}}",
+                "confirm"
+              ]
+            },
+            "description": "Copier le code reçu sur le nouveau contact (logs pour un téléphone) dans oneTimeCode.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{oneTimeCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Annuler le changement de contact (élève)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{createdStudentId}}/contacts/{{contactType}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{createdStudentId}}",
+                "contacts",
+                "{{contactType}}"
+              ]
+            },
+            "description": "409 NO_PENDING_CONTACT sans changement en attente."
+          },
+          "event": []
         },
         {
           "name": "Consulter Salma",
@@ -2584,10 +2770,10 @@
                 "staff"
               ]
             },
-            "description": "role : INSTRUCTOR, SECRETARY ou ADMIN ; categories seulement pour un moniteur.",
+            "description": "Compte en attente : la personne reçoit un lien d'invitation pour choisir son mot de passe (email, ou logs en mode démo).",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"role\": \"INSTRUCTOR\",\n  \"email\": \"moniteur.{{$timestamp}}@edudrive.demo\",\n  \"phone\": null,\n  \"firstName\": \"Hind\",\n  \"lastName\": \"Alami\",\n  \"initialPassword\": \"{{password}}\",\n  \"categories\": [\n    \"B\"\n  ]\n}",
+              "raw": "{\n  \"role\": \"INSTRUCTOR\",\n  \"email\": \"moniteur.{{$timestamp}}@edudrive.demo\",\n  \"phone\": null,\n  \"firstName\": \"Hind\",\n  \"lastName\": \"Alami\",\n  \"categories\": [\n    \"B\"\n  ]\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -2702,6 +2888,117 @@
               }
             }
           ]
+        },
+        {
+          "name": "Renvoyer l'invitation au moniteur",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff/{{staffId}}/invitation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff",
+                "{{staffId}}",
+                "invitation"
+              ]
+            },
+            "description": "429 CODE_RECENTLY_SENT dans la minute qui suit la création."
+          },
+          "event": []
+        },
+        {
+          "name": "Envoyer un code au contact en attente (personnel)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff/{{staffId}}/contacts/{{contactType}}/code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff",
+                "{{staffId}}",
+                "contacts",
+                "{{contactType}}",
+                "code"
+              ]
+            },
+            "description": "contactType : EMAIL ou PHONE. 409 NO_PENDING_CONTACT sans changement en attente ; 429 si un code vient de partir."
+          },
+          "event": []
+        },
+        {
+          "name": "Confirmer le contact en attente (personnel)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff/{{staffId}}/contacts/{{contactType}}/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff",
+                "{{staffId}}",
+                "contacts",
+                "{{contactType}}",
+                "confirm"
+              ]
+            },
+            "description": "Copier le code reçu sur le nouveau contact (logs pour un téléphone) dans oneTimeCode.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{oneTimeCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Annuler le changement de contact (personnel)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff/{{staffId}}/contacts/{{contactType}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff",
+                "{{staffId}}",
+                "contacts",
+                "{{contactType}}"
+              ]
+            },
+            "description": "409 NO_PENDING_CONTACT sans changement en attente."
+          },
+          "event": []
         },
         {
           "name": "Désactiver son compte (ferme ses sessions)",
@@ -3039,7 +3336,7 @@
                 "me"
               ]
             },
-            "description": "Envoyer d'abord « Mon profil (élève) ». phone ou licenseCategory absent : inchangé ; phone vide : retiré. Catégorie verrouillée après une leçon confirmée (409 LICENSE_CATEGORY_LOCKED).",
+            "description": "Envoyer d'abord « Mon profil (élève) ». email, phone ou licenseCategory absent : inchangé ; email ou phone vide : retiré. Un nouveau contact reste en attente (pendingEmail, pendingPhone) jusqu'au code. Catégorie verrouillée après une leçon confirmée (409 LICENSE_CATEGORY_LOCKED).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"expectedVersion\": {{meVersion}},\n  \"firstName\": \"Salma\",\n  \"lastName\": \"Berrada\",\n  \"phone\": \"0611111111\",\n  \"licenseCategory\": \"B\"\n}",
@@ -3062,6 +3359,88 @@
               }
             }
           ]
+        },
+        {
+          "name": "Envoyer un code au contact en attente (moi)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/contacts/{{contactType}}/code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "contacts",
+                "{{contactType}}",
+                "code"
+              ]
+            },
+            "description": "contactType : EMAIL ou PHONE. 409 NO_PENDING_CONTACT sans changement en attente ; 429 si un code vient de partir."
+          },
+          "event": []
+        },
+        {
+          "name": "Confirmer le contact en attente (moi)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/contacts/{{contactType}}/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "contacts",
+                "{{contactType}}",
+                "confirm"
+              ]
+            },
+            "description": "Copier le code reçu sur le nouveau contact (logs pour un téléphone) dans oneTimeCode.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{oneTimeCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Annuler le changement de contact (moi)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/contacts/{{contactType}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "contacts",
+                "{{contactType}}"
+              ]
+            },
+            "description": "409 NO_PENDING_CONTACT sans changement en attente."
+          },
+          "event": []
         },
         {
           "name": "Envoyer ma photo (choisir un JPG/PNG)",
@@ -3775,6 +4154,16 @@
     {
       "key": "permissionGranted",
       "value": "false",
+      "type": "string"
+    },
+    {
+      "key": "invitationToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "contactType",
+      "value": "PHONE",
       "type": "string"
     }
   ]

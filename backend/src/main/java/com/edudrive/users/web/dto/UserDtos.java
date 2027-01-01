@@ -2,6 +2,7 @@ package com.edudrive.users.web.dto;
 
 import com.edudrive.users.domain.model.*;
 import jakarta.validation.constraints.*;
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.SortedSet;
@@ -17,7 +18,6 @@ public final class UserDtos {
       @NotBlank @Size(max = 100) String firstName,
       @NotBlank @Size(max = 100) String lastName,
       @NotBlank @Size(max = 30) String licenseCategory,
-      @NotBlank @Size(max = 200) String initialPassword,
       UUID referentInstructorId) {}
 
   public record UpdateStudentInput(
@@ -38,7 +38,6 @@ public final class UserDtos {
       @Size(max = 30) String phone,
       @NotBlank @Size(max = 100) String firstName,
       @NotBlank @Size(max = 100) String lastName,
-      @NotBlank @Size(max = 200) String initialPassword,
       Set<@NotBlank @Size(max = 30) String> categories) {}
 
   public record UpdateStaffInput(
@@ -54,14 +53,19 @@ public final class UserDtos {
 
   public record StatusInput(@NotNull UserStatus status) {}
 
-  /** phone et licenseCategory absents : inchangés ; phone vide : numéro retiré. */
+  /** Code reçu sur le nouveau contact. */
+  public record ContactCodeInput(@NotNull @Pattern(regexp = "\\d{6}") String code) {}
+
+  /** email, phone et licenseCategory absents : inchangés ; email ou phone vide : retiré. */
   public record UpdateMeInput(
       @NotNull @PositiveOrZero Long expectedVersion,
       @NotBlank @Size(max = 100) String firstName,
       @NotBlank @Size(max = 100) String lastName,
+      @Size(max = 255) String email,
       @Size(max = 30) String phone,
       @Size(min = 1, max = 30) String licenseCategory) {}
 
+  /** pendingEmail, pendingPhone : à confirmer, sans effet d'ici là. invitedAt : dernière invitation. */
   public record StudentView(
       UUID id,
       String firstName,
@@ -72,13 +76,17 @@ public final class UserDtos {
       String licenseCategory,
       StudentStatus studentStatus,
       UUID referentInstructorId,
+      String pendingEmail,
+      String pendingPhone,
+      Instant invitedAt,
       long version) {
     public static StudentView of(StudentRecord r) {
       var a = r.account();
       var p = r.profile();
       return new StudentView(
           a.id(), a.firstName(), a.lastName(), a.email(), a.phone(), a.status(),
-          p.licenseCategory(), p.status(), p.referentInstructorId(), a.version());
+          p.licenseCategory(), p.status(), p.referentInstructorId(), r.contacts().pendingEmail(),
+          r.contacts().pendingPhone(), r.contacts().invitedAt(), a.version());
     }
   }
 
@@ -100,12 +108,16 @@ public final class UserDtos {
       String phone,
       UserStatus accountStatus,
       SortedSet<String> categories,
+      String pendingEmail,
+      String pendingPhone,
+      Instant invitedAt,
       long version) {
     public static StaffView of(StaffRecord r) {
       var a = r.account();
       return new StaffView(
           a.id(), a.role(), a.firstName(), a.lastName(), a.email(), a.phone(), a.status(),
-          r.categories(), a.version());
+          r.categories(), r.contacts().pendingEmail(), r.contacts().pendingPhone(),
+          r.contacts().invitedAt(), a.version());
     }
   }
 
@@ -117,6 +129,8 @@ public final class UserDtos {
       String lastName,
       String email,
       String phone,
+      String pendingEmail,
+      String pendingPhone,
       long version,
       StudentPart student,
       String photoPath) {

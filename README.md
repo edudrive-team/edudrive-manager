@@ -185,17 +185,23 @@ $env:SPRING_PROFILES_ACTIVE = 'dev'
 .\mvnw.cmd spring-boot:run
 ```
 
-Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code, et lien à usage unique qui demande le mot de passe choisi à l'inscription, valable aussi longtemps que le code ; la page permet aussi d'annuler une inscription qu'on n'a pas faite), réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
+Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code, et lien à usage unique qui demande le mot de passe choisi à l'inscription, valable aussi longtemps que le code ; la page permet aussi d'annuler une inscription qu'on n'a pas faite), invitation d'un compte créé par l'école, confirmation d'un nouvel email et avertissement à l'ancien, réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
+
+### Vérification des contacts
+
+- **Compte créé par l'école** (élève au guichet, personnel) : il reste en attente. La personne reçoit un lien à usage unique, valable 7 jours (`edudrive.security.code.invitation-ttl`), pour choisir son mot de passe, ce qui active le compte. L'invitation se renvoie depuis la fiche ; le lien précédent ne fonctionne alors plus. Un administrateur ne peut pas activer à la main un compte jamais vérifié.
+- **Email et téléphone donnés ensemble** : l'invitation part par email, le téléphone reste à confirmer.
+- **Changement d'email ou de téléphone** (profil ou secrétariat) : la nouvelle valeur reste en attente jusqu'à la saisie du code envoyé au nouveau contact, par la personne dans son profil ou par le secrétariat au guichet. D'ici là, l'ancien contact sert à la connexion et aux envois. L'ancien email est ensuite prévenu.
 
 ### Choisir l'envoi des codes
 
 | `CODE_DELIVERY` | Effet |
 | --- | --- |
-| vide (défaut) | Inscription et mot de passe oublié répondent 503 : aucun code ne peut partir. |
+| vide (défaut) | Inscription, création de compte, changement de contact et mot de passe oublié répondent 503 : aucun code ne peut partir. |
 | `log` | Codes écrits dans les journaux, pour une démonstration sans Mailpit. |
 | `smtp` | Emails réels. Le profil `dev` choisit `smtp` vers Mailpit. |
 
-Avec `smtp` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` et `MAIL_FROM`. `PUBLIC_URL` est l'adresse de l'API écrite dans le lien d'activation : sur un vrai téléphone, `http://localhost:8080` ne fonctionne pas, mettre l'adresse du PC sur le réseau.
+Avec `smtp` : `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_AUTH`, `SMTP_STARTTLS` et `MAIL_FROM`. `PUBLIC_URL` est l'adresse de l'API écrite dans les liens d'activation et d'invitation : sur un vrai téléphone, `http://localhost:8080` ne fonctionne pas, mettre l'adresse du PC sur le réseau.
 
 **Le téléphone est simulé.** Aucun SMS n'est envoyé : pour un compte identifié par son numéro, le code est écrit dans les journaux, **même avec `smtp`**. Ne pas ouvrir l'inscription par téléphone en production sans fournisseur de SMS.
 

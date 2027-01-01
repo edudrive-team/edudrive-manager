@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::content})}">
+<th:block th:fragment="content">
+  <p style="margin:0 0 16px;">Bonjour <span th:text="${firstName}">Prénom</span>,</p>
+  <p style="margin:0 0 16px;">L'email de votre compte EduDrive a été modifié. Cette adresse ne permet plus de vous connecter et
+    ne recevra plus de messages.</p>
+  <p style="margin:0;"><strong>Ce n'était pas vous ?</strong> Contactez tout de suite l'auto-école.</p>
+</th:block>
+</html>

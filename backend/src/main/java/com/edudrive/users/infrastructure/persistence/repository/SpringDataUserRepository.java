@@ -24,6 +24,11 @@ public interface SpringDataUserRepository extends JpaRepository<UserEntity, UUID
       nativeQuery = true)
   boolean teaches(UUID id, String category);
 
+  @Query(
+      value = "select exists (select 1 from users where id = :id and invited_at is not null)",
+      nativeQuery = true)
+  boolean invited(UUID id);
+
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   @Query("select u from UserEntity u where u.id = :id")
   Optional<UserEntity> findForUpdate(UUID id);
@@ -47,7 +52,8 @@ public interface SpringDataUserRepository extends JpaRepository<UserEntity, UUID
 
   @Modifying
   @Query(
-      "update UserEntity u set u.status = com.edudrive.users.domain.model.UserStatus.ACTIVE"
+      "update UserEntity u set u.status = com.edudrive.users.domain.model.UserStatus.ACTIVE,"
+          + " u.unverified = false"
           + " where u.id = :id and u.status = com.edudrive.users.domain.model.UserStatus.PENDING")
   void activate(UUID id);
 

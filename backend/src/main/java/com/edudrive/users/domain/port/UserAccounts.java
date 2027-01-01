@@ -24,7 +24,10 @@ public interface UserAccounts {
   /** Sans effet si le compte n'est plus PENDING. */
   void updatePending(UUID id, String passwordHash, String firstName, String lastName);
 
-  /** PENDING vers ACTIVE uniquement. */
+  /** Vrai si l'école a envoyé une invitation pour ce compte. */
+  boolean invited(UUID id);
+
+  /** PENDING vers ACTIVE uniquement ; le contact est désormais confirmé. */
   void activate(UUID id);
 
   /** Supprime une inscription jamais activée ; sans effet si le compte n'est plus PENDING. */
