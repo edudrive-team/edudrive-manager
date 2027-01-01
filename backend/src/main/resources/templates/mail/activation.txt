@@ -1,0 +1,14 @@
+Bonjour [(${firstName})],
+
+Bienvenue ! Votre code d'activation : [(${code})]
+
+Ou ouvrez ce lien : [(${link})]
+
+Le code et le lien sont valables [(${validity})]. Votre mot de passe vous sera demandé.
+Vous n'avez pas créé de compte ? Ignorez ce message.
+
+--
+[(${school})]
+[# th:if="${schoolAddress}"][(${schoolAddress})]
+[/][# th:if="${schoolPhone}"]Tél. [(${schoolPhone})]
+[/]Message automatique, merci de ne pas y répondre.

@@ -1,0 +1,14 @@
+Un membre du personnel s'est connecté en dehors des horaires d'ouverture.
+
+Compte : [(${name})]
+Rôle : [(${role})]
+Quand : [(${when})]
+
+La connexion a été autorisée et figure au journal d'audit. Si elle n'est pas normale,
+désactivez le compte depuis l'application.
+
+--
+[(${school})]
+[# th:if="${schoolAddress}"][(${schoolAddress})]
+[/][# th:if="${schoolPhone}"]Tél. [(${schoolPhone})]
+[/]Message automatique, merci de ne pas y répondre.

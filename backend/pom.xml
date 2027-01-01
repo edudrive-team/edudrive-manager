@@ -87,6 +87,15 @@
             <version>0.12.6</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- M1 : emails (codes, alertes). Thymeleaf seul, sans son intégration web. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.thymeleaf</groupId>
+            <artifactId>thymeleaf</artifactId>
+        </dependency>
         <!-- M1 : QR code d'activation du TOTP administrateur (§3.4.1). -->
         <dependency>
             <groupId>com.google.zxing</groupId>
@@ -102,6 +111,12 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.icegreen</groupId>
+            <artifactId>greenmail-junit5</artifactId>
+            <version>2.1.9</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

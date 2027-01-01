@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::content})}">
+<th:block th:fragment="content">
+  <p style="margin:0 0 16px;">Un membre du personnel s'est connecté en dehors des horaires d'ouverture.</p>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 24px;border-top:1px solid #e2e7ef;">
+    <tr>
+      <td style="padding:10px 16px;border-bottom:1px solid #e2e7ef;color:#5b6b7f;width:90px;">Compte</td>
+      <td style="padding:10px 16px;border-bottom:1px solid #e2e7ef;font-weight:bold;" th:text="${name}">-</td>
+    </tr>
+    <tr>
+      <td style="padding:10px 16px;border-bottom:1px solid #e2e7ef;color:#5b6b7f;width:90px;">Rôle</td>
+      <td style="padding:10px 16px;border-bottom:1px solid #e2e7ef;font-weight:bold;" th:text="${role}">-</td>
+    </tr>
+    <tr>
+      <td style="padding:10px 16px;border-bottom:1px solid #e2e7ef;color:#5b6b7f;width:90px;">Quand</td>
+      <td style="padding:10px 16px;border-bottom:1px solid #e2e7ef;font-weight:bold;" th:text="${when}">-</td>
+    </tr>
+  </table>
+  <p style="margin:0;">La connexion a été autorisée et figure au journal d'audit. Si elle n'est pas normale,
+    désactivez le compte depuis l'application.</p>
+</th:block>
+</html>
