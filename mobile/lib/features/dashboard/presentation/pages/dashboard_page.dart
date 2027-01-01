@@ -126,6 +126,33 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
                   ],
                 ),
+                if (a['heatmap'] is List)
+                  DashboardHeatmap(slots: a['heatmap'] as List),
+                AsyncPanel<dynamic>(
+                  revision: revision,
+                  load: () => widget.api.get('/api/dashboard/pedagogy'),
+                  builder: (p) => Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        switch (Localizations.localeOf(context).languageCode) {
+                          'ar' => 'التقدم التعليمي الحالي',
+                          'en' => 'Current learning progress',
+                          _ => 'Progression pédagogique actuelle',
+                        },
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      Text('${p['evaluatedStudents']} · ${p['meanMasteryPercent'] == null ? '—' : '${(p['meanMasteryPercent'] as num).toStringAsFixed(1)}%'}'),
+                      Text('${switch (Localizations.localeOf(context).languageCode) {
+                        'ar' => 'نسبة النجاح في الامتحانات التجريبية',
+                        'en' => 'Mock exam pass rate',
+                        _ => 'Réussite aux examens blancs',
+                      }} · ${p['mockPassPercent'] == null ? '—' : '${(p['mockPassPercent'] as num).toStringAsFixed(1)}%'}'),
+                      for (final c in (p['weakCompetencies'] as List? ?? []))
+                        ListTile(title: Text(c['label'].toString()), trailing: Text(c['students'].toString())),
+                    ],
+                  ),
+                ),
                 for (final d in days)
                   ListTile(
                     title: Text(d['date'].toString()),
@@ -156,4 +183,60 @@ class _DashboardPageState extends State<DashboardPage> {
       ),
     ],
   );
+}
+
+/// Présente les débuts de leçon par jour et heure dans le fuseau de l'école.
+class DashboardHeatmap extends StatelessWidget {
+  const DashboardHeatmap({super.key, required this.slots});
+  final List<dynamic> slots;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = <(int, int), int>{};
+    for (final slot in slots.whereType<Map>()) {
+      final day = slot['dayOfWeek'];
+      final hour = slot['hour'];
+      final count = slot['lessons'];
+      if (day is int && hour is int && count is int) counts[(day, hour)] = count;
+    }
+    final max = counts.values.fold<int>(1, (a, b) => a > b ? a : b);
+    final weekdays = MaterialLocalizations.of(context).narrowWeekdays;
+    final title = switch (Localizations.localeOf(context).languageCode) {
+      'ar' => 'توزيع الحصص حسب الساعة',
+      'en' => 'Lesson starts by hour',
+      _ => 'Débuts de leçon par heure',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: Theme.of(context).textTheme.titleMedium),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (int day = 1; day <= 7; day++)
+                Row(children: [
+                  SizedBox(width: 42, child: Text(weekdays[day % 7])),
+                  for (int hour = 0; hour < 24; hour++)
+                    Tooltip(
+                      message: '${weekdays[day % 7]} $hour h · ${counts[(day, hour)] ?? 0}',
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        margin: const EdgeInsets.all(1),
+                        alignment: Alignment.center,
+                        color: Theme.of(context).colorScheme.primary.withValues(
+                          alpha: 0.08 + 0.72 * (counts[(day, hour)] ?? 0) / max,
+                        ),
+                        child: Text('$hour', style: Theme.of(context).textTheme.labelSmall),
+                      ),
+                    ),
+                ]),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }

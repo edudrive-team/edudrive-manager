@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../domain/repositories/communication_repository.dart';
 import '../widgets/m4_widgets.dart';
@@ -15,7 +16,7 @@ class CommunicationPage extends StatefulWidget {
 class _CommunicationPageState extends State<CommunicationPage> {
   int revision = 0;
   /// Prépare les données du message, du retour ou de l'alerte.
-  Future<void> command(String type) async {
+  Future<void> command(String type, {double? latitude, double? longitude}) async {
     // Le formulaire dépend du message, du retour ou de l'alerte choisis.
     final fields = switch (type) {
       'message' => const [
@@ -30,12 +31,12 @@ class _CommunicationPageState extends State<CommunicationPage> {
         M4Field('rating', number: true),
         M4Field('comment', optional: true),
       ],
-      _ => const [
-        M4Field('alertType', options: ['EMERGENCY', 'APPROACH', 'FLEET']),
-        M4Field('details'),
-        M4Field('latitude', number: true, optional: true),
-        M4Field('longitude', number: true, optional: true),
-        M4Field('contextId', optional: true),
+      _ => [
+        const M4Field('alertType', options: ['EMERGENCY', 'APPROACH', 'FLEET', 'REPORT']),
+        const M4Field('details'),
+        M4Field('latitude', number: true, optional: true, initial: latitude?.toString() ?? ''),
+        M4Field('longitude', number: true, optional: true, initial: longitude?.toString() ?? ''),
+        const M4Field('contextId', optional: true),
       ],
     };
     final ok = await m4Form(context, type, fields, (v, key) {
@@ -66,6 +67,38 @@ class _CommunicationPageState extends State<CommunicationPage> {
       });
     });
     if (ok && mounted) setState(() => revision++);
+  }
+
+  /// Lit une position ponctuelle à la demande et laisse l'utilisateur confirmer l'alerte.
+  Future<void> emergencyWithLocation() async {
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw StateError('Location service unavailable');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw StateError('Location permission unavailable');
+      }
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      if (mounted) {
+        await command('alert', latitude: position.latitude, longitude: position.longitude);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          m4t(context, 'locationUnavailable'),
+        )));
+      }
+    }
   }
 
   /// Charge une conversation ou la météo de la ville saisie.
@@ -142,6 +175,10 @@ class _CommunicationPageState extends State<CommunicationPage> {
           TextButton(
             onPressed: () => lookup('weather'),
             child: Text(m4t(context, 'weather')),
+          ),
+          TextButton(
+            onPressed: emergencyWithLocation,
+            child: Text(m4t(context, 'emergencyLocation')),
           ),
         ],
       ),

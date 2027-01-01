@@ -10,7 +10,7 @@ flowchart LR
   CI["GitHub Actions"] --> Build["Compilation et tests"]
 ~~~
 
-Le serveur Spring Boot et PostgreSQL peuvent être démarrés avec Docker Compose. Le volume des photos doit être sauvegardé avec la base. Les services push et email fournis dans cette version simulent la livraison. La météo simulée est utilisée par défaut.
+Le serveur Spring Boot et PostgreSQL peuvent être démarrés avec Docker Compose. Le volume des photos doit être sauvegardé avec la base. Le push est simulé par défaut. Le courrier SMTP et la météo réelle peuvent être activés dans l’environnement.
 
 ## Démarrage local
 
@@ -24,6 +24,8 @@ L'API est disponible sur le port 8080. Swagger est accessible à /swagger-ui.htm
 
 Pour activer la météo réelle, fournir le profil Spring weather-live. Pour les alertes automatiques, renseigner également edudrive.weather.area avec la ville de l'école. Le fournisseur choisit le premier résultat du géocodage. Vérifier la ville retenue avant une démonstration.
 
+Avec Compose, définir `SPRING_PROFILES_ACTIVE=weather-live` et `WEATHER_AREA` dans l’environnement. Pour le courrier, définir `NOTIFICATIONS_EMAIL=smtp` et les paramètres `SMTP_HOST`, `SMTP_PORT` et `MAIL_FROM` adaptés au serveur utilisé. Les autres paramètres SMTP sont transmis par le fichier Compose complémentaire.
+
 ## Vérifications
 
 ~~~powershell
@@ -34,3 +36,5 @@ flutter test test/features/m4
 ~~~
 
 La CI exécute ces vérifications sur les demandes de fusion et les branches prévues. Une recette avec PostgreSQL, les comptes de démonstration et les autres modules reste nécessaire avant livraison.
+
+Le workflow manuel « Préparer la livraison EduDrive » construit une image API et un APK, puis les joint aux artefacts GitHub Actions. Le déploiement sur un serveur reste à définir avec l’équipe selon l’environnement retenu.

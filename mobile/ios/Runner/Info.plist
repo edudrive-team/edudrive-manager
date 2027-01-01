@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>EduDrive utilise votre position lorsque vous choisissez de l’ajouter à une alerte ou à une séance.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Déverrouiller EduDrive avec votre visage.</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>

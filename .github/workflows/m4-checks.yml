@@ -16,7 +16,7 @@ jobs:
           java-version: '17'
           cache: maven
       - name: Compiler et tester M4
-        run: mvn -B -f backend/pom.xml '-Dtest=M4*Test' test
+        run: mvn -B -f backend/pom.xml '-Dtest=M4*Test,SmtpNotification*Test' test
   mobile:
     runs-on: ubuntu-latest
     steps:

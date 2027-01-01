@@ -1,0 +1,22 @@
+@startuml
+title EduDrive Manager — diagramme de déploiement
+node "Téléphone ou tablette" as mobile {
+  artifact "Application Flutter" as app
+}
+node "Serveur applicatif" as server {
+  node "Conteneur API" as api {
+    artifact "EduDrive Spring Boot (JAR)" as jar
+  }
+  node "Conteneur PostgreSQL" as db {
+    database "Base EduDrive" as data
+  }
+  storage "Volume photos flotte" as photos
+}
+cloud "Open-Meteo" as weather
+node "Serveur SMTP" as smtp
+app --> jar : HTTP / HTTPS (API REST)
+jar --> data : JDBC / PostgreSQL
+jar --> photos : fichiers
+jar --> weather : HTTPS (météo réelle)
+jar --> smtp : SMTP (courrier activé)
+@enduml

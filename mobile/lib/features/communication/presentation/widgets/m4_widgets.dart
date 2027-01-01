@@ -92,7 +92,7 @@ String m4t(BuildContext context, String key) {
     'comment': ['Commentaire', 'تعليق', 'Comment'],
     'alert': ['Créer une alerte', 'إنشاء تنبيه', 'Create alert'],
     'alertType': [
-      'Type (EMERGENCY/APPROACH/FLEET)',
+      'Type (EMERGENCY/APPROACH/FLEET/REPORT)',
       'نوع التنبيه',
       'Alert type',
     ],
@@ -102,6 +102,12 @@ String m4t(BuildContext context, String key) {
       'Details and position if needed',
     ],
     'weather': ['Météo', 'الطقس', 'Weather'],
+    'emergencyLocation': ['Urgence avec ma position', 'طوارئ مع موقعي', 'Emergency with my location'],
+    'locationUnavailable': [
+      'Position indisponible. Tu peux saisir les coordonnées dans le formulaire d’alerte.',
+      'الموقع غير متاح. يمكنك إدخال الإحداثيات في نموذج التنبيه.',
+      'Location unavailable. You can enter coordinates in the alert form.',
+    ],
     'area': ['Ville', 'المدينة', 'City'],
     'insurance': ['Ajouter une assurance', 'إضافة تأمين', 'Add insurance'],
     'inspection': ['Ajouter un contrôle', 'إضافة فحص', 'Add inspection'],

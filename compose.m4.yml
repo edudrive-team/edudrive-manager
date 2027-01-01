@@ -9,6 +9,16 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:?Definir POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB:-edudrive}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
+      WEATHER_AREA: ${WEATHER_AREA:-}
+      NOTIFICATIONS_EMAIL: ${NOTIFICATIONS_EMAIL:-simulated}
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_AUTH: ${SMTP_AUTH:-false}
+      SMTP_STARTTLS: ${SMTP_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@edudrive.local}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

@@ -21,9 +21,9 @@ Les tests ciblés Java M4 et les deux tests Flutter des repositories ont été e
 ## Points à valider avec le groupe
 
 - M1 doit raccorder la session réelle au SessionBridge déjà présent dans le projet.
-- M3 doit aligner les identifiants et fournir les données d'examens et de compétences nécessaires aux indicateurs pédagogiques.
-- Les adaptateurs push et email sont simulés. Les fournisseurs réels restent à choisir.
+- La synthèse des compétences et la réussite aux examens blancs utilisent les interfaces publiques M3. Les résultats des examens pratiques restent à raccorder.
+- Le push reste simulé. Le courrier SMTP est disponible avec `NOTIFICATIONS_EMAIL=smtp`.
 - La météo réelle nécessite le profil weather-live. Les alertes automatiques nécessitent la ville de l'école.
-- Les coordonnées d'urgence peuvent être saisies dans le formulaire. La récupération automatique du GPS mobile reste à raccorder.
+- Les coordonnées d'urgence peuvent être saisies ou récupérées ponctuellement à la demande sur mobile. Le partage continu d'approche reste à réaliser.
 - Les taux d'utilisation utilisent les minutes calendaires. Les horaires d'ouverture et les règles de disponibilité sont à valider avec l'équipe.
 - Le relais d'incident respecte la fenêtre de 31 jours du contrat M2. Une extension de ce contrat permettrait de couvrir un horizon supérieur.

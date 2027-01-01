@@ -61,7 +61,7 @@ public class CommunicationService {
         var alert = alerts.save(new AlertEntity(creator, request.alertType(),
             request.lessonReference(), request.details().trim(), request.latitude(), request.longitude()));
         // Les urgences et incidents sont transmis au secrétariat.
-        if ("EMERGENCY".equals(request.alertType()) || "FLEET".equals(request.alertType()))
+        if ("EMERGENCY".equals(request.alertType()) || "FLEET".equals(request.alertType()) || "REPORT".equals(request.alertType()))
             staff.supervisors(request.alertType(), "Alerte " + request.alertType(),
                 request.details().trim() + (request.latitude() == null ? "" :
                     " · " + request.latitude() + ", " + request.longitude()),

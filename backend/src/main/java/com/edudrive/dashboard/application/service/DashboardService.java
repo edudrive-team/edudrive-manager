@@ -29,9 +29,11 @@ public class DashboardService {
             long retired, long expiredInsurance, long expiredInspection, long maintenanceDue) {}
     public record Day(LocalDate date, long lessons, long completed, long absent, long cancelled) {}
     public record Resource(UUID id, long plannedMinutes, long completedMinutes, Double utilizationPercent) {}
+    public record TimeSlot(int dayOfWeek, int hour, long lessons) {}
     public record Activity(LocalDate from, LocalDate to, Long activeStudents, long lessonsToday,
             long planned, long completed, long cancelled, long absent, long deliveredMinutes,
-            Double noShowPercent, List<Day> days, List<Resource> vehicles, List<Resource> instructors) {}
+            Double noShowPercent, List<Day> days, List<Resource> vehicles, List<Resource> instructors,
+            List<TimeSlot> heatmap) {}
 
     /** Compte les véhicules par état et les échéances dépassées. */
     @Transactional(readOnly = true)
@@ -78,7 +80,20 @@ public class DashboardService {
             new AccountDirectory.StudentSearch(null, StudentStatus.ACTIVE, null, null, 0, 1)).total();
         return new Activity(from, to, students, todayCount, rows.size() - cancelled, completed, cancelled,
             absent, delivered, completed + absent == 0 ? null : 100.0 * absent / (completed + absent),
-            days, resources(rows, true, start, end), resources(rows, false, start, end));
+            days, resources(rows, true, start, end), resources(rows, false, start, end), heatmap(rows));
+    }
+    /** Compte les débuts de leçon par jour et heure locale sur la période. */
+    private List<TimeSlot> heatmap(List<Lesson> rows) {
+        long[][] counts = new long[7][24];
+        for (var lesson : rows) {
+            if (lesson.getStatus() == LessonStatus.CANCELLED || lesson.getStatus() == LessonStatus.REQUESTED) continue;
+            var local = lesson.getStartTime().atZoneSameInstant(zone);
+            counts[local.getDayOfWeek().getValue() - 1][local.getHour()]++;
+        }
+        var slots = new ArrayList<TimeSlot>(168);
+        for (int day = 0; day < 7; day++)
+            for (int hour = 0; hour < 24; hour++) slots.add(new TimeSlot(day + 1, hour, counts[day][hour]));
+        return List.copyOf(slots);
     }
     private static long ChronoUnitDays(LocalDate a, LocalDate b) {
         return java.time.temporal.ChronoUnit.DAYS.between(a, b) + 1;

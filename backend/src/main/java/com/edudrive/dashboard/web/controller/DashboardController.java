@@ -2,6 +2,7 @@ package com.edudrive.dashboard.web.controller;
 
 import com.edudrive.dashboard.application.service.DashboardService;
 import com.edudrive.dashboard.application.service.ReportingService;
+import com.edudrive.dashboard.application.service.PedagogicalDashboardService;
 import java.time.LocalDate;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -12,9 +13,12 @@ import org.springframework.web.bind.annotation.*;
 public class DashboardController {
     private final DashboardService dashboard;
     private final ReportingService reports;
-    public DashboardController(DashboardService dashboard, ReportingService reports) {
-        this.dashboard = dashboard; this.reports = reports;
+    private final PedagogicalDashboardService pedagogy;
+    public DashboardController(DashboardService dashboard, ReportingService reports, PedagogicalDashboardService pedagogy) {
+        this.dashboard = dashboard; this.reports = reports; this.pedagogy = pedagogy;
     }
+    /** Retourne la synthèse pédagogique actuelle des élèves actifs. */
+    @GetMapping("/pedagogy") public PedagogicalDashboardService.Summary pedagogy() { return pedagogy.current(); }
     /** Retourne les compteurs de flotte. */
     /** Retourne les indicateurs pour les dates choisies. */
     @GetMapping("/fleet") public DashboardService.FleetOverview fleet() { return dashboard.fleetOverview(); }
