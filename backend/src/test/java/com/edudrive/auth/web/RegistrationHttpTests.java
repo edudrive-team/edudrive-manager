@@ -178,7 +178,20 @@ class RegistrationHttpTests extends PostgresTestSupport {
                 .value(
                     "Mot de passe trop faible. Il manque : 8 caractères minimum, une majuscule, un"
                         + " chiffre, un caractère spécial."));
-    register("pas-un-contact", PASSWORD).andExpect(jsonPath("$.code").value("INVALID_IDENTIFIER"));
+    for (String wrong : new String[] {"pas-un-contact", "anas@gmail", "anas..b@gmail.com", "+33612345678", "0812345678"})
+      register(wrong, PASSWORD)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_IDENTIFIER"))
+          .andExpect(jsonPath("$.fields.identifier").exists());
+    for (var wrong : Map.of("firstName", "Anas2", "lastName", "@@").entrySet()) {
+      var body = new java.util.HashMap<String, String>(Map.of("identifier", email, "password", PASSWORD,
+          "firstName", "Sara", "lastName", "Alami", "licenseCategory", "B"));
+      body.put(wrong.getKey(), wrong.getValue());
+      call("register", body)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_NAME"))
+          .andExpect(jsonPath("$.fields." + wrong.getKey()).exists());
+    }
     call(
             "register",
             Map.of(

@@ -90,7 +90,8 @@ public class ProfileService {
                   c.firstName(),
                   c.lastName(),
                   account.email(),
-                  c.phone() == null ? account.phone() : c.phone());
+                  c.phone() == null ? account.phone() : c.phone(),
+                  account);
           if (!directory.updateContact(me, c.expectedVersion(), contact)) throw stale();
           var diff =
               new Diff()

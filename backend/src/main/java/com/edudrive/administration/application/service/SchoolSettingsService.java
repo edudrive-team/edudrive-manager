@@ -90,7 +90,7 @@ public class SchoolSettingsService {
     return ContactIdentifier.parse(raw)
         .filter(c -> c.type() == ContactIdentifier.Type.PHONE)
         .map(ContactIdentifier::value)
-        .orElseThrow(() -> new ApiException(ApiException.Kind.INVALID, "INVALID_PHONE", "Téléphone invalide."));
+        .orElseThrow(() -> new ApiException(ApiException.Kind.INVALID, "INVALID_PHONE", "Téléphone invalide : 05, 06 ou 07 suivi de 8 chiffres, ou +212 suivi de 9 chiffres.", "phone"));
   }
 
   private static String email(String raw) {
@@ -98,7 +98,7 @@ public class SchoolSettingsService {
     return ContactIdentifier.parse(raw)
         .filter(c -> c.type() == ContactIdentifier.Type.EMAIL)
         .map(ContactIdentifier::value)
-        .orElseThrow(() -> new ApiException(ApiException.Kind.INVALID, "INVALID_EMAIL", "Email invalide."));
+        .orElseThrow(() -> new ApiException(ApiException.Kind.INVALID, "INVALID_EMAIL", "Email invalide.", "email"));
   }
 
   private static String blankToNull(String s) {

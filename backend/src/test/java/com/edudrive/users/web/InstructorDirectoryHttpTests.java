@@ -72,7 +72,12 @@ class InstructorDirectoryHttpTests extends PostgresTestSupport {
 
   @BeforeEach
   void prepare() {
-    tag = "T" + UUID.randomUUID().toString().substring(0, 8);
+    // Lettres seulement : sert de nom de famille.
+    tag =
+        "T"
+            + UUID.randomUUID().toString().replace("-", "").substring(0, 8)
+                .chars().mapToObj(c -> String.valueOf((char) ('a' + Character.digit(c, 16))))
+                .collect(java.util.stream.Collectors.joining());
     secretary = insert(UserRole.SECRETARY, "ACTIVE", "Sara");
     instructorB = insert(UserRole.INSTRUCTOR, "ACTIVE", "Karim", "B");
     instructorBC = insert(UserRole.INSTRUCTOR, "ACTIVE", "Amal", "B", "C");

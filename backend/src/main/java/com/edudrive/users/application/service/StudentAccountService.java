@@ -47,6 +47,12 @@ public class StudentAccountService {
     return passwords.encode(password);
   }
 
+  /** Refus INVALID_NAME sur le champ concerné. */
+  public void requireNames(String firstName, String lastName) {
+    AccountRules.name(firstName, "firstName");
+    AccountRules.name(lastName, "lastName");
+  }
+
   public void requireCategory(String licenseCategory) {
     if (!profiles.isCategoryOffered(licenseCategory))
       throw new ApiException(
@@ -67,8 +73,8 @@ public class StudentAccountService {
             student.email(),
             student.phone(),
             student.passwordHash(),
-            student.firstName().trim(),
-            student.lastName().trim(),
+            AccountRules.name(student.firstName(), "firstName"),
+            AccountRules.name(student.lastName(), "lastName"),
             UserRole.STUDENT,
             status,
             LoginGuard.CLEAR,
@@ -82,7 +88,10 @@ public class StudentAccountService {
   @Transactional
   public void replacePending(UUID id, NewStudent student) {
     users.updatePending(
-        id, student.passwordHash(), student.firstName().trim(), student.lastName().trim());
+        id,
+        student.passwordHash(),
+        AccountRules.name(student.firstName(), "firstName"),
+        AccountRules.name(student.lastName(), "lastName"));
     profiles.save(id, student.licenseCategory());
   }
 }

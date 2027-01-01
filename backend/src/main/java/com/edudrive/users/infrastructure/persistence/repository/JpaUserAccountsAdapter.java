@@ -31,7 +31,7 @@ public class JpaUserAccountsAdapter implements UserAccounts {
 
   @Override
   public Optional<UserAccount> findByIdentifier(String identifier) {
-    return ContactIdentifier.parse(identifier)
+    return ContactIdentifier.parseExisting(identifier)
         .flatMap(
             contact ->
                 switch (contact.type()) {
