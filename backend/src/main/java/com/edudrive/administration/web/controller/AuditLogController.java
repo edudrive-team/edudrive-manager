@@ -5,6 +5,7 @@ import com.edudrive.administration.domain.model.AuditQuery;
 import com.edudrive.administration.web.dto.AuditDtos.AuditPageView;
 import com.edudrive.administration.web.dto.AuditDtos.AuditView;
 import com.edudrive.administration.web.dto.AuditDtos.FacetsView;
+import com.edudrive.security.ApiException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -49,6 +50,9 @@ public class AuditLogController {
       @RequestParam(required = false) @Size(max = 50) String entityId,
       @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+    if (from != null && to != null && !from.isBefore(to))
+      throw new ApiException(
+          ApiException.Kind.INVALID, "INVALID_PERIOD", "La date de fin doit suivre la date de début.", "to");
     var result =
         audit.search(
             new AuditQuery(

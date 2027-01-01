@@ -44,6 +44,10 @@ public class PasswordChangeService {
       throw new ApiException(
           ApiException.Kind.INVALID, "INVALID_PASSWORD", "Mot de passe actuel incorrect.");
     }
+    if (newPassword.equals(currentPassword))
+      throw new ApiException(
+          ApiException.Kind.INVALID, "SAME_PASSWORD",
+          "Le nouveau mot de passe doit être différent de l'actuel.", "newPassword");
     String hash = accounts.checkAndHash(newPassword);
     transaction.executeWithoutResult(
         t -> {

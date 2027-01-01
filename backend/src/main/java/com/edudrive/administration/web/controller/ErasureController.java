@@ -54,7 +54,7 @@ public class ErasureController {
   @Operation(summary = "Admin : demandes d'effacement (par défaut, celles à traiter)")
   public PageView list(
       @RequestParam(defaultValue = "REQUESTED") ErasureRequest.Status status,
-      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
     return PageView.of(erasure.list(status, page, size));
   }

@@ -23,6 +23,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** Attribution, solde, prolongation et ajustement des forfaits (cahier §3.3.2 et §3.1.5). */
 @Service
 public class PackageService {
+  static final int MAX_START_DELAY_DAYS = 365;
+
   /** Forfait prêt à afficher : offre d'origine, statut réel du jour et alertes. */
   public record PackageDetails(
       StudentPackage pkg, PackageOffer offer, PackageStatus status, Set<PackageAlert> alerts) {}
@@ -147,6 +149,8 @@ public class PackageService {
                   LocalDate start = startsOn == null ? today : startsOn;
                   if (start.isBefore(today))
                     throw invalid("START_IN_PAST", "Le forfait ne peut pas commencer dans le passé.");
+                  if (start.isAfter(today.plusDays(MAX_START_DELAY_DAYS)))
+                    throw invalid("START_TOO_FAR", "Le forfait doit commencer dans l'année.");
 
                   packages
                       .findActiveForUpdate(studentId)
@@ -196,7 +200,7 @@ public class PackageService {
     return transaction.execute(
         t -> {
           var before = owned(studentId, packages.findForUpdate(packageId));
-          var after = rule(() -> before.extendTo(newExpiry));
+          var after = rule(() -> before.extendTo(newExpiry, calendar.today()));
           packages.update(after);
           audit.record(
               actor, "PACKAGE_EXTENDED", "STUDENT_PACKAGE", packageId,

@@ -162,6 +162,36 @@ class PackageHttpTests extends PostgresTestSupport {
     assertThat(audit(offerB)).extracting(r -> r.get("action")).containsExactly("OFFER_CREATED");
   }
 
+  @Test
+  void offerFieldsAreRequiredAndTwoActiveOffersCannotShareAName() throws Exception {
+    as(admin, withJson(post("/api/v1/admin/package-offers"),
+            Map.of("name", "Sans quantités", "licenseCategory", "B", "active", true)))
+        .andExpect(jsonPath("$.fields.drivingMinutes").exists())
+        .andExpect(jsonPath("$.fields.mockExams").exists())
+        .andExpect(jsonPath("$.fields.validityDays").exists());
+    String name = "Pack " + UUID.randomUUID();
+    createOffer(name, "B", 600, 0, 90).andExpect(status().isCreated());
+    createOffer(" " + name.toUpperCase(), "B", 900, 0, 90)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("OFFER_NAME_TAKEN"))
+        .andExpect(jsonPath("$.fields.name").exists());
+    createOffer(name, "C", 600, 0, 90).andExpect(status().isCreated());
+  }
+
+  @Test
+  void anOfferOfAWithdrawnCategoryCanStillBeDeactivated() throws Exception {
+    jdbc.update("update license_categories set active = false where code = 'B'");
+    try {
+      as(admin, withJson(put("/api/v1/admin/package-offers/" + offerB),
+              Map.of("name", "Ancien pack", "licenseCategory", "B", "drivingMinutes", 600, "mockExams", 0,
+                  "validityDays", 30, "active", false)))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.active").value(false));
+    } finally {
+      jdbc.update("update license_categories set active = true where code = 'B'");
+    }
+  }
+
   // --- Attribution ---
 
   @Test
@@ -234,6 +264,9 @@ class PackageHttpTests extends PostgresTestSupport {
   void assignmentIsChecked() throws Exception {
     UUID offerC = id(createOffer("Pack poids lourd", "C", 1800, 0, 365));
     assign(offerC).andExpect(jsonPath("$.code").value("OFFER_CATEGORY_MISMATCH"));
+    for (var start : Map.of("START_IN_PAST", TODAY.minusDays(1), "START_TOO_FAR", TODAY.plusDays(366)).entrySet())
+      as(secretary, withJson(post(studentPath()), Map.of("offerId", offerB, "startsOn", start.getValue())))
+          .andExpect(jsonPath("$.code").value(start.getKey()));
     jdbc.update("update package_offers set active = false where id = ?", offerB);
     assign(offerB).andExpect(jsonPath("$.code").value("OFFER_INACTIVE"));
     as(secretary, withJson(post("/api/v1/admin/students/" + instructor + "/packages"), Map.of("offerId", offerC)))
@@ -247,6 +280,9 @@ class PackageHttpTests extends PostgresTestSupport {
   void adjustmentNeedsAReasonAndIsTracedInLedgerAndAudit() throws Exception {
     UUID pkg = id(assign(offerB));
     adjust(pkg, 120, "  ", UUID.randomUUID()).andExpect(jsonPath("$.fields.reason").exists());
+    // Trois caractères utiles : les espaces ne comptent pas.
+    adjust(pkg, 120, "a  ", UUID.randomUUID()).andExpect(jsonPath("$.fields.reason").exists());
+    adjust(pkg, 120, "x".repeat(256), UUID.randomUUID()).andExpect(jsonPath("$.fields.reason").exists());
     adjust(pkg, 120, "Geste commercial", null).andExpect(status().isBadRequest());
     adjust(pkg, 0, "Rien", UUID.randomUUID()).andExpect(jsonPath("$.code").value("ZERO_ADJUSTMENT"));
 

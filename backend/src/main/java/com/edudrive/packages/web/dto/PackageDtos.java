@@ -14,12 +14,17 @@ import java.util.UUID;
 public final class PackageDtos {
   private PackageDtos() {}
 
+  /** Les espaces autour d'un motif ne comptent pas dans sa longueur minimale. */
+  private static String strip(String reason) {
+    return reason == null ? null : reason.strip();
+  }
+
   public record OfferInput(
       @NotBlank @Size(max = 150) String name,
       @NotBlank @Size(max = 30) String licenseCategory,
-      @Min(30) @Max(60_000) int drivingMinutes,
-      @Min(0) @Max(100) int mockExams,
-      @Min(1) @Max(1_095) int validityDays,
+      @NotNull @Min(30) @Max(60_000) Integer drivingMinutes,
+      @NotNull @Min(0) @Max(100) Integer mockExams,
+      @NotNull @Min(1) @Max(1_095) Integer validityDays,
       @NotNull Boolean active) {}
 
   public record OfferView(
@@ -41,12 +46,20 @@ public final class PackageDtos {
   public record AssignInput(@NotNull UUID offerId, LocalDate startsOn) {}
 
   public record ExtensionInput(
-      @NotNull LocalDate newExpiresOn, @NotBlank @Size(min = 3, max = 255) String reason) {}
+      @NotNull LocalDate newExpiresOn, @NotBlank @Size(min = 3, max = 255) String reason) {
+    public ExtensionInput {
+      reason = strip(reason);
+    }
+  }
 
   /** minutes positif pour ajouter, négatif pour retirer. */
   public record AdjustmentInput(
       @NotNull @Min(-60_000) @Max(60_000) Integer minutes,
-      @NotBlank @Size(min = 3, max = 255) String reason) {}
+      @NotBlank @Size(min = 3, max = 255) String reason) {
+    public AdjustmentInput {
+      reason = strip(reason);
+    }
+  }
 
   public record PackageView(
       UUID id,

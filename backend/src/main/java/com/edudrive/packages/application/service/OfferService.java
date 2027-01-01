@@ -38,7 +38,9 @@ public class OfferService {
   }
 
   public PackageOffer create(UUID actor, OfferDraft d) {
+    requireCategory(d.licenseCategory());
     var offer = toOffer(UUID.randomUUID(), d);
+    requireFreeName(offer);
     offers.create(offer);
     audit.record(actor, "OFFER_CREATED", "PACKAGE_OFFER", offer.id(), null, describe(offer));
     return offer;
@@ -53,16 +55,36 @@ public class OfferService {
                 () ->
                     new ApiException(
                         ApiException.Kind.NOT_FOUND, "NOT_FOUND", "Forfait introuvable."));
+    // Une offre d'une catégorie retirée doit pouvoir être corrigée ou désactivée.
+    if (!d.licenseCategory().equals(before.licenseCategory())) requireCategory(d.licenseCategory());
     var offer = toOffer(id, d);
+    requireFreeName(offer);
     offers.update(offer);
     audit.record(actor, "OFFER_UPDATED", "PACKAGE_OFFER", id, describe(before), describe(offer));
     return offer;
   }
 
-  private PackageOffer toOffer(UUID id, OfferDraft d) {
-    if (!categories.isCategoryOffered(d.licenseCategory()))
+  private void requireCategory(String category) {
+    if (!categories.isCategoryOffered(category))
       throw new ApiException(
           ApiException.Kind.INVALID, "UNKNOWN_CATEGORY", "Catégorie de permis non proposée.");
+  }
+
+  /** Deux offres actives de même nom dans une catégorie seraient impossibles à distinguer. */
+  private void requireFreeName(PackageOffer offer) {
+    if (offer.active()
+        && offers.findAll(true).stream()
+            .anyMatch(
+                o ->
+                    !o.id().equals(offer.id())
+                        && o.licenseCategory().equals(offer.licenseCategory())
+                        && o.name().equalsIgnoreCase(offer.name())))
+      throw new ApiException(
+          ApiException.Kind.CONFLICT, "OFFER_NAME_TAKEN",
+          "Un forfait actif de cette catégorie porte déjà ce nom.", "name");
+  }
+
+  private PackageOffer toOffer(UUID id, OfferDraft d) {
     return new PackageOffer(
         id, d.name().trim(), d.licenseCategory(), d.drivingMinutes(), d.mockExams(),
         d.validityDays(), d.active());

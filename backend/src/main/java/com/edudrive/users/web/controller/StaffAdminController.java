@@ -1,11 +1,11 @@
 package com.edudrive.users.web.controller;
 
+import com.edudrive.security.AuthenticatedUser;
 import static com.edudrive.users.web.dto.UserDtos.*;
 
-import com.edudrive.security.AuthenticatedUser;
 import com.edudrive.users.application.service.AccountStatusService;
-import com.edudrive.users.application.service.StaffAdminService;
 import com.edudrive.users.application.service.StaffAdminService.NewStaff;
+import com.edudrive.users.application.service.StaffAdminService;
 import com.edudrive.users.domain.model.UserRole;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -13,6 +13,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -59,8 +60,8 @@ public class StaffAdminController {
   @Operation(summary = "Lister le personnel, par exemple les moniteurs pour choisir un référent")
   public PageView<StaffView> search(
       @RequestParam(required = false) UserRole role,
-      @RequestParam(required = false) String q,
-      @RequestParam(defaultValue = "0") @Min(0) int page,
+      @RequestParam(required = false) @Size(max = 100) String q,
+      @RequestParam(defaultValue = "0") @Min(0) @Max(100_000) int page,
       @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
     return PageView.of(staff.search(role, q, page, size), StaffView::of);
   }

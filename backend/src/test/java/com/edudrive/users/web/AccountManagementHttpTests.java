@@ -59,7 +59,12 @@ class AccountManagementHttpTests extends PostgresTestSupport {
 
   @BeforeEach
   void prepare() {
-    tag = "T" + UUID.randomUUID().toString().substring(0, 8);
+    // Lettres seulement : sert de nom de famille.
+    tag =
+        "T"
+            + UUID.randomUUID().toString().replace("-", "").substring(0, 8)
+                .chars().mapToObj(c -> String.valueOf((char) ('a' + Character.digit(c, 16))))
+                .collect(java.util.stream.Collectors.joining());
     admin = insert(UserRole.ADMIN);
     secretary = insert(UserRole.SECRETARY);
     instructorB = insert(UserRole.INSTRUCTOR, "B");
@@ -238,6 +243,71 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     assertThat(row.get("action")).isEqualTo("STUDENT_UPDATED");
     assertThat(row.get("old_v").toString()).contains("Yasmine", "ACTIVE").doesNotContain("email");
     assertThat(row.get("new_v").toString()).contains("Yasmina", "SUSPENDED");
+  }
+
+  @Test
+  void namesFollowTheSameRuleEverywhere() throws Exception {
+    var desk = deskStudent(email("anas"));
+    desk.put("firstName", "Anas2");
+    as(secretary, withJson(post("/api/v1/admin/students"), desk))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_NAME"))
+        .andExpect(jsonPath("$.fields.firstName").exists());
+    as(admin, withJson(post("/api/v1/admin/staff"),
+            Map.of("role", "SECRETARY", "email", email("nom"), "firstName", "Nadia", "lastName", "A",
+                "initialPassword", PASSWORD)))
+        .andExpect(jsonPath("$.code").value("INVALID_NAME"))
+        .andExpect(jsonPath("$.fields.lastName").exists());
+    as(instructorB, withJson(put("/api/v1/me"),
+            Map.of("expectedVersion", 0, "firstName", "@@", "lastName", "Alami")))
+        .andExpect(jsonPath("$.code").value("INVALID_NAME"));
+
+    desk.put("firstName", "  Aït-Ben   Haddou ");
+    assertThat(createStudent(secretary, desk).get("firstName").asText()).isEqualTo("Aït-Ben Haddou");
+  }
+
+  /** Comptes d'avant ces règles : le contact et la catégorie laissés tels quels n'empêchent rien. */
+  @Test
+  void oldContactAndWithdrawnCategoryDoNotBlockOtherChanges() throws Exception {
+    var student = createStudent(secretary, deskStudent(email("ancien")));
+    UUID id = UUID.fromString(student.get("id").asText());
+    String foreign = "+336" + String.format("%08d", Math.floorMod(id.getLeastSignificantBits(), 100_000_000));
+    jdbc.update("update users set phone = ? where id = ?", foreign, id);
+    jdbc.update("update license_categories set active = false where code = 'B'");
+    try {
+      var change = new HashMap<String, Object>();
+      change.put("expectedVersion", student.get("version").asLong());
+      change.put("email", email("ancien"));
+      change.put("phone", foreign);
+      change.put("firstName", "Yasmina");
+      change.put("lastName", tag);
+      change.put("licenseCategory", "B");
+      change.put("studentStatus", student.get("studentStatus").asText());
+      var saved = body(as(secretary, withJson(put("/api/v1/admin/students/" + id), change)).andExpect(status().isOk()));
+      login(foreign, PASSWORD).andExpect(status().isOk());
+
+      change.put("expectedVersion", saved.get("version").asLong());
+      change.put("phone", "+33600000000");
+      as(secretary, withJson(put("/api/v1/admin/students/" + id), change))
+          .andExpect(jsonPath("$.code").value("INVALID_PHONE"))
+          .andExpect(jsonPath("$.fields.phone").exists());
+
+      var instructor = body(as(admin, get("/api/v1/admin/staff/" + instructorB)));
+      as(admin, withJson(put("/api/v1/admin/staff/" + instructorB + "/categories"),
+              Map.of("expectedVersion", instructor.get("version").asLong(), "categories", List.of("A", "B"))))
+          .andExpect(status().isOk());
+    } finally {
+      jdbc.update("update license_categories set active = true where code = 'B'");
+    }
+  }
+
+  @Test
+  void searchParametersAreBounded() throws Exception {
+    as(secretary, get("/api/v1/admin/students").param("page", "2000000000")).andExpect(status().isBadRequest());
+    as(secretary, get("/api/v1/admin/students").param("q", "x".repeat(101))).andExpect(status().isBadRequest());
+    as(admin, get("/api/v1/admin/audit-logs").param("from", "2027-01-02T00:00:00Z").param("to", "2027-01-01T00:00:00Z"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_PERIOD"));
   }
 
   @Test
@@ -474,6 +544,8 @@ class AccountManagementHttpTests extends PostgresTestSupport {
         .andExpect(jsonPath("$.code").value("INVALID_PASSWORD"));
     as(me, withJson(put("/api/v1/me/password"), Map.of("currentPassword", PASSWORD, "newPassword", "faible")))
         .andExpect(jsonPath("$.code").value("WEAK_PASSWORD"));
+    as(me, withJson(put("/api/v1/me/password"), Map.of("currentPassword", PASSWORD, "newPassword", PASSWORD)))
+        .andExpect(jsonPath("$.code").value("SAME_PASSWORD"));
     as(me, withJson(put("/api/v1/me/password"), Map.of("currentPassword", PASSWORD, "newPassword", "Nouveau456?")))
         .andExpect(status().isNoContent());
 
