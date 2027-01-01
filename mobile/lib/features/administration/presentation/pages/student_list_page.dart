@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/widgets/app_components.dart';
 import '../../../../core/config/m1_dependencies.dart';
 import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/domain/entities/user_role.dart';
@@ -27,7 +28,8 @@ class _StudentListPageState extends State<StudentListPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    controller ??= StudentSearchController(M1Scope.of(context).searchStudents)..search();
+    controller ??= StudentSearchController(M1Scope.of(context).searchStudents)
+      ..search();
   }
 
   @override
@@ -40,7 +42,10 @@ class _StudentListPageState extends State<StudentListPage> {
 
   void _typed(String value) {
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 400), () => controller!.search(text: value));
+    _debounce = Timer(
+      const Duration(milliseconds: 400),
+      () => controller!.search(text: value),
+    );
   }
 
   void _submitted(String value) {
@@ -95,9 +100,14 @@ class _StudentListPageState extends State<StudentListPage> {
                   Padding(
                     padding: const EdgeInsetsDirectional.only(end: 8),
                     child: ChoiceChip(
-                      label: Text(s == null ? context.t('m1.list.all') : studentStatusLabel(context, s)),
+                      label: Text(
+                        s == null
+                            ? context.t('m1.list.all')
+                            : studentStatusLabel(context, s),
+                      ),
                       selected: c.status == s,
-                      onSelected: (_) => c.search(status: s, clearStatus: s == null),
+                      onSelected: (_) =>
+                          c.search(status: s, clearStatus: s == null),
                     ),
                   ),
               ],
@@ -107,7 +117,10 @@ class _StudentListPageState extends State<StudentListPage> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: Text(
-                context.t(c.total <= 1 ? 'm1.list.countOne' : 'm1.list.countMany', {'value': '${c.total}'}),
+                context.t(
+                  c.total <= 1 ? 'm1.list.countOne' : 'm1.list.countMany',
+                  {'value': '${c.total}'},
+                ),
                 style: Theme.of(context).textTheme.labelLarge,
               ),
             ),
@@ -118,11 +131,17 @@ class _StudentListPageState extends State<StudentListPage> {
   }
 
   Widget _results(StudentSearchController c) {
-    if (c.loading) return Center(child: CircularProgressIndicator(semanticsLabel: context.t('m1.loading')));
-    if (c.error != null && c.items.isEmpty) return FailureView(error: c.error!, onRetry: c.search);
+    if (c.loading) return const LoadingState();
+    if (c.error != null && c.items.isEmpty) {
+      return FailureView(error: c.error!, onRetry: c.search);
+    }
     if (c.items.isEmpty) {
       return EmptyView(
-        context.t(c.text.isEmpty && c.status == null ? 'm1.list.emptyAll' : 'm1.list.emptySearch'),
+        context.t(
+          c.text.isEmpty && c.status == null
+              ? 'm1.list.emptyAll'
+              : 'm1.list.emptySearch',
+        ),
         icon: Icons.person_search_outlined,
       );
     }
@@ -134,29 +153,42 @@ class _StudentListPageState extends State<StudentListPage> {
           return false;
         },
         child: ListView.separated(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           itemCount: c.items.length + (c.hasMore || c.error != null ? 1 : 0),
-          separatorBuilder: (_, _) => const Divider(height: 1),
+          separatorBuilder: (_, _) => const SizedBox(height: 8),
           itemBuilder: (context, i) {
             if (i == c.items.length) {
               return c.error != null
-                  ? Center(child: TextButton(onPressed: c.loadMore, child: Text(failureMessage(context, c.error))))
+                  ? Center(
+                      child: TextButton(
+                        onPressed: c.loadMore,
+                        child: Text(failureMessage(context, c.error)),
+                      ),
+                    )
                   : const Padding(
                       padding: EdgeInsets.all(16),
                       child: Center(child: CircularProgressIndicator()),
                     );
             }
             final s = c.items[i];
-            return ListTile(
-              key: ValueKey('student-${s.id}'),
-              leading: CircleAvatar(child: Text(_initials(s))),
-              title: Text(s.fullName),
-              subtitle: Text([context.t('m1.list.license', {'value': s.licenseCategory}), s.email ?? s.phone ?? ''].where((v) => v.isNotEmpty).join(' · ')),
-              trailing: StudentStatusChip(s.studentStatus),
-              // La fiche permet de modifier l'élève : la liste a pu changer.
-              onTap: () async {
-                await Navigator.pushNamed(context, '/admin/students/${s.id}');
-                if (context.mounted) c.search();
-              },
+            return Card(
+              child: ListTile(
+                key: ValueKey('student-${s.id}'),
+                leading: CircleAvatar(child: Text(_initials(s))),
+                title: Text(s.fullName),
+                subtitle: Text(
+                  [
+                    context.t('m1.list.license', {'value': s.licenseCategory}),
+                    s.email ?? s.phone ?? '',
+                  ].where((v) => v.isNotEmpty).join(' · '),
+                ),
+                trailing: StudentStatusChip(s.studentStatus),
+                // La fiche permet de modifier l'élève : la liste a pu changer.
+                onTap: () async {
+                  await Navigator.pushNamed(context, '/admin/students/${s.id}');
+                  if (context.mounted) c.search();
+                },
+              ),
             );
           },
         ),
@@ -165,5 +197,6 @@ class _StudentListPageState extends State<StudentListPage> {
   }
 
   static String _initials(StudentAccount s) =>
-      '${s.firstName.isEmpty ? '' : s.firstName[0]}${s.lastName.isEmpty ? '' : s.lastName[0]}'.toUpperCase();
+      '${s.firstName.isEmpty ? '' : s.firstName[0]}${s.lastName.isEmpty ? '' : s.lastName[0]}'
+          .toUpperCase();
 }

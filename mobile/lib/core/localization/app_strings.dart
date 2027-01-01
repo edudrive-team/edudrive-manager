@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'm1_strings.dart';
+import 'workspace_strings.dart';
 
 class AppStrings {
   const AppStrings(this.language);
@@ -520,7 +521,11 @@ class AppStrings {
     },
   };
   String text(String key, [Map<String, String> arguments = const {}]) {
-    String value = values[language]?[key] ?? values['en']![key] ?? key;
+    String value =
+        values[language]?[key] ??
+        values['en']![key] ??
+        workspaceText(language, key) ??
+        key;
     arguments.forEach((k, v) => value = value.replaceAll('{$k}', v));
     return value;
   }

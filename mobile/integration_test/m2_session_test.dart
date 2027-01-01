@@ -40,9 +40,11 @@ void main() {
 
       Future<M2Dependencies> login(String name, {bool admin = false}) async {
         await until(find.byType(LoginPage));
-        final fields = find.byType(TextField);
-        await tester.enterText(fields.at(0), '$name@edudrive.demo');
-        await tester.enterText(fields.at(1), password);
+        Finder field(String label) => find.byWidgetPredicate(
+          (w) => w is TextField && w.decoration?.labelText == label,
+        );
+        await tester.enterText(field('Email'), '$name@edudrive.demo');
+        await tester.enterText(field('Mot de passe'), password);
         final button = find.text('Se connecter');
         await tester.ensureVisible(button);
         await tester.tap(button);
@@ -61,19 +63,18 @@ void main() {
       }
 
       Future<void> logout() async {
-        tester.state<ScaffoldState>(find.byType(Scaffold).first).openDrawer();
+        final account = find.byKey(const Key('workspace-account'));
+        await tester.tap(
+          account.evaluate().isNotEmpty
+              ? account
+              : find.byKey(const ValueKey('workspace-profile')),
+        );
         await tester.pumpAndSettle();
-        final item = find.text('Se déconnecter');
-        final drawerScroll = find
-            .descendant(
-              of: find.byType(Drawer),
-              matching: find.byType(Scrollable),
-            )
-            .first;
-        await tester.scrollUntilVisible(item, 160, scrollable: drawerScroll);
-        await Scrollable.ensureVisible(tester.element(item), alignment: 0.5);
+        final signOut = find.byKey(const Key('workspace-sign-out'));
+        await tester.ensureVisible(signOut);
+        await tester.tap(signOut);
         await tester.pumpAndSettle();
-        await tester.tap(item.hitTestable());
+        await tester.tap(find.widgetWithText(FilledButton, 'Se déconnecter'));
         await until(find.byType(LoginPage));
       }
 

@@ -4,6 +4,8 @@ import '../../../../core/config/m2_dependencies.dart';
 import '../../../../core/config/resource_directory.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/widgets/async_panel.dart';
+import '../../../../core/widgets/app_components.dart';
+import '../../../../core/routing/planning_routes.dart';
 import '../../../../core/widgets/resource_fields.dart';
 import '../../domain/entities/booking_drafts.dart';
 import '../../domain/entities/booking_models.dart';
@@ -60,7 +62,11 @@ class _BookingListPageState extends State<BookingListPage> {
               ),
             ],
           ),
-          Text(context.t('schoolZone', {'value': d.time.location.name})),
+          Text(
+            context.t('schoolZone', {'value': d.time.location.name}),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 10),
           if (widget.calendar)
             SegmentedButton<bool>(
               segments: [
@@ -162,6 +168,12 @@ class _BookingListPageState extends State<BookingListPage> {
                       )
                       .toList()
                     ..sort((a, b) => a.start.compareTo(b.start));
+              final grouped = <String, List<Lesson>>{};
+              final locale = Localizations.localeOf(context).languageCode;
+              for (final item in visible) {
+                final label = d.time.date(item.start, locale);
+                grouped.putIfAbsent(label, () => []).add(item);
+              }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -172,24 +184,46 @@ class _BookingListPageState extends State<BookingListPage> {
                     value: typeId,
                     changed: (v) => setState(() => typeId = v),
                   ),
+                  if (status != null || typeId != null)
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        onPressed: () => setState(() {
+                          status = null;
+                          typeId = null;
+                        }),
+                        child: Text(context.t('ux.filtersClear')),
+                      ),
+                    ),
                   if (visible.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(context.t('empty')),
+                    EmptyState(
+                      context.t('empty'),
+                      icon: Icons.event_available_outlined,
+                      action: planningRouteAllowed(d.session, '/booking/new')
+                          ? TextButton(
+                              onPressed: () =>
+                                  Navigator.pushNamed(context, '/booking/new'),
+                              child: Text(context.t('newBooking')),
+                            )
+                          : null,
                     ),
-                  for (final lesson in visible)
-                    LessonCard(
-                      lesson,
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => LessonDetailPage(id: lesson.id),
-                          ),
-                        );
-                        if (mounted) setState(() => revision++);
-                      },
-                    ),
+                  for (final group in grouped.entries) ...[
+                    const SizedBox(height: 14),
+                    SectionHeader(group.key),
+                    for (final lesson in group.value)
+                      LessonCard(
+                        lesson,
+                        onTap: () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => LessonDetailPage(id: lesson.id),
+                            ),
+                          );
+                          if (mounted) setState(() => revision++);
+                        },
+                      ),
+                  ],
                 ],
               );
             },
