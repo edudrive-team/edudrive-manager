@@ -4,11 +4,15 @@ import static com.edudrive.users.application.service.AccountRules.*;
 
 import com.edudrive.security.ApiException;
 import com.edudrive.users.application.service.AccountAudit.Diff;
+import com.edudrive.users.domain.model.ContactChange;
+import com.edudrive.users.domain.model.ContactIdentifier.Type;
+import com.edudrive.users.domain.model.ContactState;
 import com.edudrive.users.domain.model.StudentProfile;
 import com.edudrive.users.domain.model.UserAccount;
-import com.edudrive.users.domain.port.AccountDirectory;
 import com.edudrive.users.domain.port.ConfirmedLessons;
 import com.edudrive.users.domain.port.ProfilePhotos;
+import com.edudrive.users.domain.port.Reauthentication;
+import com.edudrive.users.domain.port.Reauthentication.Proof;
 import com.edudrive.users.domain.port.StudentProfiles;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.util.Optional;
@@ -19,9 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Profil de l'utilisateur connecté (cahier §3.1.1). Chacun modifie son nom et son téléphone ;
- * l'élève choisit aussi la catégorie visée tant qu'aucune leçon n'a été confirmée. L'email passe
- * par le secrétariat.
+ * Profil de l'utilisateur connecté (cahier §3.1.1). Chacun modifie son nom, son email et son
+ * téléphone, les deux derniers après confirmation par code ; l'élève choisit aussi la catégorie visée
+ * tant qu'aucune leçon n'a été confirmée.
  */
 @Service
 public class ProfileService {
@@ -29,22 +33,27 @@ public class ProfileService {
       UserAccount account,
       Optional<StudentProfile> student,
       boolean hasPhoto,
-      boolean categoryLocked) {}
+      boolean categoryLocked,
+      ContactState contacts,
+      boolean hasPassword) {}
 
   /**
-   * phone null : inchangé ; vide : retiré (refusé si le compte n'a pas d'email). licenseCategory
-   * null : inchangée.
+   * email ou phone null : inchangé ; vide : retiré (refusé si c'est le seul contact confirmé).
+   * licenseCategory null : inchangée. proof : exigée seulement pour changer ou retirer un contact.
    */
   public record ProfileChange(
       long expectedVersion,
       String firstName,
       String lastName,
+      String email,
       String phone,
-      String licenseCategory) {}
+      String licenseCategory,
+      Proof proof) {}
 
   private final UserAccounts users;
   private final StudentProfiles profiles;
-  private final AccountDirectory directory;
+  private final ContactService contacts;
+  private final Reauthentication identity;
   private final ConfirmedLessons lessons;
   private final AccountAudit audit;
   private final ProfilePhotos photos;
@@ -53,14 +62,16 @@ public class ProfileService {
   public ProfileService(
       UserAccounts users,
       StudentProfiles profiles,
-      AccountDirectory directory,
+      ContactService contacts,
+      Reauthentication identity,
       ConfirmedLessons lessons,
       AccountAudit audit,
       ProfilePhotos photos,
       PlatformTransactionManager transactions) {
     this.users = users;
     this.profiles = profiles;
-    this.directory = directory;
+    this.contacts = contacts;
+    this.identity = identity;
     this.lessons = lessons;
     this.audit = audit;
     this.photos = photos;
@@ -75,33 +86,66 @@ public class ProfileService {
         account,
         student,
         photos.find(me).isPresent(),
-        student.isPresent() && lessons.existFor(me));
+        student.isPresent() && lessons.existFor(me),
+        contacts.state(me),
+        users.hasPassword(me));
   }
 
-  /** Nom, téléphone et catégorie changent ensemble ou pas du tout. */
+  /** Nom, contacts et catégorie changent ensemble ou pas du tout. */
   public MyProfile update(UUID me, ProfileChange c) {
+    // Hors transaction : BCrypt est lent, et un essai refusé doit rester compté.
+    boolean proven = proveIdentityIfNeeded(me, c);
     saving(
         transaction,
         () -> {
           var before = get(me);
           var account = before.account();
-          var contact =
-              contact(
-                  c.firstName(),
-                  c.lastName(),
-                  account.email(),
-                  c.phone() == null ? account.phone() : c.phone(),
-                  account);
-          if (!directory.updateContact(me, c.expectedVersion(), contact)) throw stale();
+          var wanted = wanted(account, c);
+          // Modifié entre-temps (demande annulée sur un autre appareil) : la preuve devient nécessaire.
+          if (!proven && contacts.changes(account, wanted)) throw stale();
+          var contact = contacts.apply(me, account, c.expectedVersion(), wanted);
           var diff =
               new Diff()
                   .field("firstName", account.firstName(), contact.firstName())
                   .field("lastName", account.lastName(), contact.lastName())
+                  .field("email", account.email(), contact.email())
                   .field("phone", account.phone(), contact.phone());
           if (c.licenseCategory() != null) changeCategory(me, before, c.licenseCategory(), diff);
           if (!diff.isEmpty()) audit.record(me, "PROFILE_UPDATED", me, diff);
           return null;
         });
+    return get(me);
+  }
+
+  private boolean proveIdentityIfNeeded(UUID me, ProfileChange c) {
+    var account = users.findById(me).orElseThrow(() -> notFound("Compte"));
+    if (!contacts.changes(account, wanted(account, c))) return false;
+    // Formulaire périmé : inutile de compter un essai pour une modification qui sera refusée.
+    if (account.version() != c.expectedVersion()) throw stale();
+    identity.require(account, c.proof());
+    return true;
+  }
+
+  private static ContactChange wanted(UserAccount account, ProfileChange c) {
+    return contact(
+        c.firstName(),
+        c.lastName(),
+        c.email() == null ? account.email() : c.email(),
+        c.phone() == null ? account.phone() : c.phone(),
+        account);
+  }
+
+  public void sendContactCode(UUID me, Type type) {
+    contacts.sendCode(me, me, type);
+  }
+
+  public MyProfile confirmContact(UUID me, Type type, String code) {
+    contacts.confirm(me, me, type, code);
+    return get(me);
+  }
+
+  public MyProfile cancelContactChange(UUID me, Type type) {
+    contacts.cancelChange(me, me, type);
     return get(me);
   }
 

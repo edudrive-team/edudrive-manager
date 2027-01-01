@@ -5,11 +5,12 @@ import '../../../../core/localization/app_strings.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/state/auth_form_controller.dart';
 import '../../../auth/presentation/widgets/auth_form.dart';
-import '../../../auth/presentation/widgets/password_rules.dart';
 import '../../domain/entities/accounts.dart';
 import '../widgets/account_fields.dart';
+import '../../../auth/presentation/widgets/m1_widgets.dart';
 
-/// Administrateur : compte d'un moniteur, d'un secrétaire ou d'un administrateur, actif aussitôt.
+/// Administrateur : compte d'un moniteur, d'un secrétaire ou d'un administrateur, activé par
+/// l'invitation qu'il reçoit.
 class StaffCreatePage extends StatefulWidget {
   const StaffCreatePage({super.key});
 
@@ -23,15 +24,14 @@ class _StaffCreatePageState extends State<StaffCreatePage> {
   final firstName = TextEditingController(),
       lastName = TextEditingController(),
       email = TextEditingController(),
-      phone = TextEditingController(),
-      password = TextEditingController();
+      phone = TextEditingController();
   UserRole role = UserRole.instructor;
   Set<String> categories = {};
 
   @override
   void dispose() {
     controller.dispose();
-    for (final c in [firstName, lastName, email, phone, password]) {
+    for (final c in [firstName, lastName, email, phone]) {
       c.dispose();
     }
     super.dispose();
@@ -47,7 +47,6 @@ class _StaffCreatePageState extends State<StaffCreatePage> {
           lastName: lastName.text.trim(),
           email: textOrNull(email),
           phone: textOrNull(phone),
-          initialPassword: password.text,
           categories: role == UserRole.instructor ? categories : const {},
         )));
     if (created == null || !mounted) return;
@@ -75,10 +74,10 @@ class _StaffCreatePageState extends State<StaffCreatePage> {
                   DropdownButtonFormField<UserRole>(
                     key: const Key('staff-role'),
                     initialValue: role,
-                    decoration: InputDecoration(labelText: context.t('m1.staff.role')),
+                    decoration: InputDecoration(label: FittedLabel(context.t('m1.staff.role'))),
                     items: [
                       for (final r in UserRole.values.where((r) => r.isStaff))
-                        DropdownMenuItem(value: r, child: Text(roleLabel(context, r))),
+                        DropdownMenuItem(value: r, child: FittedLabel(roleLabel(context, r))),
                     ],
                     onChanged: idle ? (r) => setState(() => role = r!) : null,
                   ),
@@ -97,14 +96,6 @@ class _StaffCreatePageState extends State<StaffCreatePage> {
                     ),
                     const SizedBox(height: 12),
                   ],
-                  PasswordField(
-                    controller: password,
-                    enabled: idle,
-                    label: context.t('m1.create.password'),
-                    isNew: true,
-                  ),
-                  const SizedBox(height: 6),
-                  PasswordRules(password: password),
                   AuthSubmit(controller: controller, label: context.t('m1.staff.create'), onPressed: submit),
                 ],
               ),

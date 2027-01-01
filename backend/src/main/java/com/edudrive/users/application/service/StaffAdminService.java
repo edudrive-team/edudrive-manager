@@ -2,8 +2,10 @@ package com.edudrive.users.application.service;
 
 import static com.edudrive.users.application.service.AccountRules.*;
 
+import com.edudrive.security.ApiException;
 import com.edudrive.users.application.service.AccountAudit.Diff;
 import com.edudrive.users.domain.model.*;
+import com.edudrive.users.domain.model.ContactIdentifier.Type;
 import com.edudrive.users.domain.port.AccountDirectory;
 import com.edudrive.users.domain.port.StudentProfiles;
 import com.edudrive.users.domain.port.UserAccounts;
@@ -23,14 +25,15 @@ public class StaffAdminService {
       String phone,
       String firstName,
       String lastName,
-      String initialPassword,
       Set<String> categories) {}
 
   private final UserAccounts users;
   private final StudentProfiles categories;
   private final AccountDirectory directory;
   private final StudentAccountService passwords;
+  private final ContactService contacts;
   private final AccountAudit audit;
+  private final AdminAccountGuard adminAccounts;
   private final TransactionTemplate transaction;
 
   public StaffAdminService(
@@ -38,22 +41,29 @@ public class StaffAdminService {
       StudentProfiles categories,
       AccountDirectory directory,
       StudentAccountService passwords,
+      ContactService contacts,
       AccountAudit audit,
+      AdminAccountGuard adminAccounts,
       PlatformTransactionManager transactions) {
     this.users = users;
     this.categories = categories;
     this.directory = directory;
     this.passwords = passwords;
+    this.contacts = contacts;
     this.audit = audit;
+    this.adminAccounts = adminAccounts;
     this.transaction = new TransactionTemplate(transactions);
   }
 
+  /** Compte PENDING, activé par le lien d'invitation comme celui d'un élève inscrit au guichet. */
   public StaffRecord create(UUID actor, NewStaff s) {
     if (s.role() == null || s.role() == UserRole.STUDENT)
       throw invalid("INVALID_ROLE", "Rôle attendu : INSTRUCTOR, SECRETARY ou ADMIN.");
+    adminAccounts.check(actor, s.role());
     var contact = contact(s.firstName(), s.lastName(), s.email(), s.phone());
     var taught = checkedCategories(s.role(), s.categories(), Set.of());
-    String hash = passwords.checkAndHash(s.initialPassword());
+    var invited = contacts.forInvitation(contact);
+    String hash = passwords.unknownPasswordHash();
     UUID id =
         saving(
             transaction,
@@ -61,13 +71,13 @@ public class StaffAdminService {
               var account =
                   new UserAccount(
                       UUID.randomUUID(),
-                      contact.email(),
-                      contact.phone(),
+                      invited.email(),
+                      invited.phone(),
                       hash,
                       contact.firstName(),
                       contact.lastName(),
                       s.role(),
-                      UserStatus.ACTIVE,
+                      UserStatus.PENDING,
                       LoginGuard.CLEAR,
                       0);
               users.create(account);
@@ -77,6 +87,7 @@ public class StaffAdminService {
                   "STAFF_CREATED",
                   account.id(),
                   new Diff().field("role", null, s.role()).field("categories", null, taught));
+              contacts.welcome(actor, account, contact);
               return account.id();
             });
     return get(id);
@@ -97,8 +108,15 @@ public class StaffAdminService {
         transaction,
         () -> {
           var before = get(id).account();
-          var contact = contact(firstName, lastName, email, phone, before);
-          if (!directory.updateContact(id, expectedVersion, contact)) throw stale();
+          adminAccounts.check(actor, before.role());
+          var wanted = contact(firstName, lastName, email, phone, before);
+          // Sinon un administrateur contournerait le mot de passe exigé par son propre profil.
+          if (actor.equals(id) && contacts.changes(before, wanted))
+            throw new ApiException(
+                ApiException.Kind.CONFLICT,
+                "OWN_CONTACT_IN_PROFILE",
+                "Modifier son propre email ou téléphone depuis son profil.");
+          var contact = contacts.apply(actor, before, expectedVersion, wanted);
           var diff =
               new Diff()
                   .field("firstName", before.firstName(), contact.firstName())
@@ -109,6 +127,33 @@ public class StaffAdminService {
           return null;
         });
     return get(id);
+  }
+
+  public StaffRecord resendInvitation(UUID actor, UUID id) {
+    checkManaged(actor, id);
+    contacts.resendInvitation(actor, id);
+    return get(id);
+  }
+
+  public void sendContactCode(UUID actor, UUID id, Type type) {
+    checkManaged(actor, id);
+    contacts.sendCode(actor, id, type);
+  }
+
+  public StaffRecord confirmContact(UUID actor, UUID id, Type type, String code) {
+    checkManaged(actor, id);
+    contacts.confirm(actor, id, type, code);
+    return get(id);
+  }
+
+  public StaffRecord cancelContactChange(UUID actor, UUID id, Type type) {
+    checkManaged(actor, id);
+    contacts.cancelChange(actor, id, type);
+    return get(id);
+  }
+
+  private void checkManaged(UUID actor, UUID id) {
+    adminAccounts.check(actor, get(id).account().role());
   }
 
   /** Catégories enseignées, qui conditionnent les leçons et le rôle de référent. */

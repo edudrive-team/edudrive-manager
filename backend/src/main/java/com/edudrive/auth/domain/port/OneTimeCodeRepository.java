@@ -12,6 +12,9 @@ public interface OneTimeCodeRepository {
   /** Dernier code ni utilisé ni remplacé, éventuellement expiré. */
   Optional<OneTimeCode> findCurrent(UUID userId, CodePurpose purpose);
 
+  /** Titulaire d'un lien, même utilisé ou expiré : l'appelant vérifie ensuite sous verrou. */
+  Optional<UUID> findUserByLink(String linkHash);
+
   long countExpiringAfter(UUID userId, CodePurpose purpose, Instant instant);
 
   void addFailedAttempt(UUID id);

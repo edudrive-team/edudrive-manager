@@ -1,10 +1,8 @@
 package com.edudrive.auth.infrastructure.delivery;
 
 import com.edudrive.administration.domain.model.SchoolSettings;
-import com.edudrive.auth.domain.model.CodePurpose;
 import com.edudrive.auth.domain.port.CodeSender.CodeMessage;
 import com.edudrive.auth.domain.port.OffHoursAlert.Login;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -51,11 +49,20 @@ class MailTemplates {
     values.put("firstName", m.firstName());
     values.put("code", m.code());
     values.put("validity", validity(Duration.between(now, m.expiresAt())));
-    if (m.purpose() == CodePurpose.ACTIVATION) {
-      values.put("link", activationLink(m));
-      return render("activation", "Activez votre compte", school, values);
-    }
-    return render("password-reset", "Réinitialisation de votre mot de passe", school, values);
+    if (m.linkToken() != null) values.put("link", publicUrl + m.linkPath());
+    return switch (m.purpose()) {
+      case ACTIVATION -> render("activation", "Activez votre compte", school, values);
+      case INVITATION -> render("invitation", "Votre compte EduDrive vous attend", school, values);
+      case PASSWORD_RESET ->
+          render("password-reset", "Réinitialisation de votre mot de passe", school, values);
+      case EMAIL_CHANGE, PHONE_CHANGE ->
+          render("contact-change", "Confirmez votre nouvel email", school, values);
+    };
+  }
+
+  Mail emailChanged(String firstName, SchoolSettings school) {
+    return render(
+        "email-changed", "Votre email a été modifié", school, Map.of("firstName", firstName));
   }
 
   Mail offHours(Login login, SchoolSettings school) {
@@ -73,21 +80,12 @@ class MailTemplates {
             "when", WHEN.format(login.at())));
   }
 
-  /**
-   * Le code est dans le fragment (#) : le navigateur ne l'envoie pas au serveur, il n'apparaît donc
-   * ni dans ses journaux ni dans l'en-tête Referer. Le mot de passe reste demandé sur la page.
-   */
-  private String activationLink(CodeMessage m) {
-    return publicUrl
-        + "/activation.html#identifier="
-        + URLEncoder.encode(m.destination(), StandardCharsets.UTF_8)
-        + "&code="
-        + m.code();
-  }
-
   private static String validity(Duration left) {
     long minutes = Math.max(1, Math.round(left.toSeconds() / 60.0));
-    return minutes == 1 ? "1 minute" : minutes + " minutes";
+    if (minutes == 1) return "1 minute";
+    if (minutes < 120) return minutes + " minutes";
+    long hours = Math.round(minutes / 60.0);
+    return hours < 48 ? hours + " heures" : Math.round(hours / 24.0) + " jours";
   }
 
   private Mail render(String template, String subject, SchoolSettings school, Map<String, Object> values) {

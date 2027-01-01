@@ -10,6 +10,7 @@ import '../state/paged_controller.dart';
 import '../widgets/account_fields.dart';
 import '../widgets/paged_list.dart';
 import '../widgets/student_labels.dart';
+import '../../../auth/presentation/widgets/m1_widgets.dart';
 
 /// Administrateur : moniteurs, secrétaires et administrateurs (§3.4.2).
 class StaffListPage extends StatefulWidget {
@@ -63,8 +64,8 @@ class _StaffListPageState extends State<StaffListPage> {
               onChanged: _typed,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                labelText: context.t('m1.staff.search'),
-                hintText: context.t('m1.list.searchHint'),
+                label: FittedLabel(context.t('m1.staff.search')),
+                hint: FittedLabel(context.t('m1.list.searchHint')),
                 border: const OutlineInputBorder(),
               ),
             ),

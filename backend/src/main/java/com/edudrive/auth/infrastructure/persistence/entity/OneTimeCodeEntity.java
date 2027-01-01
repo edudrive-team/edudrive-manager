@@ -20,6 +20,9 @@ public class OneTimeCodeEntity {
   @Column(name = "code_hash", nullable = false, length = 128)
   private String codeHash;
 
+  @Column(name = "link_hash", length = 64)
+  private String linkHash;
+
   @Column(name = "expires_at", nullable = false)
   private Instant expiresAt;
 
@@ -32,11 +35,18 @@ public class OneTimeCodeEntity {
   protected OneTimeCodeEntity() {}
 
   public OneTimeCodeEntity(
-      UUID id, UUID userId, CodePurpose purpose, String codeHash, Instant expiresAt, int attempts) {
+      UUID id,
+      UUID userId,
+      CodePurpose purpose,
+      String codeHash,
+      String linkHash,
+      Instant expiresAt,
+      int attempts) {
     this.id = id;
     this.userId = userId;
     this.purpose = purpose;
     this.codeHash = codeHash;
+    this.linkHash = linkHash;
     this.expiresAt = expiresAt;
     this.attempts = attempts;
   }
@@ -55,6 +65,10 @@ public class OneTimeCodeEntity {
 
   public String getCodeHash() {
     return codeHash;
+  }
+
+  public String getLinkHash() {
+    return linkHash;
   }
 
   public Instant getExpiresAt() {

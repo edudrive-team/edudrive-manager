@@ -15,6 +15,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties("edudrive.security.code")
 public record CodeProperties(
     @DefaultValue("15m") @NotNull Duration ttl,
+    @DefaultValue("7d") @NotNull Duration invitationTtl,
     @DefaultValue("5") @Min(1) int maxAttempts,
     @DefaultValue("60s") @NotNull Duration resendDelay,
     @DefaultValue("10") @Min(1) int maxPerDay) {}

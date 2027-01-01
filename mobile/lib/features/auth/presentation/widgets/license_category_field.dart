@@ -45,11 +45,11 @@ class LicenseCategoryField extends StatelessWidget {
           decoration: decoration,
           validator: requiredField(context),
           items: [
-            for (final c in offered) DropdownMenuItem(value: c.code, child: Text(categoryLabel(context, c))),
+            for (final c in offered) DropdownMenuItem(value: c.code, child: FittedLabel(categoryLabel(context, c))),
             if (value != null && !offered.any((c) => c.code == value))
               DropdownMenuItem(
                 value: value,
-                child: Text(categoryLabel(context, LicenseCategory(code: value!, label: ''))),
+                child: FittedLabel(categoryLabel(context, LicenseCategory(code: value!, label: ''))),
               ),
           ],
           onChanged: onChanged,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../domain/entities/person_rules.dart';
+import 'm1_widgets.dart';
 
 /// Champs et validateurs partagés par tous les formulaires qui décrivent une personne :
 /// inscription, connexion, guichet, personnel, profil et contact de l'école.
@@ -58,7 +59,7 @@ class NameField extends StatelessWidget {
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
         autofillHints: [?autofillHint],
-        decoration: InputDecoration(labelText: label, errorText: errorText, errorMaxLines: 3),
+        decoration: InputDecoration(label: FittedLabel(label), errorText: errorText, errorMaxLines: 3),
         validator: nameValidator(context),
       );
 }
@@ -91,8 +92,8 @@ class EmailField extends StatelessWidget {
         enableSuggestions: false,
         autofillHints: autofillHints,
         decoration: InputDecoration(
-          labelText: context.t('m1.create.email'),
-          hintText: 'prenom.nom@gmail.com',
+          label: FittedLabel(context.t('m1.create.email')),
+          hint: const FittedLabel('prenom.nom@gmail.com'),
           errorText: errorText,
           errorMaxLines: 3,
         ),
@@ -127,8 +128,8 @@ class PhoneField extends StatelessWidget {
         textInputAction: TextInputAction.next,
         autofillHints: autofillHints,
         decoration: InputDecoration(
-          labelText: context.t('m1.create.phone'),
-          hintText: '06 12 34 56 78',
+          label: FittedLabel(context.t('m1.create.phone')),
+          hint: const FittedLabel('06 12 34 56 78'),
           errorText: errorText,
           errorMaxLines: 3,
         ),

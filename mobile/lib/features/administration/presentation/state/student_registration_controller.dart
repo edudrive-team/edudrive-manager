@@ -5,7 +5,7 @@ import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/accounts.dart';
 import '../../domain/usecases/administration_usecases.dart';
 
-/// Inscription d'un élève au guichet, via [RegisterStudentAtDesk] (compte actif tout de suite).
+/// Inscription d'un élève au guichet, via [RegisterStudentAtDesk].
 class StudentRegistrationController extends ChangeNotifier {
   StudentRegistrationController(this._register);
 
@@ -17,7 +17,7 @@ class StudentRegistrationController extends ChangeNotifier {
   /// (préfixe `m1.`, voir [isTranslationKey]) ou message rédigé par le serveur.
   String? error;
 
-  /// Erreurs par champ, avec les noms de l'API (`email`, `phone`, `initialPassword`...) ;
+  /// Erreurs par champ, avec les noms de l'API (`email`, `phone`, `licenseCategory`...) ;
   /// mêmes valeurs que [error].
   Map<String, String> fieldErrors = const {};
 
@@ -42,7 +42,6 @@ class StudentRegistrationController extends ChangeNotifier {
       busy = false;
       fieldErrors = switch (e.code) {
         'CONTACT_REQUIRED' => const {'email': 'm1.error.contactRequired', 'phone': 'm1.error.contactRequired'},
-        'WEAK_PASSWORD' => const {'initialPassword': 'm1.error.weakPassword'},
         // Règle connue : message traduit sous le champ ; sinon celui du serveur.
         _ => {for (final f in e.fields.entries) f.key: failureKey(e) ?? f.value},
       };

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/config/m1_dependencies.dart';
+import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/accounts.dart';
@@ -64,26 +65,27 @@ class _StudentListPageState extends State<StudentListPage> {
               onSubmitted: _submitted,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search),
-                labelText: context.t('m1.list.search'),
-                hintText: context.t('m1.list.searchHint'),
+                label: FittedLabel(context.t('m1.list.search')),
+                hint: FittedLabel(context.t('m1.list.searchHint')),
                 border: const OutlineInputBorder(),
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: FilledButton.tonalIcon(
-                onPressed: () async {
-                  await Navigator.pushNamed(context, '/admin/students/new');
-                  c.search();
-                },
-                icon: const Icon(Icons.person_add_alt_1),
-                label: Text(context.t('m1.list.register')),
+          if (M1Scope.of(context).can(AdminPermission.studentManage))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.tonalIcon(
+                  onPressed: () async {
+                    await Navigator.pushNamed(context, '/admin/students/new');
+                    c.search();
+                  },
+                  icon: const Icon(Icons.person_add_alt_1),
+                  label: Text(context.t('m1.list.register')),
+                ),
               ),
             ),
-          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),

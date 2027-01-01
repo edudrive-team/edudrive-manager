@@ -6,6 +6,7 @@ import com.edudrive.security.ApiException;
 import com.edudrive.users.application.service.AccountAudit.Diff;
 import com.edudrive.users.application.service.StudentAccountService.NewStudent;
 import com.edudrive.users.domain.model.*;
+import com.edudrive.users.domain.model.ContactIdentifier.Type;
 import com.edudrive.users.domain.port.AccountDirectory;
 import com.edudrive.users.domain.port.AccountDirectory.StudentSearch;
 import com.edudrive.users.domain.port.StudentProfiles;
@@ -24,7 +25,6 @@ public class StudentAdminService {
       String firstName,
       String lastName,
       String licenseCategory,
-      String initialPassword,
       UUID referentInstructorId) {}
 
   public record StudentChange(
@@ -40,6 +40,7 @@ public class StudentAdminService {
   private final StudentProfiles profiles;
   private final AccountDirectory directory;
   private final StudentAccountService students;
+  private final ContactService contacts;
   private final AccountAudit audit;
   private final TransactionTemplate transaction;
 
@@ -48,24 +49,27 @@ public class StudentAdminService {
       StudentProfiles profiles,
       AccountDirectory directory,
       StudentAccountService students,
+      ContactService contacts,
       AccountAudit audit,
       PlatformTransactionManager transactions) {
     this.users = users;
     this.profiles = profiles;
     this.directory = directory;
     this.students = students;
+    this.contacts = contacts;
     this.audit = audit;
     this.transaction = new TransactionTemplate(transactions);
   }
 
   /**
-   * Le secrétariat a vérifié l'identité au guichet : compte ACTIVE tout de suite. Le mot de passe
-   * initial est remis à l'élève, qui pourra le changer depuis son profil.
+   * Compte PENDING : l'élève reçoit un lien pour choisir son mot de passe, ce qui confirme son contact
+   * et active le compte. Le secrétariat ne connaît jamais ce mot de passe.
    */
   public StudentRecord create(UUID actor, DeskStudent d) {
     var contact = contact(d.firstName(), d.lastName(), d.email(), d.phone());
     students.requireCategory(d.licenseCategory());
-    String hash = students.checkAndHash(d.initialPassword());
+    var invited = contacts.forInvitation(contact);
+    String hash = students.unknownPasswordHash();
     UUID id =
         saving(
             transaction,
@@ -73,13 +77,13 @@ public class StudentAdminService {
               var account =
                   students.create(
                       new NewStudent(
-                          contact.email(),
-                          contact.phone(),
+                          invited.email(),
+                          invited.phone(),
                           hash,
                           contact.firstName(),
                           contact.lastName(),
                           d.licenseCategory()),
-                      UserStatus.ACTIVE);
+                      UserStatus.PENDING);
               if (d.referentInstructorId() != null)
                 assignReferent(account.id(), d.licenseCategory(), d.referentInstructorId());
               audit.record(
@@ -89,6 +93,7 @@ public class StudentAdminService {
                   new Diff()
                       .field("licenseCategory", null, d.licenseCategory())
                       .field("referentInstructorId", null, d.referentInstructorId()));
+              contacts.welcome(actor, account, contact);
               return account.id();
             });
     return get(id);
@@ -104,7 +109,8 @@ public class StudentAdminService {
             .findById(id)
             .filter(u -> u.role() == UserRole.STUDENT)
             .orElseThrow(() -> notFound("Élève"));
-    return new StudentRecord(account, profiles.find(id).orElseThrow(() -> notFound("Dossier")));
+    return new StudentRecord(
+        account, profiles.find(id).orElseThrow(() -> notFound("Dossier")), contacts.state(id));
   }
 
   public StudentRecord update(UUID actor, UUID id, StudentChange c) {
@@ -112,12 +118,12 @@ public class StudentAdminService {
         transaction,
         () -> {
           var before = get(id);
-          var contact =
+          var wanted =
               contact(c.firstName(), c.lastName(), c.email(), c.phone(), before.account());
           // Une catégorie que l'école ne propose plus reste acquise aux élèves déjà inscrits.
           if (!c.licenseCategory().equals(before.profile().licenseCategory()))
             students.requireCategory(c.licenseCategory());
-          if (!directory.updateContact(id, c.expectedVersion(), contact)) throw stale();
+          var contact = contacts.apply(actor, before.account(), c.expectedVersion(), wanted);
           profiles.update(id, c.licenseCategory(), c.studentStatus());
           var diff =
               new Diff()
@@ -131,6 +137,30 @@ public class StudentAdminService {
           if (!diff.isEmpty()) audit.record(actor, "STUDENT_UPDATED", id, diff);
           return null;
         });
+    return get(id);
+  }
+
+  public StudentRecord resendInvitation(UUID actor, UUID id) {
+    get(id); // 404 si ce n'est pas un élève
+    contacts.resendInvitation(actor, id);
+    return get(id);
+  }
+
+  /** Nouveau code au contact en attente : l'élève le donne au secrétariat, ou le saisit lui-même. */
+  public void sendContactCode(UUID actor, UUID id, Type type) {
+    get(id);
+    contacts.sendCode(actor, id, type);
+  }
+
+  public StudentRecord confirmContact(UUID actor, UUID id, Type type, String code) {
+    get(id);
+    contacts.confirm(actor, id, type, code);
+    return get(id);
+  }
+
+  public StudentRecord cancelContactChange(UUID actor, UUID id, Type type) {
+    get(id);
+    contacts.cancelChange(actor, id, type);
     return get(id);
   }
 

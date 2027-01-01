@@ -5,6 +5,9 @@ label { display: block; margin-bottom: 16px; font-weight: bold; }
 input { box-sizing: border-box; width: 100%; margin-top: 4px; padding: 12px; font: inherit; border: 1px solid #9aa8b8; border-radius: 8px; }
 .hint { margin: -12px 0 20px; font-size: 14px; color: #5b6b7f; }
 button { width: 100%; padding: 14px; font: inherit; font-weight: bold; color: #fff; background: #163b69; border: 0; border-radius: 8px; cursor: pointer; }
+button.secondary { color: #163b69; background: #fff; border: 1px solid #163b69; }
+.hint.other { margin: 32px 0 12px; padding-top: 24px; border-top: 1px solid #e2e7ef; }
+.error:empty { display: none; }
 button:disabled { opacity: .6; }
 input:focus-visible, button:focus-visible { outline: 3px solid #6ea0dc; outline-offset: 2px; }
 .error { color: #b3261e; }

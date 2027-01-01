@@ -1,12 +1,15 @@
 package com.edudrive.security;
 
 import jakarta.servlet.DispatcherType;
+import com.edudrive.users.domain.model.Permission;
 import com.edudrive.users.domain.model.UserRole;
+import com.edudrive.users.domain.port.RolePermissions;
 import com.edudrive.users.domain.port.UserAccounts;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,6 +19,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderNotFoundException;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -36,7 +41,11 @@ public class SecurityConfig {
 
   @Bean
   SecurityFilterChain apiSecurity(
-      HttpSecurity http, JwtService jwt, UserAccounts users, ObjectMapper json)
+      HttpSecurity http,
+      JwtService jwt,
+      UserAccounts users,
+      RolePermissions permissions,
+      ObjectMapper json)
       throws Exception {
     return http
         // Pas de cookie de session, donc pas de surface CSRF.
@@ -49,7 +58,8 @@ public class SecurityConfig {
         // JwtAuthenticationFilter expose lui-même l'utilisateur authentifié.
         .servletApi(AbstractHttpConfigurer::disable)
         .addFilterBefore(
-            new JwtAuthenticationFilter(jwt, users), UsernamePasswordAuthenticationFilter.class)
+            new JwtAuthenticationFilter(jwt, users, permissions),
+            UsernamePasswordAuthenticationFilter.class)
         .authorizeHttpRequests(
             a ->
                 // Suite d'une réponse en flux (export ZIP) : les droits ont été vérifiés sur la
@@ -58,23 +68,52 @@ public class SecurityConfig {
                     .permitAll()
                     .requestMatchers("/api/v1/auth/**")
                     .permitAll()
-                    // Le personnel se consulte à deux (choix du référent), l'administrateur seul le
-                    // modifie, ainsi que le statut des comptes.
-                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/staff/**")
-                    .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
-                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/package-offers/**")
-                    .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
-                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/settings")
-                    .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
-                    .requestMatchers(
-                        "/api/v1/admin/settings",
-                        "/api/v1/admin/staff/**",
-                        "/api/v1/admin/accounts/**",
-                        "/api/v1/admin/audit-logs/**",
-                        "/api/v1/admin/erasure-requests/**",
-                        "/api/v1/admin/license-categories/**",
-                        "/api/v1/admin/package-offers/**")
+                    // Distribuer les droits reste lié au rôle : aucun droit accordé ne permet d'en
+                    // accorder d'autres.
+                    .requestMatchers("/api/v1/admin/roles/**")
                     .hasRole(UserRole.ADMIN.name())
+                    // Ne vise que des comptes administrateur.
+                    .requestMatchers("/api/v1/admin/accounts/*/totp/**")
+                    .access(
+                        AuthorizationManagers.allOf(
+                            AuthorityAuthorizationManager.hasRole(UserRole.ADMIN.name()),
+                            AuthorityAuthorizationManager.hasAuthority(
+                                Permission.ACCOUNT_MANAGE.name())))
+                    // Droits par rôle (role_permissions) ; modifier permet aussi de lire.
+                    .requestMatchers("/api/v1/admin/accounts/**")
+                    .hasAuthority(Permission.ACCOUNT_MANAGE.name())
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/staff/**")
+                    .hasAnyAuthority(any(Permission.STAFF_READ, Permission.STAFF_MANAGE))
+                    .requestMatchers("/api/v1/admin/staff/**")
+                    .hasAuthority(Permission.STAFF_MANAGE.name())
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/package-offers/**")
+                    .hasAnyAuthority(
+                        any(
+                            Permission.PACKAGE_READ,
+                            Permission.PACKAGE_ADJUST,
+                            Permission.OFFER_MANAGE))
+                    .requestMatchers("/api/v1/admin/package-offers/**")
+                    .hasAuthority(Permission.OFFER_MANAGE.name())
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/settings")
+                    .hasAnyAuthority(any(Permission.SETTINGS_READ, Permission.SETTINGS_EDIT))
+                    .requestMatchers(
+                        "/api/v1/admin/settings", "/api/v1/admin/license-categories/**")
+                    .hasAuthority(Permission.SETTINGS_EDIT.name())
+                    .requestMatchers("/api/v1/admin/audit-logs/**")
+                    .hasAuthority(Permission.AUDIT_READ.name())
+                    .requestMatchers("/api/v1/admin/erasure-requests/**")
+                    .hasAuthority(Permission.ERASURE_MANAGE.name())
+                    .requestMatchers(
+                        HttpMethod.GET,
+                        "/api/v1/admin/packages",
+                        "/api/v1/admin/students/*/packages/**")
+                    .hasAnyAuthority(any(Permission.PACKAGE_READ, Permission.PACKAGE_ADJUST))
+                    .requestMatchers("/api/v1/admin/students/*/packages/**")
+                    .hasAuthority(Permission.PACKAGE_ADJUST.name())
+                    .requestMatchers(HttpMethod.GET, "/api/v1/admin/students/**")
+                    .hasAnyAuthority(any(Permission.STUDENT_READ, Permission.STUDENT_MANAGE))
+                    .requestMatchers("/api/v1/admin/students/**")
+                    .hasAuthority(Permission.STUDENT_MANAGE.name())
                     .requestMatchers("/api/v1/admin/**")
                     .hasAnyRole(UserRole.ADMIN.name(), UserRole.SECRETARY.name())
                     .requestMatchers("/api/v1/me/**", "/api/v1/users/**")
@@ -129,6 +168,10 @@ public class SecurityConfig {
     return authentication -> {
       throw new ProviderNotFoundException("Utiliser /api/v1/auth.");
     };
+  }
+
+  private static String[] any(Permission... permissions) {
+    return Arrays.stream(permissions).map(Permission::name).toArray(String[]::new);
   }
 
   private static void write(

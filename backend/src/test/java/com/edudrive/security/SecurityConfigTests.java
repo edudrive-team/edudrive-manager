@@ -11,6 +11,7 @@ import com.edudrive.users.domain.model.LoginGuard;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.model.UserRole;
 import com.edudrive.users.domain.model.UserStatus;
+import com.edudrive.users.domain.port.RolePermissions;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.util.Optional;
 import java.security.Principal;
@@ -61,6 +62,7 @@ class SecurityConfigTests {
 
   /** Le filtre relit le compte : ici sans base, la réponse est simulée. */
   @MockitoBean UserAccounts users;
+  @MockitoBean RolePermissions permissions;
 
   private final UUID id = UUID.randomUUID();
 

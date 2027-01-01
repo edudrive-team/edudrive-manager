@@ -1,11 +1,13 @@
 package com.edudrive.auth.web.dto;
 
 import com.edudrive.auth.application.service.AuthService.Session;
+import com.edudrive.users.domain.model.Permission;
 import com.edudrive.users.domain.model.UserRole;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.util.Set;
 import java.util.UUID;
 
 public final class AuthDtos {
@@ -42,7 +44,9 @@ public final class AuthDtos {
 
   public record RefreshInput(@NotBlank @Size(max = 200) String refreshToken) {}
 
-  public record UserView(UUID id, String firstName, String lastName, UserRole role) {}
+  /** permissions : droits d'administration du rôle, pour n'afficher que les écrans utiles. */
+  public record UserView(
+      UUID id, String firstName, String lastName, UserRole role, Set<Permission> permissions) {}
 
   public record SessionView(
       String tokenType, String accessToken, long expiresIn, String refreshToken, UserView user) {
@@ -53,7 +57,7 @@ public final class AuthDtos {
           s.accessToken(),
           s.expiresInSeconds(),
           s.refreshToken(),
-          new UserView(u.id(), u.firstName(), u.lastName(), u.role()));
+          new UserView(u.id(), u.firstName(), u.lastName(), u.role(), s.permissions()));
     }
   }
 

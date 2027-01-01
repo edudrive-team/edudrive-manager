@@ -1,0 +1,12 @@
+Bonjour [(${firstName})],
+
+L'email de votre compte EduDrive a été modifié. Cette adresse ne permet plus de vous connecter
+et ne recevra plus de messages.
+
+Ce n'était pas vous ? Contactez tout de suite l'auto-école.
+
+--
+[(${school})]
+[# th:if="${schoolAddress}"][(${schoolAddress})]
+[/][# th:if="${schoolPhone}"]Tél. [(${schoolPhone})]
+[/]Message automatique, merci de ne pas y répondre.

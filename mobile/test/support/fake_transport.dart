@@ -26,10 +26,10 @@ ApiResponse jsonResponse(int status, Object? body, {Map<String, String> headers 
 ApiResponse apiError(int status, String code, [String message = 'refus']) =>
     jsonResponse(status, {'code': code, 'message': message, 'fields': <String, String>{}});
 
-Map<String, dynamic> sessionJson(String access, String refresh, {String role = 'STUDENT'}) => {
+Map<String, dynamic> sessionJson(String access, String refresh, {String role = 'STUDENT', List<String>? permissions}) => {
       'tokenType': 'Bearer',
       'accessToken': access,
       'expiresIn': 900,
       'refreshToken': refresh,
-      'user': {'id': 'u-1', 'firstName': 'Salma', 'lastName': 'Berrada', 'role': role},
+      'user': {'id': 'u-1', 'firstName': 'Salma', 'lastName': 'Berrada', 'role': role, 'permissions': ?permissions},
     };

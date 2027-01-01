@@ -1,6 +1,7 @@
 package com.edudrive.auth.application.service;
 
 import com.edudrive.auth.application.service.AuthService.Session;
+import com.edudrive.auth.application.service.LoginAttemptService.Confirmation;
 import com.edudrive.auth.domain.model.MfaChallenge;
 import com.edudrive.auth.domain.model.MfaChallenge.Purpose;
 import com.edudrive.auth.domain.port.MfaChallenges;
@@ -11,7 +12,9 @@ import com.edudrive.users.domain.model.UserRole;
 import com.edudrive.users.domain.model.UserStatus;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.stereotype.Service;
 
 /**
@@ -62,10 +65,13 @@ public class MfaService {
     UserAccount admin = admin(challenge);
     String given = code == null ? "" : code.strip();
     boolean totpCode = given.matches("\\d{6}");
-    boolean ok = totpCode ? totp.verify(admin.id(), given) : totp.useRecoveryCode(admin.id(), given);
-    if (!ok) {
-      attempts.secondFactorFailed(admin.id());
-      throw new ApiException(ApiException.Kind.UNAUTHENTICATED, "INVALID_TOTP_CODE", "Code incorrect.");
+    switch (attempts.attempt(
+        admin.id(),
+        () -> totpCode ? totp.verify(admin.id(), given) : totp.useRecoveryCode(admin.id(), given))) {
+      case ACCEPTED -> {}
+      case REFUSED ->
+          throw new ApiException(ApiException.Kind.UNAUTHENTICATED, "INVALID_TOTP_CODE", "Code incorrect.");
+      case LOCKED -> throw locked();
     }
     consume(challenge);
     audit.mfaVerified(admin.id(), totpCode ? "TOTP" : "RECOVERY_CODE");
@@ -83,20 +89,29 @@ public class MfaService {
   public EnrolledSession confirmEnrollment(String token, String code) {
     var challenge = challenge(token, Purpose.ENROLL);
     UserAccount admin = admin(challenge);
-    List<String> recovery;
-    try {
-      recovery = totp.confirmEnrollment(admin.id(), code);
-    } catch (ApiException e) {
-      if ("INVALID_TOTP_CODE".equals(e.getCode())) attempts.secondFactorFailed(admin.id());
-      throw e;
-    }
+    var recovery = new ArrayList<String>();
+    var refusal = new AtomicReference<ApiException>();
+    var outcome =
+        attempts.attempt(
+            admin.id(),
+            () -> {
+              try {
+                return recovery.addAll(totp.confirmEnrollment(admin.id(), code));
+              } catch (ApiException e) {
+                if (!"INVALID_TOTP_CODE".equals(e.getCode())) throw e;
+                refusal.set(e); // l'essai doit être enregistré avant de refuser
+                return false;
+              }
+            });
+    if (outcome == Confirmation.LOCKED) throw locked();
+    if (outcome == Confirmation.REFUSED) throw refusal.get();
     consume(challenge);
     audit.mfaVerified(admin.id(), "TOTP");
     return new EnrolledSession(finish(admin), recovery);
   }
 
   private Session finish(UserAccount admin) {
-    attempts.secondFactorSucceeded(admin.id());
+    attempts.succeeded(admin.id());
     var session = auth.open(admin);
     offHours.loggedIn(admin); // une fois par connexion, quand la session est vraiment ouverte
     return session;
@@ -117,9 +132,13 @@ public class MfaService {
             .filter(u -> u.status() == UserStatus.ACTIVE && u.role() == UserRole.ADMIN)
             .orElseThrow(MfaService::invalidChallenge);
     if (attempts.locked(user))
-      throw new ApiException(
-          ApiException.Kind.UNAUTHENTICATED, "TEMPORARILY_LOCKED", "Trop d'échecs : réessayez plus tard.");
+      throw locked();
     return user;
+  }
+
+  private static ApiException locked() {
+    return new ApiException(
+        ApiException.Kind.UNAUTHENTICATED, "TEMPORARILY_LOCKED", "Trop d'échecs : réessayez plus tard.");
   }
 
   /** Usage unique : deux requêtes simultanées avec le même jeton n'ouvrent qu'une session. */

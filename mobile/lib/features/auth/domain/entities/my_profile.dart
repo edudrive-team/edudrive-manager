@@ -1,3 +1,4 @@
+import 'contacts.dart';
 import 'user_role.dart';
 
 /// Profil de l'utilisateur connecté (`GET /api/v1/me`).
@@ -12,6 +13,8 @@ class MyProfile {
     required this.version,
     required this.student,
     required this.photoPath,
+    this.pending = PendingContacts.none,
+    this.hasPassword = true,
   });
 
   final String id;
@@ -29,6 +32,12 @@ class MyProfile {
 
   /// Chemin API de la photo (téléchargement authentifié), ou null.
   final String? photoPath;
+
+  /// Email ou téléphone à confirmer.
+  final PendingContacts pending;
+
+  /// Faux pour un compte ouvert avec Google dont le titulaire n'a pas choisi de mot de passe.
+  final bool hasPassword;
 }
 
 class StudentInfo {

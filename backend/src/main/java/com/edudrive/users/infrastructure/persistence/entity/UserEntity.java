@@ -39,6 +39,14 @@ public class UserEntity {
   @Column(name = "locked_until")
   private Instant lockedUntil;
 
+  /** Aucun contact confirmé : le compte ne peut pas être activé à la main. */
+  @Column(nullable = false)
+  private boolean unverified;
+
+  /** Faux : compte ouvert avec Google, sans mot de passe choisi par son titulaire. */
+  @Column(name = "has_password", nullable = false)
+  private boolean hasPassword = true;
+
   /** Laissée à la base à la création (DEFAULT now()), mise à jour à chaque modification. */
   @Column(name = "updated_at", insertable = false)
   private Instant updatedAt;
@@ -65,6 +73,7 @@ public class UserEntity {
     this.lastName = lastName;
     this.role = role;
     this.status = status;
+    this.unverified = status == UserStatus.PENDING;
   }
 
   public UUID getId() {

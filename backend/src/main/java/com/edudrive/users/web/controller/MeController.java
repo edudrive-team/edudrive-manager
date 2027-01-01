@@ -6,10 +6,13 @@ import com.edudrive.security.AuthenticatedUser;
 import com.edudrive.users.application.service.ProfileService;
 import com.edudrive.users.application.service.ProfileService.MyProfile;
 import com.edudrive.users.application.service.ProfileService.ProfileChange;
+import com.edudrive.users.domain.model.ContactIdentifier;
+import com.edudrive.users.domain.port.Reauthentication.Proof;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
@@ -33,8 +36,12 @@ public class MeController {
   @PutMapping
   @Operation(
       summary =
-          "Modifier mon nom, mon téléphone et, avant toute leçon confirmée, ma catégorie visée ;"
-              + " email via le secrétariat")
+          "Modifier mon nom, mes contacts et, avant toute leçon confirmée, ma catégorie visée",
+      description =
+          "Un nouvel email ou téléphone reste en attente (pendingEmail, pendingPhone) jusqu'à la saisie"
+              + " du code qui lui est envoyé ; l'ancien sert d'ici là. Changer ou retirer un contact exige"
+              + " currentPassword (mêmes essais que la connexion) ou, si hasPassword est faux, googleIdToken"
+              + " issu d'une connexion Google de moins de 5 minutes.")
   public MeView update(
       @AuthenticationPrincipal AuthenticatedUser me, @Valid @RequestBody UpdateMeInput in) {
     return view(
@@ -44,8 +51,34 @@ public class MeController {
                 in.expectedVersion(),
                 in.firstName(),
                 in.lastName(),
+                in.email(),
                 in.phone(),
-                in.licenseCategory())));
+                in.licenseCategory(),
+                new Proof(in.currentPassword(), in.googleIdToken()))));
+  }
+
+  @PostMapping("/contacts/{type}/code")
+  @ResponseStatus(HttpStatus.ACCEPTED)
+  @Operation(summary = "Recevoir un nouveau code sur mon contact en attente (un par minute)")
+  public void contactCode(
+      @AuthenticationPrincipal AuthenticatedUser me, @PathVariable ContactIdentifier.Type type) {
+    profiles.sendContactCode(me.id(), type);
+  }
+
+  @PostMapping("/contacts/{type}/confirm")
+  @Operation(summary = "Confirmer mon nouvel email ou téléphone avec le code reçu dessus")
+  public MeView confirmContact(
+      @AuthenticationPrincipal AuthenticatedUser me,
+      @PathVariable ContactIdentifier.Type type,
+      @Valid @RequestBody ContactCodeInput in) {
+    return view(profiles.confirmContact(me.id(), type, in.code()));
+  }
+
+  @DeleteMapping("/contacts/{type}")
+  @Operation(summary = "Renoncer à un changement d'email ou de téléphone en attente")
+  public MeView cancelContact(
+      @AuthenticationPrincipal AuthenticatedUser me, @PathVariable ContactIdentifier.Type type) {
+    return view(profiles.cancelContactChange(me.id(), type));
   }
 
   private static MeView view(MyProfile p) {
@@ -57,6 +90,9 @@ public class MeController {
         a.lastName(),
         a.email(),
         a.phone(),
+        p.contacts().pendingEmail(),
+        p.contacts().pendingPhone(),
+        p.hasPassword(),
         a.version(),
         p.student()
             .map(

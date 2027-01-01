@@ -27,18 +27,20 @@ class MailTemplatesTests {
   }
 
   private static CodeMessage message(CodePurpose purpose, String firstName) {
-    return new CodeMessage(purpose, Channel.EMAIL, "sara+test@exemple.ma", firstName, "042137", NOW.plusSeconds(900));
+    return new CodeMessage(purpose, Channel.EMAIL, "sara+test@exemple.ma", firstName, "042137",
+        purpose == CodePurpose.ACTIVATION || purpose == CodePurpose.INVITATION ? "jeton-de-test" : null,
+        NOW.plusSeconds(purpose == CodePurpose.INVITATION ? 7 * 86_400 : 900));
   }
 
   @Test
   void activationShowsTheCodeTheLinkAndTheValidity() {
     var mail = templates.code(message(CodePurpose.ACTIVATION, "Sara"), school("Auto-école Atlas", "Rabat"), NOW);
-    String link = "https://api.atlas.test/activation.html#identifier=sara%2Btest%40exemple.ma&code=042137";
+    String link = "https://api.atlas.test/api/v1/auth/activate/link?token=jeton-de-test";
 
     assertThat(mail.subject()).isEqualTo("Activez votre compte - Auto-école Atlas").doesNotContain("042137");
     assertThat(mail.html())
         .contains(">042137<", "Auto-école Atlas", "Rabat", "15 minutes", "Bonjour", "Sara", "#163b69")
-        .contains("href=\"" + link.replace("&", "&amp;") + "\"")
+        .contains("href=\"" + link + "\"")
         .startsWith("<!DOCTYPE html>")
         .doesNotContain(" th:", "${");
     assertThat(mail.text())
@@ -51,6 +53,27 @@ class MailTemplatesTests {
     var mail = templates.code(message(CodePurpose.PASSWORD_RESET, "Sara"), school("Atlas", null), NOW.plusSeconds(840));
     assertThat(mail.html()).contains(">042137<", "1 minute<").doesNotContain("href=", "Rabat");
     assertThat(mail.text()).contains("042137", "1 minute").doesNotContain("http");
+  }
+
+  @Test
+  void invitationHasOnlyALinkValidForDays() {
+    var mail = templates.code(message(CodePurpose.INVITATION, "Sara"), school("Atlas", null), NOW);
+    String link = "https://api.atlas.test/api/v1/auth/invitation?token=jeton-de-test";
+    assertThat(mail.subject()).isEqualTo("Votre compte EduDrive vous attend - Atlas");
+    assertThat(mail.html()).contains("href=\"" + link + "\"", "7 jours", "Atlas", "#163b69").doesNotContain("042137", "${");
+    assertThat(mail.text()).contains("Bonjour Sara,", link, "7 jours").doesNotContain("042137", "[(", "<");
+  }
+
+  @Test
+  void contactChangeAndItsNotice() {
+    var code = templates.code(message(CodePurpose.EMAIL_CHANGE, "Sara"), school("Atlas", null), NOW);
+    assertThat(code.subject()).startsWith("Confirmez votre nouvel email");
+    assertThat(code.html()).contains(">042137<", "15 minutes").doesNotContain("href=");
+    assertThat(code.text()).contains("042137", "15 minutes");
+    var notice = templates.emailChanged("Sara", school("Atlas", null));
+    assertThat(notice.subject()).isEqualTo("Votre email a été modifié - Atlas");
+    assertThat(notice.html()).contains("Sara", "a été modifié", "Contactez").doesNotContain("${", "href=");
+    assertThat(notice.text()).contains("Sara", "a été modifié").doesNotContain("[(");
   }
 
   @Test

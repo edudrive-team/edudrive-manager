@@ -41,6 +41,7 @@ public class TotpService {
   private final Clock clock;
   private final RefreshTokenService refreshTokens;
   private final UserAccounts users;
+  private final LoginAttemptService attempts;
   private final SecureRandom random = new SecureRandom();
 
   public TotpService(
@@ -50,7 +51,9 @@ public class TotpService {
       AuthAudit audit,
       Clock clock,
       RefreshTokenService refreshTokens,
-      UserAccounts users) {
+      UserAccounts users,
+      LoginAttemptService attempts) {
+    this.attempts = attempts;
     this.refreshTokens = refreshTokens;
     this.users = users;
     this.store = store;
@@ -124,7 +127,14 @@ public class TotpService {
 
   /** Nouveaux codes de secours (les anciens deviennent invalides), sur présentation d'un code TOTP. */
   public List<String> regenerateRecoveryCodes(UUID userId, String code) {
-    if (!verify(userId, code)) throw invalidCode();
+    if (!enabled(userId)) throw invalidCode(); // rien à deviner, donc pas d'essai compté
+    switch (attempts.attempt(userId, () -> verify(userId, code))) {
+      case ACCEPTED -> attempts.succeeded(userId);
+      case REFUSED -> throw invalidCode();
+      case LOCKED ->
+          throw new ApiException(
+              ApiException.Kind.TOO_MANY_REQUESTS, "TEMPORARILY_LOCKED", "Trop d'échecs : réessayez plus tard.");
+    }
     var codes = newRecoveryCodes(userId);
     audit.recoveryCodesRegenerated(userId);
     return codes;

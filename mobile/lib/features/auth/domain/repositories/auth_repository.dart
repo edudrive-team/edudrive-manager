@@ -1,3 +1,4 @@
+import '../entities/contacts.dart';
 import '../entities/license_categories.dart';
 import '../entities/login_outcome.dart';
 import '../entities/my_profile.dart';
@@ -54,14 +55,25 @@ abstract interface class AuthRepository {
 
   Future<MyProfile> myProfile();
 
-  /// [phone] vide : numéro retiré. [licenseCategory] null : inchangée (et toujours pour le personnel).
+  /// [email] ou [phone] vide : retiré ; nouveau : en attente de confirmation. [licenseCategory] null : inchangée
+  /// (et toujours pour le personnel). Changer un contact exige [currentPassword] ou [googleIdToken].
   Future<MyProfile> updateMyProfile({
     required int expectedVersion,
     required String firstName,
     required String lastName,
+    required String email,
     required String phone,
     String? licenseCategory,
+    String? currentPassword,
+    String? googleIdToken,
   });
+
+  /// Code envoyé au contact en attente, à saisir avec [confirmContact].
+  Future<void> sendContactCode(ContactKind kind);
+
+  Future<void> confirmContact(ContactKind kind, String code);
+
+  Future<void> cancelContact(ContactKind kind);
 
   Future<TotpStatus> totpStatus();
 

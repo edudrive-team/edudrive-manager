@@ -20,6 +20,7 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.function.Consumer;
 import org.junit.jupiter.api.AfterAll;
@@ -89,10 +90,19 @@ class GoogleTokenVerifierTests {
   @ParameterizedTest
   @ValueSource(strings = {"https://accounts.google.com", "accounts.google.com"})
   void validTokenGivesTheIdentity(String issuer) throws Exception {
-    assertThat(verifier.verify(token(c -> c.issuer(issuer))))
+    Instant issued = Instant.now().truncatedTo(ChronoUnit.SECONDS).minusSeconds(30);
+    assertThat(verifier.verify(token(c -> c.issuer(issuer).issueTime(Date.from(issued)))))
         .contains(
             new OAuthIdentity(
-                OAuthProvider.GOOGLE, "google-1", "salma@gmail.com", true, "Salma", "Berrada"));
+                OAuthProvider.GOOGLE, "google-1", "salma@gmail.com", true, "Salma", "Berrada", issued));
+  }
+
+  /** auth_time, s'il est fourni, l'emporte : un jeton neuf peut venir d'une connexion ancienne. */
+  @Test
+  void loginTimeIsPreferredToTheIssueTime() throws Exception {
+    Instant login = Instant.now().truncatedTo(ChronoUnit.SECONDS).minusSeconds(7200);
+    assertThat(verifier.verify(token(c -> c.claim("auth_time", login.getEpochSecond()))).orElseThrow().authenticatedAt())
+        .isEqualTo(login);
   }
 
   @Test

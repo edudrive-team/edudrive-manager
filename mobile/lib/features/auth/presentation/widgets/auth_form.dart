@@ -52,7 +52,7 @@ class AuthScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(title), actions: actions),
+        appBar: AppBar(title: FittedLabel(title), actions: actions),
         body: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -84,6 +84,7 @@ class PasswordField extends StatefulWidget {
     required this.enabled,
     required this.label,
     this.isNew = false,
+    this.validator,
     this.onSubmitted,
   });
 
@@ -93,6 +94,9 @@ class PasswordField extends StatefulWidget {
 
   /// Nouveau mot de passe : le gestionnaire du téléphone propose d'en créer un.
   final bool isNew;
+
+  /// Remplace le contrôle habituel (confirmation du mot de passe).
+  final FormFieldValidator<String>? validator;
   final VoidCallback? onSubmitted;
 
   @override
@@ -112,7 +116,7 @@ class _PasswordFieldState extends State<PasswordField> {
         enableSuggestions: false,
         autofillHints: [widget.isNew ? AutofillHints.newPassword : AutofillHints.password],
         decoration: InputDecoration(
-          labelText: widget.label,
+          label: FittedLabel(widget.label),
           errorMaxLines: 3,
           suffixIcon: IconButton(
             tooltip: context.t(visible ? 'm1.create.hide' : 'm1.create.show'),
@@ -120,10 +124,11 @@ class _PasswordFieldState extends State<PasswordField> {
             onPressed: () => setState(() => visible = !visible),
           ),
         ),
-        validator: widget.isNew
-            ? newPasswordValidator(context)
-            // Pas de trim : une espace fait partie du mot de passe.
-            : (value) => (value ?? '').isEmpty ? context.t('m1.create.required') : null,
+        validator: widget.validator ??
+            (widget.isNew
+                ? newPasswordValidator(context)
+                // Pas de trim : une espace fait partie du mot de passe.
+                : (value) => (value ?? '').isEmpty ? context.t('m1.create.required') : null),
         onFieldSubmitted: widget.onSubmitted == null ? null : (_) => widget.onSubmitted!(),
       );
 }
@@ -144,7 +149,7 @@ class OneTimeCodeField extends StatelessWidget {
         keyboardType: TextInputType.number,
         autofillHints: const [AutofillHints.oneTimeCode],
         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-        decoration: InputDecoration(labelText: context.t('m1.totp.codeLabel')),
+        decoration: InputDecoration(label: FittedLabel(context.t('m1.totp.codeLabel'))),
         validator: (value) => (value ?? '').length == 6 ? null : context.t('m1.error.totpFormat'),
         onFieldSubmitted: onSubmitted == null ? null : (_) => onSubmitted!(),
       );

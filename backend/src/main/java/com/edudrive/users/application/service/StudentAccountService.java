@@ -47,6 +47,11 @@ public class StudentAccountService {
     return passwords.encode(password);
   }
 
+  /** Compte créé par l'école : personne ne connaît ce mot de passe, l'invitation en fait choisir un. */
+  public String unknownPasswordHash() {
+    return passwords.encode(UUID.randomUUID().toString());
+  }
+
   /** Refus INVALID_NAME sur le champ concerné. */
   public void requireNames(String firstName, String lastName) {
     AccountRules.name(firstName, "firstName");
@@ -75,8 +80,8 @@ public class StudentAccountService {
   }
 
   /**
-   * @param status PENDING pour une inscription en ligne (code à saisir), ACTIVE pour une inscription
-   *     au guichet, où le secrétariat a vérifié l'identité
+   * @param status PENDING tant que le contact n'est pas confirmé, ACTIVE s'il l'est déjà (fournisseur
+   *     d'identité)
    */
   @Transactional
   public UserAccount create(NewStudent student, UserStatus status) {

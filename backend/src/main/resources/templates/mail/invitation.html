@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(~{::content})}">
+<th:block th:fragment="content">
+  <p style="margin:0 0 16px;">Bonjour <span th:text="${firstName}">Prénom</span>,</p>
+  <p style="margin:0 0 24px;"><span th:text="${school}">L'auto-école</span> vous a ouvert un compte EduDrive. Choisissez votre
+    mot de passe pour l'activer :</p>
+  <table role="presentation" cellpadding="0" cellspacing="0" align="center" style="margin:0 auto 24px;">
+    <tr>
+      <td style="background-color:#163b69;border-radius:8px;">
+        <a th:href="${link}" style="display:inline-block;padding:14px 28px;font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none;">Choisir mon mot de passe</a>
+      </td>
+    </tr>
+  </table>
+  <p style="margin:0 0 16px;">Ce lien est personnel, valable <strong th:text="${validity}">7 jours</strong>, et ne sert
+    qu'une fois. Passé ce délai, demandez à l'auto-école de vous le renvoyer.</p>
+  <p style="margin:0;color:#5b6b7f;font-size:14px;">Ce message ne vous concerne pas ? Ignorez-le : sans mot de passe, le compte reste fermé.</p>
+</th:block>
+</html>

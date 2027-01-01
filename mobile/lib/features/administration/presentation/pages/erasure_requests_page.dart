@@ -156,7 +156,7 @@ class _DecisionDialogState extends State<_DecisionDialog> {
             maxLength: 500,
             maxLines: 3,
             minLines: 1,
-            decoration: InputDecoration(labelText: context.t('m1.erasure.rejectReason')),
+            decoration: InputDecoration(label: FittedLabel(context.t('m1.erasure.rejectReason'))),
             validator: (v) => (v ?? '').trim().isEmpty ? context.t('m1.error.reasonRequired') : null,
           ),
         ),

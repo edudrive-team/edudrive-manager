@@ -76,9 +76,31 @@ public class JpaUserAccountsAdapter implements UserAccounts {
   }
 
   @Override
+  public boolean invited(UUID id) {
+    return repository.invited(id);
+  }
+
+  @Override
+  public boolean hasPassword(UUID id) {
+    return repository.hasPassword(id);
+  }
+
+  @Override
+  @Transactional
+  public void forgetPassword(UUID id) {
+    repository.forgetPassword(id);
+  }
+
+  @Override
   @Transactional
   public void activate(UUID id) {
     repository.activate(id);
+  }
+
+  @Override
+  @Transactional
+  public void deletePending(UUID id) {
+    repository.deletePending(id);
   }
 
   @Override

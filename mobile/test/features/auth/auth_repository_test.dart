@@ -11,6 +11,7 @@ import 'package:edudrive_mobile/features/auth/domain/entities/user_role.dart';
 import 'package:edudrive_mobile/features/auth/domain/usecases/auth_usecases.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/auth_app.dart' show FakeGoogleIdentity;
 import '../../support/fake_transport.dart';
 
 void main() {
@@ -113,20 +114,31 @@ void main() {
 
     server.requests.clear();
     final update = UpdateMyProfile(repository);
-    await update(profile, firstName: ' Salma ', lastName: 'Berrada', phone: '', licenseCategory: 'B');
-    await update(profile, firstName: 'Salma', lastName: 'Berrada', phone: '0612345678', licenseCategory: 'A');
+    await update(profile, firstName: ' Salma ', lastName: 'Berrada', email: ' salma@exemple.ma', phone: '', licenseCategory: 'B');
+    await update(profile,
+        firstName: 'Salma', lastName: 'Berrada', email: 'autre@exemple.ma', phone: '0612345678', licenseCategory: 'A', currentPassword: 'Secret123!');
     expect([for (final r in server.requests) (r.method, r.path)],
         everyElement(('PUT', '/api/v1/me')));
     expect([for (final r in server.requests) r.json], [
-      {'expectedVersion': 3, 'firstName': 'Salma', 'lastName': 'Berrada', 'phone': ''},
+      {'expectedVersion': 3, 'firstName': 'Salma', 'lastName': 'Berrada', 'email': 'salma@exemple.ma', 'phone': ''},
       {
         'expectedVersion': 3,
         'firstName': 'Salma',
         'lastName': 'Berrada',
+        'email': 'autre@exemple.ma',
         'phone': '0612345678',
         'licenseCategory': 'A',
+        'currentPassword': 'Secret123!',
       },
     ]);
+
+    server.handler = (_) async => jsonResponse(200, {...me(), 'hasPassword': false});
+    final google = await repository.myProfile();
+    expect(google.hasPassword, isFalse);
+    await UpdateMyProfile(repository, FakeGoogleIdentity())(google,
+        firstName: 'Salma', lastName: 'Berrada', email: '', phone: '0612345678', currentPassword: 'ignoré');
+    expect(server.requests.last.json! as Map, containsPair('googleIdToken', 'jeton-google'));
+    expect(server.requests.last.json! as Map, isNot(contains('currentPassword')));
 
     server.handler = (_) async => jsonResponse(200, me());
     expect((await repository.myProfile()).student!.licenseCategoryLocked, isFalse, reason: 'ancien serveur');

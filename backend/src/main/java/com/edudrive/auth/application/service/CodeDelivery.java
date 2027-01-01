@@ -2,6 +2,7 @@ package com.edudrive.auth.application.service;
 
 import com.edudrive.auth.domain.port.CodeSender;
 import com.edudrive.auth.domain.port.CodeSender.CodeMessage;
+import com.edudrive.auth.domain.port.EmailChangeNotice;
 import com.edudrive.security.ApiException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -16,9 +17,12 @@ public class CodeDelivery {
   private static final Logger LOG = LoggerFactory.getLogger(CodeDelivery.class);
 
   private final ObjectProvider<CodeSender> senders;
+  private final ObjectProvider<EmailChangeNotice> notices;
 
-  public CodeDelivery(ObjectProvider<CodeSender> senders) {
+  public CodeDelivery(
+      ObjectProvider<CodeSender> senders, ObjectProvider<EmailChangeNotice> notices) {
     this.senders = senders;
+    this.notices = notices;
   }
 
   /** Même principe que M2 : fournisseur absent = erreur explicite, pas un succès apparent. */
@@ -37,6 +41,15 @@ public class CodeDelivery {
     } catch (RuntimeException error) {
       // Type seul : le message d'un fournisseur externe pourrait contenir le code.
       LOG.error("Échec de l'envoi d'un code {} : {}", message.purpose(), error.getClass().getName());
+    }
+  }
+
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void deliver(EmailChangeNotice.Change change) {
+    try {
+      notices.ifAvailable(n -> n.emailChanged(change));
+    } catch (RuntimeException error) {
+      LOG.error("Ancien email non prévenu du changement : {}", error.getClass().getName());
     }
   }
 }

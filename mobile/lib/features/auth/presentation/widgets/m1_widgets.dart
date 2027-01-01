@@ -20,6 +20,13 @@ String? failureKey(Object? error) {
   return switch (error.code) {
     'CONTACT_REQUIRED' => 'm1.error.contactRequired',
     'WEAK_PASSWORD' => 'm1.error.weakPassword',
+    'INVALID_CODE' => 'm1.auth.error.invalidCode',
+    'CODE_RECENTLY_SENT' => 'm1.contact.tooSoon',
+    'CONTACT_NOT_CONFIRMED' => 'm1.contact.notConfirmed',
+    'NO_PENDING_CONTACT' => 'm1.contact.nonePending',
+    'ACCOUNT_NOT_VERIFIED' => 'm1.invitation.notActivated',
+    'NOT_PENDING' => 'm1.invitation.notPending',
+    'CODE_DELIVERY_UNAVAILABLE' => 'm1.auth.error.deliveryUnavailable',
     'REASON_REQUIRED' => 'm1.error.reasonRequired',
     'FILE_TOO_LARGE' => 'm1.error.fileTooLarge',
     'UNSUPPORTED_FILE_TYPE' => 'm1.error.fileType',
@@ -39,6 +46,15 @@ String? failureKey(Object? error) {
     'OFFER_NOT_FOUND' => 'm1.offer.notFound',
     'OFFER_NAME_TAKEN' => 'm1.error.offerName',
     'SAME_PASSWORD' => 'm1.error.samePassword',
+    'INVALID_PASSWORD' => 'm1.error.currentPassword',
+    'NO_PASSWORD' => 'm1.identity.noPassword',
+    'PASSWORD_REQUIRED' => 'm1.identity.passwordRequired',
+    'TEMPORARILY_LOCKED' => 'm1.auth.error.tooManyAttempts',
+    'GOOGLE_REAUTH_REQUIRED' || 'GOOGLE_REAUTH_FAILED' => 'm1.identity.googleFailed',
+    'GOOGLE_REAUTH_UNAVAILABLE' => 'm1.identity.googleUnavailable',
+    'GOOGLE_CANCELLED' => 'm1.google.cancelled',
+    'OWN_CONTACT_IN_PROFILE' => 'm1.identity.ownContact',
+    'PASSWORD_CHANGED_ELSEWHERE' => 'm1.error.passwordElsewhere',
     'INVALID_PERIOD' => 'm1.error.datesOrder',
     'INVALID_EMAIL' => 'm1.create.invalidEmail',
     'UNKNOWN_CATEGORY' => 'm1.auth.error.unknownCategory',
@@ -46,6 +62,7 @@ String? failureKey(Object? error) {
     'INVALID_OPENING_HOURS' => 'm1.settings.rangeInvalid',
     'INVALID_MEETING_POINT' => 'm1.meeting.invalid',
     'INVALID_REMINDER_DAYS' => 'm1.settings.reminderDaysInvalid',
+    'PERMISSION_LOCKED' => 'm1.roles.locked',
     'LAST_LICENSE_CATEGORY' => 'm1.settings.lastCategory',
     'VALIDATION_FAILED' when error.fields.containsKey('reason') => 'm1.error.reasonMin',
     'VALIDATION_FAILED' when error.fields.containsKey('minutes') => 'm1.error.adjustZero',
@@ -85,6 +102,17 @@ extension M1Format on BuildContext {
 String formatDate(DateTime date) => DateFormat('dd/MM/yyyy').format(date);
 
 String formatDateTime(DateTime instant) => DateFormat('dd/MM/yyyy HH:mm').format(instant.toLocal());
+
+/// Texte sur une seule ligne, réduit s'il ne tient pas : en grands caractères, un libellé de champ
+/// ou un titre reste entier au lieu de finir par « … ».
+class FittedLabel extends StatelessWidget {
+  const FittedLabel(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(text));
+}
 
 /// Chargement d'une donnée avec [AsyncController] (même gestion d'état que M2) :
 /// indicateur, message d'erreur avec nouvel essai, puis [builder].
@@ -199,7 +227,7 @@ class NumberField extends StatelessWidget {
         readOnly: !enabled,
         keyboardType: TextInputType.number,
         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(labelText: label, errorMaxLines: 3),
+        decoration: InputDecoration(label: FittedLabel(label), errorMaxLines: 3),
         validator: (v) {
           final n = int.tryParse(v ?? '');
           if (n == null || n < min || n > max) return context.t('m1.error.number', {'min': '$min', 'max': '$max'});

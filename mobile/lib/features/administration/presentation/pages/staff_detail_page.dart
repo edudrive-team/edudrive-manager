@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../auth/domain/entities/admin_permission.dart';
 import '../../../auth/domain/entities/user_role.dart';
 import '../../../auth/presentation/state/auth_form_controller.dart';
 import '../../../auth/presentation/widgets/auth_form.dart';
@@ -10,7 +11,8 @@ import '../../../auth/presentation/widgets/m1_widgets.dart';
 import '../../domain/entities/accounts.dart';
 import '../widgets/account_fields.dart';
 import '../widgets/account_status_button.dart';
-import '../widgets/student_labels.dart';
+import '../widgets/invitation_status.dart';
+import '../widgets/pending_contacts_card.dart';
 
 /// Administrateur : coordonnées, catégories enseignées et statut d'un membre du personnel.
 class StaffDetailPage extends StatelessWidget {
@@ -27,9 +29,25 @@ class StaffDetailPage extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         children: [
           Text(member.fullName, style: Theme.of(context).textTheme.headlineSmall),
-          Text('${roleLabel(context, member.role)} · ${accountStatusLabel(context, member.accountStatus)}'),
+          Text(roleLabel(context, member.role)),
+          const SizedBox(height: 6),
+          InvitationStatus(
+            status: member.accountStatus,
+            invitedAt: member.invitedAt,
+            resend: d.can(AdminPermission.staffManage)
+                ? () => d.accountContacts.resendInvitation(AccountKind.staff, staffId)
+                : null,
+            onChanged: reload,
+          ),
+          PendingContactsCard(
+            contacts: member.pending,
+            verification:
+                d.can(AdminPermission.staffManage) ? d.accountContacts.of(AccountKind.staff, staffId) : null,
+            activated: member.accountStatus != AccountStatus.pending,
+            onChanged: reload,
+          ),
           // Le serveur refuse qu'un administrateur change le statut de son propre compte.
-          if (member.id != d.userId)
+          if (member.id != d.userId && d.can(AdminPermission.accountManage))
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Padding(
@@ -118,6 +136,7 @@ class _StaffFormState extends State<_StaffForm> {
                 EmailField(controller: email, enabled: idle, saved: saved.email),
                 const SizedBox(height: 12),
                 PhoneField(controller: phone, enabled: idle, saved: saved.phone),
+                const ContactChangeHint(),
                 if (saved.role == UserRole.instructor) ...[
                   const SizedBox(height: 16),
                   CategoryChips(

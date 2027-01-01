@@ -44,6 +44,11 @@ public class AuthAudit {
     record(null, "LOGIN_FAILED", userId, Map.of("reason", reason));
   }
 
+  /** Identité redemandée à un utilisateur connecté. Auteur vide : c'est justement lui qui n'est pas prouvé. */
+  void reauthenticationFailed(UUID userId, String reason) {
+    record(null, "REAUTHENTICATION_FAILED", userId, Map.of("reason", reason));
+  }
+
   void accountLocked(UUID userId, int attempts, Instant until) {
     record(
         null,
@@ -60,8 +65,22 @@ public class AuthAudit {
     record(userId, "ACCOUNT_ACTIVATED", userId, null);
   }
 
+  /** Mot de passe choisi depuis le lien envoyé par l'école. */
+  void invitationAccepted(UUID userId) {
+    record(userId, "ACCOUNT_ACTIVATED", userId, Map.of("via", "INVITATION"));
+  }
+
+  /** Renvoyée par une inscription en ligne avec le même contact, donc sans auteur connu. */
+  void invitationResent(UUID userId) {
+    record(null, "INVITATION_SENT", userId, null);
+  }
+
   void activationFailed(UUID userId) {
     record(null, "ACTIVATION_FAILED", userId, null);
+  }
+
+  void registrationCancelled(UUID userId) {
+    record(null, "REGISTRATION_CANCELLED", userId, null);
   }
 
   void passwordReset(UUID userId) {
@@ -76,8 +95,8 @@ public class AuthAudit {
     record(userId, "PASSWORD_CHANGED", userId, null);
   }
 
-  void passwordChangeFailed(UUID userId) {
-    record(userId, "PASSWORD_CHANGE_FAILED", userId, null);
+  void passwordChangeFailed(UUID userId, String reason) {
+    record(userId, "PASSWORD_CHANGE_FAILED", userId, Map.of("reason", reason));
   }
 
   void totpEnrolled(UUID userId) {
