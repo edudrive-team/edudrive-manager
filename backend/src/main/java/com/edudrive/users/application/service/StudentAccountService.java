@@ -60,6 +60,21 @@ public class StudentAccountService {
   }
 
   /**
+   * Catégorie provisoire d'un élève inscrit sans en choisir une (fournisseur d'identité) : le profil
+   * en exige une, que l'élève change tant qu'aucune leçon n'est confirmée.
+   */
+  public String defaultCategory() {
+    return profiles
+        .defaultCategory()
+        .orElseThrow(
+            () ->
+                new ApiException(
+                    ApiException.Kind.INVALID,
+                    "UNKNOWN_CATEGORY",
+                    "Aucune catégorie de permis proposée."));
+  }
+
+  /**
    * @param status PENDING pour une inscription en ligne (code à saisir), ACTIVE pour une inscription
    *     au guichet, où le secrétariat a vérifié l'identité
    */

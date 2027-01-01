@@ -2,6 +2,7 @@ package com.edudrive.auth.application.service;
 
 import com.edudrive.administration.domain.model.AuditEntry;
 import com.edudrive.administration.domain.port.AuditTrail;
+import com.edudrive.auth.domain.model.OAuthProvider;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.model.UserStatus;
 import java.time.Instant;
@@ -21,6 +22,21 @@ public class AuthAudit {
   void passwordAccepted(UserAccount user) {
     if (user.status() == UserStatus.ACTIVE) record(user.id(), "LOGIN_SUCCESS", user.id(), null);
     else record(null, "LOGIN_REFUSED", user.id(), Map.of("status", user.status().name()));
+  }
+
+  void providerAccepted(UserAccount user, OAuthProvider provider) {
+    if (user.status() == UserStatus.ACTIVE)
+      record(user.id(), "LOGIN_SUCCESS", user.id(), Map.of("provider", provider.name()));
+    else
+      record(
+          null,
+          "LOGIN_REFUSED",
+          user.id(),
+          Map.of("status", user.status().name(), "provider", provider.name()));
+  }
+
+  void oauthLinked(UUID userId, OAuthProvider provider) {
+    record(userId, "OAUTH_LINKED", userId, Map.of("provider", provider.name()));
   }
 
   /** userId null : aucun compte ne correspond. Auteur toujours vide, car il n'est pas prouvé. */

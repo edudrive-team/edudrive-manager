@@ -87,6 +87,11 @@
             <version>0.12.6</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- M1 : vérification des jetons d'identité Google (signature JWKS). -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-oauth2-jose</artifactId>
+        </dependency>
         <!-- M1 : emails (codes, alertes). Thymeleaf seul, sans son intégration web. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

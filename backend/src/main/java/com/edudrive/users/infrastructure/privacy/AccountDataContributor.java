@@ -9,7 +9,7 @@ import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/** M1 : compte, profil élève, catégories enseignées, sessions et photo. Jamais de secret. */
+/** M1 : compte, profil élève, catégories enseignées, comptes liés, sessions et photo. Jamais de secret. */
 @Component
 public class AccountDataContributor implements PersonalDataContributor {
   private final JdbcTemplate jdbc;
@@ -50,6 +50,12 @@ public class AccountDataContributor implements PersonalDataContributor {
             String.class, userId);
     if (!categories.isEmpty()) out.put("teachingCategories", categories);
 
+    var linked =
+        jdbc.queryForList(
+            "select provider, subject, created_at from oauth_identities where user_id = ? order by 1",
+            userId);
+    if (!linked.isEmpty()) out.put("linkedAccounts", JdbcRows.clean(linked));
+
     out.put(
         "sessions",
         JdbcRows.clean(
@@ -77,7 +83,8 @@ public class AccountDataContributor implements PersonalDataContributor {
     jdbc.update(
         "update student_profiles set referent_instructor_id = null, status = 'ARCHIVED' where user_id = ?",
         userId);
-    for (String table : List.of("refresh_tokens", "one_time_codes", "mfa_challenges", "totp_recovery_codes"))
+    for (String table : List.of("refresh_tokens", "one_time_codes", "mfa_challenges", "totp_recovery_codes",
+        "oauth_identities"))
       jdbc.update("delete from " + table + " where user_id = ?", userId);
   }
 
