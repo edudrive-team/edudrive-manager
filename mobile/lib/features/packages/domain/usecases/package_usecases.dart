@@ -8,6 +8,10 @@ import '../repositories/package_repository.dart';
 /// Limites du serveur pour une offre ou un ajustement, et pour un motif.
 const maxMinutes = 60000;
 const maxReasonLength = 255;
+const minOfferMinutes = 30;
+const maxOfferNameLength = 150;
+const maxOfferMockExams = 100;
+const maxOfferValidityDays = 1095;
 
 class GetMyPackage {
   const GetMyPackage(this._repository);
@@ -28,6 +32,14 @@ class GetOffers {
   final PackageRepository _repository;
 
   Future<List<PackageOffer>> call({bool activeOnly = false}) => _repository.offers(activeOnly: activeOnly);
+
+  /// L'API n'a pas de lecture unitaire : l'offre est cherchée dans le catalogue complet.
+  Future<PackageOffer> byId(String id) async {
+    for (final o in await call()) {
+      if (o.id == id) return o;
+    }
+    throw const DomainFailure(code: 'OFFER_NOT_FOUND', message: 'Offre introuvable.');
+  }
 }
 
 /// Création ou modification d'une offre (administrateur).
@@ -37,12 +49,18 @@ class SaveOffer {
 
   Future<PackageOffer> call(OfferDraft draft, {String? offerId}) {
     final name = draft.name.trim();
-    if (name.isEmpty || name.length > 150) throw _invalid('name', 'Nom obligatoire (150 caractères au maximum).');
-    if (draft.drivingMinutes < 30 || draft.drivingMinutes > maxMinutes) {
-      throw _invalid('drivingMinutes', 'Entre 30 et $maxMinutes minutes.');
+    if (name.isEmpty || name.length > maxOfferNameLength) {
+      throw _invalid('name', 'Nom obligatoire ($maxOfferNameLength caractères au maximum).');
     }
-    if (draft.validityDays < 1 || draft.validityDays > 1095) throw _invalid('validityDays', 'Entre 1 et 1095 jours.');
-    if (draft.mockExams < 0 || draft.mockExams > 100) throw _invalid('mockExams', 'Entre 0 et 100.');
+    if (draft.drivingMinutes < minOfferMinutes || draft.drivingMinutes > maxMinutes) {
+      throw _invalid('drivingMinutes', 'Entre $minOfferMinutes et $maxMinutes minutes.');
+    }
+    if (draft.validityDays < 1 || draft.validityDays > maxOfferValidityDays) {
+      throw _invalid('validityDays', 'Entre 1 et $maxOfferValidityDays jours.');
+    }
+    if (draft.mockExams < 0 || draft.mockExams > maxOfferMockExams) {
+      throw _invalid('mockExams', 'Entre 0 et $maxOfferMockExams.');
+    }
     return offerId == null ? _repository.createOffer(draft) : _repository.updateOffer(offerId, draft);
   }
 }

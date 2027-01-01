@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/config/m1_dependencies.dart';
@@ -122,17 +121,8 @@ class _SettingsFormState extends State<_SettingsForm> {
         child: Text(context.t(key), style: Theme.of(context).textTheme.titleMedium),
       );
 
-  Widget _number(TextEditingController field, String label, int max) => TextFormField(
-        controller: field,
-        readOnly: controller.busy,
-        keyboardType: TextInputType.number,
-        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-        decoration: InputDecoration(labelText: context.t(label)),
-        validator: (v) {
-          final n = int.tryParse(v ?? '');
-          return n == null || n > max ? context.t('m1.error.number', {'min': '0', 'max': '$max'}) : null;
-        },
-      );
+  Widget _number(TextEditingController field, String label, int max) =>
+      NumberField(controller: field, label: context.t(label), enabled: !controller.busy, max: max);
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(

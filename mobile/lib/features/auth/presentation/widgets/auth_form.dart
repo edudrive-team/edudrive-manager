@@ -32,7 +32,8 @@ String authFailureMessage(BuildContext context, DomainFailure failure) {
     _ => null,
   };
   if (key != null) return context.t(key);
-  if (failure.fields.isNotEmpty) return failure.fields.values.toSet().join('\n');
+  // Un code connu est traduit ; le détail par champ, lui, reste dans la langue du serveur.
+  if (failureKey(failure) == null && failure.fields.isNotEmpty) return failure.fields.values.toSet().join('\n');
   return failureMessage(context, failure);
 }
 

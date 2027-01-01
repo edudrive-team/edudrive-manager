@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -35,6 +36,7 @@ String? failureKey(Object? error) {
     'DOCUMENT_EXPIRED' || 'INVALID_EXPIRY' => 'm1.error.documentExpiry',
     'DUPLICATE_DOCUMENT' => 'm1.error.duplicateDocument',
     'FILE_TYPE_NOT_ALLOWED' => 'm1.error.fileType',
+    'OFFER_NOT_FOUND' => 'm1.offer.notFound',
     'OFFER_NAME_TAKEN' => 'm1.error.offerName',
     'SAME_PASSWORD' => 'm1.error.samePassword',
     'INVALID_PERIOD' => 'm1.error.datesOrder',
@@ -170,6 +172,39 @@ class FailureView extends StatelessWidget {
             ],
           ),
         ),
+      );
+}
+
+/// Nombre entier de [min] à [max] ; [check] ajoute un contrôle une fois ces bornes respectées.
+class NumberField extends StatelessWidget {
+  const NumberField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.enabled,
+    this.min = 0,
+    required this.max,
+    this.check,
+  });
+
+  final TextEditingController controller;
+  final String label;
+  final bool enabled;
+  final int min, max;
+  final String? Function(int value)? check;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+        controller: controller,
+        readOnly: !enabled,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(labelText: label, errorMaxLines: 3),
+        validator: (v) {
+          final n = int.tryParse(v ?? '');
+          if (n == null || n < min || n > max) return context.t('m1.error.number', {'min': '$min', 'max': '$max'});
+          return check?.call(n);
+        },
       );
 }
 

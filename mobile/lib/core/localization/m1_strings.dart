@@ -431,6 +431,26 @@ const m1StringsFr = <String, String>{
   'm1.error.samePassword': 'Le nouveau mot de passe doit être différent de l’actuel.',
   'm1.sp.debitTooLarge': 'Retrait impossible : il reste {value}.',
   'm1.login.codeFormat': '6 chiffres, ou un code de secours (ABCD-EF23).',
+
+  // ---- Modification d’un élève et offres de forfaits ----
+  'm1.route.editStudent': 'Modifier l’élève',
+  'm1.detail.edit': 'Modifier',
+  'm1.route.offers': 'Offres de forfaits',
+  'm1.route.newOffer': 'Nouvelle offre',
+  'm1.route.offer': 'Modifier l’offre',
+  'm1.offer.add': 'Ajouter une offre',
+  'm1.offer.empty': 'Aucune offre au catalogue.',
+  'm1.offer.line': 'Permis {category} · {duration} · examens blancs : {exams} · {days} j',
+  'm1.offer.retired': 'Retirée',
+  'm1.offer.editNote': 'Les forfaits déjà attribués gardent leurs heures, leurs examens blancs et leur validité.',
+  'm1.offer.name': 'Nom de l’offre',
+  'm1.offer.hours': 'Heures de conduite',
+  'm1.offer.validity': 'Validité (jours)',
+  'm1.offer.active': 'Proposée à l’attribution',
+  'm1.offer.create': 'Créer l’offre',
+  'm1.offer.created': 'Offre créée.',
+  'm1.offer.durationRange': 'Durée totale entre {min} et {max}.',
+  'm1.offer.notFound': 'Offre introuvable.',
 };
 
 const m1StringsEn = <String, String>{
@@ -832,6 +852,26 @@ const m1StringsEn = <String, String>{
   'm1.error.samePassword': 'The new password must differ from the current one.',
   'm1.sp.debitTooLarge': 'Cannot remove that much: {value} left.',
   'm1.login.codeFormat': '6 digits, or a recovery code (ABCD-EF23).',
+
+  // ---- Modification d’un élève et offres de forfaits ----
+  'm1.route.editStudent': 'Edit student',
+  'm1.detail.edit': 'Edit',
+  'm1.route.offers': 'Package offers',
+  'm1.route.newOffer': 'New offer',
+  'm1.route.offer': 'Edit offer',
+  'm1.offer.add': 'Add an offer',
+  'm1.offer.empty': 'No offers in the catalogue.',
+  'm1.offer.line': 'Licence {category} · {duration} · mock exams: {exams} · {days} d',
+  'm1.offer.retired': 'Withdrawn',
+  'm1.offer.editNote': 'Packages already assigned keep their hours, mock exams and validity.',
+  'm1.offer.name': 'Offer name',
+  'm1.offer.hours': 'Driving hours',
+  'm1.offer.validity': 'Validity (days)',
+  'm1.offer.active': 'Available for assignment',
+  'm1.offer.create': 'Create offer',
+  'm1.offer.created': 'Offer created.',
+  'm1.offer.durationRange': 'Total duration between {min} and {max}.',
+  'm1.offer.notFound': 'Offer not found.',
 };
 
 const m1StringsAr = <String, String>{
@@ -1229,4 +1269,24 @@ const m1StringsAr = <String, String>{
   'm1.error.samePassword': 'يجب أن تختلف كلمة المرور الجديدة عن الحالية.',
   'm1.sp.debitTooLarge': 'لا يمكن السحب: المتبقي {value}.',
   'm1.login.codeFormat': '6 أرقام، أو رمز استرداد (ABCD-EF23).',
+
+  // ---- Modification d’un élève et offres de forfaits ----
+  'm1.route.editStudent': 'تعديل المتعلم',
+  'm1.detail.edit': 'تعديل',
+  'm1.route.offers': 'عروض الباقات',
+  'm1.route.newOffer': 'عرض جديد',
+  'm1.route.offer': 'تعديل العرض',
+  'm1.offer.add': 'إضافة عرض',
+  'm1.offer.empty': 'لا يوجد أي عرض في الكتالوج.',
+  'm1.offer.line': 'رخصة {category} · {duration} · امتحانات تجريبية: {exams} · {days} يوم',
+  'm1.offer.retired': 'مسحوب',
+  'm1.offer.editNote': 'تحتفظ الباقات المعيّنة سابقًا بساعاتها وامتحاناتها التجريبية ومدة صلاحيتها.',
+  'm1.offer.name': 'اسم العرض',
+  'm1.offer.hours': 'ساعات السياقة',
+  'm1.offer.validity': 'مدة الصلاحية (بالأيام)',
+  'm1.offer.active': 'متاح للتعيين',
+  'm1.offer.create': 'إنشاء العرض',
+  'm1.offer.created': 'تم إنشاء العرض.',
+  'm1.offer.durationRange': 'المدة الإجمالية بين {min} و{max}.',
+  'm1.offer.notFound': 'العرض غير موجود.',
 };

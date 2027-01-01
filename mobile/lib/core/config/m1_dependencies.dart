@@ -38,12 +38,14 @@ class M1Dependencies {
         myPackage = GetMyPackage(packages),
         myLedger = GetMyLedger(packages),
         offers = GetOffers(packages),
+        saveOffer = SaveOffer(packages),
         studentPackages = GetStudentPackages(packages),
         assignPackage = AssignPackage(packages),
         adjustPackage = AdjustPackageMinutes(packages),
         extendPackage = ExtendPackage(packages),
         searchStudents = SearchStudents(accounts),
         getStudent = GetStudent(accounts),
+        updateStudent = UpdateStudent(accounts),
         registerStudent = RegisterStudentAtDesk(accounts),
         searchStaff = SearchStaff(accounts),
         manageStaff = ManageStaff(accounts),
@@ -70,12 +72,14 @@ class M1Dependencies {
   final GetMyPackage myPackage;
   final GetMyLedger myLedger;
   final GetOffers offers;
+  final SaveOffer saveOffer;
   final GetStudentPackages studentPackages;
   final AssignPackage assignPackage;
   final AdjustPackageMinutes adjustPackage;
   final ExtendPackage extendPackage;
   final SearchStudents searchStudents;
   final GetStudent getStudent;
+  final UpdateStudent updateStudent;
   final RegisterStudentAtDesk registerStudent;
   final SearchStaff searchStaff;
   final ManageStaff manageStaff;

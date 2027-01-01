@@ -121,6 +121,11 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
     }
   }
 
+  Future<void> _edit(Future<void> Function() reload) async {
+    final saved = await Navigator.pushNamed(context, '/admin/students/${widget.studentId}/edit');
+    if (saved == true && mounted) await reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = M1Scope.of(context);
@@ -142,6 +147,11 @@ class _StudentDetailPageState extends State<StudentDetailPage> {
                   onPressed: () => Navigator.pushNamed(context, '/admin/students/${widget.studentId}/package'),
                   icon: const Icon(Icons.card_membership_outlined),
                   label: Text(context.t('m1.detail.package')),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _edit(reload),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: Text(context.t('m1.detail.edit')),
                 ),
                 // Journal d'audit : administrateur seulement.
                 if (m1RouteAllowed(d.role, '/admin/audit'))
