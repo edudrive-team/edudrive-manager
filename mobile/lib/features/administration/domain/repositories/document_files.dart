@@ -5,7 +5,8 @@ enum PickSource { camera, gallery }
 
 /// Choix d'un fichier à envoyer (photo d'une pièce au guichet). Null si l'utilisateur renonce.
 abstract interface class DocumentPicker {
-  Future<LocalFile?> pick(PickSource source);
+  /// [portrait] : photo de profil, réduite pour tenir sous 2 Mo.
+  Future<LocalFile?> pick(PickSource source, {bool portrait = false});
 }
 
 /// Fichiers téléchargés : gardés dans le stockage privé de l'application, puis ouverts ou partagés.
