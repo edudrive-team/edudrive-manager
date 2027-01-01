@@ -54,10 +54,13 @@ public final class UserDtos {
 
   public record StatusInput(@NotNull UserStatus status) {}
 
+  /** phone et licenseCategory absents : inchangés ; phone vide : numéro retiré. */
   public record UpdateMeInput(
       @NotNull @PositiveOrZero Long expectedVersion,
       @NotBlank @Size(max = 100) String firstName,
-      @NotBlank @Size(max = 100) String lastName) {}
+      @NotBlank @Size(max = 100) String lastName,
+      @Size(max = 30) String phone,
+      @Size(min = 1, max = 30) String licenseCategory) {}
 
   public record StudentView(
       UUID id,
@@ -117,8 +120,12 @@ public final class UserDtos {
       long version,
       StudentPart student,
       String photoPath) {
+    /** licenseCategoryLocked : une leçon a été confirmée, l'élève ne change plus de catégorie. */
     public record StudentPart(
-        String licenseCategory, StudentStatus status, UUID referentInstructorId) {}
+        String licenseCategory,
+        StudentStatus status,
+        UUID referentInstructorId,
+        boolean licenseCategoryLocked) {}
   }
 
   public record PageView<T>(List<T> items, long total, int page, int size) {

@@ -70,10 +70,16 @@ class AccountManagementHttpTests extends PostgresTestSupport {
   void clean() {
     for (UUID id : created) {
       jdbc.update(
+          "delete from package_holds where student_package_id in"
+              + " (select id from student_packages where student_id = ?)",
+          id);
+      jdbc.update("delete from student_packages where student_id = ?", id);
+      jdbc.update(
           "delete from audit_logs where entity_id = ? or actor_id = ?", id.toString(), id);
       jdbc.update("delete from student_profiles where user_id = ?", id);
     }
     for (UUID id : created) jdbc.update("delete from users where id = ?", id);
+    jdbc.update("delete from package_offers where name = ?", tag);
   }
 
   private String token(UUID id) {
@@ -360,6 +366,103 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     as(me, withJson(put("/api/v1/me"), rename)).andExpect(jsonPath("$.firstName").value("Yas"));
     as(me, withJson(put("/api/v1/me"), rename)).andExpect(status().isConflict());
     as(instructorB, get("/api/v1/me")).andExpect(jsonPath("$.student").doesNotExist());
+  }
+
+  /** Numéro propre à ce test : « 06 » et huit chiffres. */
+  private String localPhone() {
+    return "06" + String.format("%08d", Math.floorMod(UUID.randomUUID().hashCode(), 100_000_000));
+  }
+
+  private Map<String, Object> profileChange(JsonNode profile, String phone, String category) {
+    var change = new HashMap<String, Object>();
+    change.put("expectedVersion", profile.get("version").asLong());
+    change.put("firstName", "Yasmine");
+    change.put("lastName", tag);
+    change.put("phone", phone);
+    change.put("licenseCategory", category);
+    return change;
+  }
+
+  @Test
+  void studentChangesPhoneAndCategoryBeforeAnyConfirmedLesson() throws Exception {
+    UUID me = UUID.fromString(createStudent(secretary, deskStudent(email("profil"))).get("id").asText());
+    var profile = body(as(me, get("/api/v1/me")));
+    assertThat(profile.at("/student/licenseCategoryLocked").asBoolean(true)).isFalse();
+
+    String phone = localPhone();
+    var change = profileChange(profile, phone, "A");
+    change.put("email", "pirate@gestion.test");
+    as(me, withJson(put("/api/v1/me"), change))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.phone").value("+212" + phone.substring(1)))
+        .andExpect(jsonPath("$.student.licenseCategory").value("A"))
+        .andExpect(jsonPath("$.email").value(email("profil")));
+    login(phone, PASSWORD).andExpect(status().isOk());
+
+    as(me, withJson(put("/api/v1/me"), change))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("STALE_VERSION"));
+
+    var row =
+        audit(me).stream().filter(r -> "PROFILE_UPDATED".equals(r.get("action"))).findFirst().orElseThrow();
+    assertThat(row).containsEntry("actor_id", me);
+    assertThat(row.get("old_v").toString()).contains("\"licenseCategory\": \"B\"", "\"phone\": null");
+    assertThat(row.get("new_v").toString())
+        .contains("\"licenseCategory\": \"A\"", phone.substring(1))
+        .doesNotContain("lastName");
+  }
+
+  @Test
+  void profileRefusesBadPhoneTakenPhoneAndUnknownCategory() throws Exception {
+    String taken = localPhone();
+    var other = deskStudent(email("autre"));
+    other.put("phone", taken);
+    createStudent(secretary, other);
+    UUID me = UUID.fromString(createStudent(secretary, deskStudent(email("refus"))).get("id").asText());
+    var profile = body(as(me, get("/api/v1/me")));
+
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, "06 12", null)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_PHONE"));
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, "0".repeat(31), null)))
+        .andExpect(status().isBadRequest());
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, taken, null)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CONTACT_ALREADY_USED"));
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, null, "Z")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("UNKNOWN_CATEGORY"));
+    as(instructorB, withJson(put("/api/v1/me"), profileChange(body(as(instructorB, get("/api/v1/me"))), null, "A")))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("NOT_A_STUDENT"));
+    assertThat(audit(me)).extracting(r -> r.get("action")).doesNotContain("PROFILE_UPDATED");
+  }
+
+  @Test
+  void categoryIsLockedByAConfirmedLessonButThePhoneIsNot() throws Exception {
+    UUID me = UUID.fromString(createStudent(secretary, deskStudent(email("verrou"))).get("id").asText());
+    UUID offer = UUID.randomUUID(), pack = UUID.randomUUID();
+    jdbc.update(
+        "insert into package_offers (id, name, license_category, driving_minutes, validity_days)"
+            + " values (?, ?, 'B', 600, 180)",
+        offer, tag);
+    jdbc.update(
+        "insert into student_packages (id, student_id, offer_id, starts_on, expires_on, total_minutes)"
+            + " values (?, ?, ?, current_date, current_date + 180, 600)",
+        pack, me, offer);
+    jdbc.update(
+        "insert into package_holds (lesson_id, student_package_id, held_minutes) values (?, ?, 60)",
+        UUID.randomUUID(), pack);
+
+    var profile = body(as(me, get("/api/v1/me")));
+    assertThat(profile.at("/student/licenseCategoryLocked").asBoolean()).isTrue();
+    String phone = localPhone();
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, phone, "A")))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("LICENSE_CATEGORY_LOCKED"));
+    // Refus complet : le téléphone envoyé avec la catégorie n'est pas enregistré non plus.
+    as(me, get("/api/v1/me")).andExpect(jsonPath("$.phone").doesNotExist());
+    as(me, withJson(put("/api/v1/me"), profileChange(profile, phone, "B"))).andExpect(status().isOk());
   }
 
   @Test

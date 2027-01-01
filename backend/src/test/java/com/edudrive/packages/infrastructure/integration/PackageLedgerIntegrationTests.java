@@ -25,6 +25,7 @@ import com.edudrive.packages.application.service.PackageService;
 import com.edudrive.planning.application.service.PlanningService;
 import com.edudrive.planning.domain.model.InstructorPeriod;
 import com.edudrive.users.infrastructure.integration.StudentAccessAdapter;
+import com.edudrive.users.domain.port.ConfirmedLessons;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -72,6 +73,7 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
   @Autowired PackageService packages;
   @Autowired PackageLedger ledger;
   @Autowired StudentAccess access;
+  @Autowired ConfirmedLessons confirmedLessons;
   @Autowired FleetService fleet;
   @Autowired FleetEligibility eligibility;
   @Autowired MutableClock clock;
@@ -245,6 +247,22 @@ class PackageLedgerIntegrationTests extends PostgresTestSupport {
         .containsEntry("overdraft_authorized", false);
     assertThat(holdOf(lesson.getId()).get("closed_at")).isNotNull();
     assertLedgerMatchesBalance();
+  }
+
+  /** Verrou de la catégorie visée (ProfileService) : une confirmation compte, même annulée. */
+  @Test
+  void aConfirmedLessonIsRememberedEvenOnceCancelled() {
+    giveMinutes(120);
+    bookings.create(
+        student, UUID.randomUUID(), type.getId(), student, START, instructor, vehicle, false, false);
+    assertThat(confirmedLessons.existFor(student)).isFalse();
+
+    var lesson = book(student, START.plusHours(2), false);
+    assertThat(confirmedLessons.existFor(student)).isTrue();
+    bookings.cancel(
+        student, UUID.randomUUID(), lesson.getId(), lesson.getVersion(), ChangeRequest.Reason.PERSONAL);
+    assertThat(confirmedLessons.existFor(student)).isTrue();
+    assertThat(confirmedLessons.existFor(secretary)).isFalse();
   }
 
   @Test
