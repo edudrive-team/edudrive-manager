@@ -69,6 +69,16 @@ StudentAccount student(String id, String first, String last, {StudentStatus stat
       version: 1,
     );
 
+/// Coordonnées de [s] renvoyées telles quelles.
+StudentChanges studentChanges(StudentAccount s) => StudentChanges(
+      firstName: s.firstName,
+      lastName: s.lastName,
+      email: s.email,
+      phone: s.phone,
+      licenseCategory: s.licenseCategory,
+      studentStatus: s.studentStatus,
+    );
+
 class FakePackages extends Fake implements PackageRepository {
   StudentPackage? mine;
   List<LedgerEntry> ledgerEntries = [];
@@ -105,6 +115,44 @@ class FakePackages extends Fake implements PackageRepository {
   @override
   Future<List<PackageOffer>> offers({bool activeOnly = false}) async =>
       catalog.where((o) => !activeOnly || o.active).toList();
+
+  final List<(String?, OfferDraft)> savedOffers = [];
+
+  /// Comme le serveur : deux offres actives d'une catégorie ne portent pas le même nom.
+  PackageOffer _saveOffer(String id, OfferDraft d) {
+    if (d.active &&
+        catalog.any((o) =>
+            o.active &&
+            o.id != id &&
+            o.licenseCategory == d.licenseCategory &&
+            o.name.toLowerCase() == d.name.toLowerCase())) {
+      throw offerNameTaken;
+    }
+    return PackageOffer(
+        id: id,
+        name: d.name,
+        licenseCategory: d.licenseCategory,
+        drivingMinutes: d.drivingMinutes,
+        mockExams: d.mockExams,
+        validityDays: d.validityDays,
+        active: d.active);
+  }
+
+  @override
+  Future<PackageOffer> createOffer(OfferDraft draft) async {
+    final created = _saveOffer('o-new', draft);
+    savedOffers.add((null, draft));
+    catalog = [...catalog, created];
+    return created;
+  }
+
+  @override
+  Future<PackageOffer> updateOffer(String offerId, OfferDraft draft) async {
+    final updated = _saveOffer(offerId, draft);
+    savedOffers.add((offerId, draft));
+    catalog = [for (final o in catalog) o.id == offerId ? updated : o];
+    return updated;
+  }
 
   @override
   Future<StudentPackage> assign({required String studentId, required String offerId, DateTime? startsOn}) async {
@@ -159,6 +207,13 @@ class FakePackages extends Fake implements PackageRepository {
   }
 }
 
+const offerNameTaken = DomainFailure(
+  code: 'OFFER_NAME_TAKEN',
+  message: 'message du serveur',
+  statusCode: 409,
+  fields: {'name': 'message du serveur'},
+);
+
 PackageOffer offer(String id, String name, {String category = 'B', int minutes = 1200, bool active = true}) =>
     PackageOffer(
         id: id,
@@ -196,6 +251,31 @@ class FakeAccounts extends Fake implements AccountAdminRepository {
     if (failure != null) throw failure!;
     return students.firstWhere((s) => s.id == id,
         orElse: () => throw const DomainFailure(code: 'NOT_FOUND', message: 'Élève introuvable.', statusCode: 404));
+  }
+
+  final List<(int, StudentChanges)> studentUpdates = [];
+
+  @override
+  Future<StudentAccount> updateStudent(String id,
+      {required int expectedVersion, required StudentChanges changes}) async {
+    _failOnce();
+    final current = await student(id);
+    if (current.version != expectedVersion) throw stale;
+    studentUpdates.add((expectedVersion, changes));
+    final updated = StudentAccount(
+      id: id,
+      firstName: changes.firstName,
+      lastName: changes.lastName,
+      email: changes.email,
+      phone: changes.phone,
+      accountStatus: current.accountStatus,
+      licenseCategory: changes.licenseCategory,
+      studentStatus: changes.studentStatus,
+      referentInstructorId: current.referentInstructorId,
+      version: current.version + 1,
+    );
+    students = [for (final s in students) s.id == id ? updated : s];
+    return updated;
   }
 
   List<StaffMember> staff = [];
