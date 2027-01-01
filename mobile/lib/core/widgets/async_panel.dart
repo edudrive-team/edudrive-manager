@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../config/resource_directory.dart';
+import 'app_components.dart';
 import '../errors/api_failure.dart';
 import '../localization/app_strings.dart';
 import '../../features/booking/presentation/state/async_controller.dart';
@@ -94,14 +95,7 @@ class _AsyncPanelState<T> extends State<AsyncPanel<T>> {
   @override
   Widget build(BuildContext context) {
     if (controller.loading) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: CircularProgressIndicator(
-            semanticsLabel: context.t('loading'),
-          ),
-        ),
-      );
+      return const LoadingState();
     }
     if (controller.error != null) {
       return Center(

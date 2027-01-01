@@ -31,7 +31,9 @@ class LoginPage extends StatefulWidget {
 
 class _LoginPageState extends State<LoginPage> {
   /// Code de l'application (6 chiffres) ou code de secours (ABCD-EF23).
-  static final _secondFactorFormat = RegExp(r'^(?:\d{6}|[A-Za-z0-9]{4}-?[A-Za-z0-9]{4})$');
+  static final _secondFactorFormat = RegExp(
+    r'^(?:\d{6}|[A-Za-z0-9]{4}-?[A-Za-z0-9]{4})$',
+  );
 
   late final controller = LoginController(
     login: widget.auth.login,
@@ -39,7 +41,9 @@ class _LoginPageState extends State<LoginPage> {
     verifySecondFactor: widget.auth.verifySecondFactor,
   );
   final form = GlobalKey<FormState>(), codeForm = GlobalKey<FormState>();
-  final identifier = TextEditingController(), password = TextEditingController(), code = TextEditingController();
+  final identifier = TextEditingController(),
+      password = TextEditingController(),
+      code = TextEditingController();
 
   @override
   void dispose() {
@@ -53,27 +57,37 @@ class _LoginPageState extends State<LoginPage> {
   Future<void> submit() async {
     if (!form.currentState!.validate()) return;
     code.clear();
-    await controller.submit(identifier: identifier.text, password: password.text);
+    await controller.submit(
+      identifier: identifier.text,
+      password: password.text,
+    );
     // Le mot de passe ne reste pas en mémoire pendant le second facteur.
     if (mounted && controller.step != LoginStep.credentials) password.clear();
   }
 
   Future<void> _google() async {
     final messenger = ScaffoldMessenger.of(context);
-    final cancelled = context.t('m1.google.cancelled'), created = context.t('m1.google.created');
+    final cancelled = context.t('m1.google.cancelled'),
+        created = context.t('m1.google.created');
     final outcome = await controller.submitGoogle();
-    if (outcome == null && controller.failure == null) return showGoogleMessage(messenger, cancelled);
-    if (outcome is SignedIn && outcome.accountCreated) showGoogleMessage(messenger, created);
+    if (outcome == null && controller.failure == null) {
+      return showGoogleMessage(messenger, cancelled);
+    }
+    if (outcome is SignedIn && outcome.accountCreated) {
+      showGoogleMessage(messenger, created);
+    }
     if (mounted && outcome is SecondFactorRequired) password.clear();
   }
 
   Future<void> _register() async {
-    final outcome = await _open<SecondFactorRequired>(RegisterPage(
-      registerStudent: widget.auth.registerStudent,
-      activateAccount: widget.auth.activateAccount,
-      offeredCategories: widget.auth.offeredCategories,
-      googleLogin: widget.auth.googleLogin,
-    ));
+    final outcome = await _open<SecondFactorRequired>(
+      RegisterPage(
+        registerStudent: widget.auth.registerStudent,
+        activateAccount: widget.auth.activateAccount,
+        offeredCategories: widget.auth.offeredCategories,
+        googleLogin: widget.auth.googleLogin,
+      ),
+    );
     if (outcome == null || !mounted) return;
     password.clear();
     code.clear();
@@ -84,42 +98,48 @@ class _LoginPageState extends State<LoginPage> {
     if (codeForm.currentState!.validate()) await controller.verify(code.text);
   }
 
-  Future<T?> _open<T>(Widget page) => Navigator.push<T>(context, MaterialPageRoute<T>(builder: (_) => page));
+  Future<T?> _open<T>(Widget page) =>
+      Navigator.push<T>(context, MaterialPageRoute<T>(builder: (_) => page));
 
   Future<void> _forgot() async {
     final changed = await _open<bool>(
-      ForgotPasswordPage(resetPassword: widget.auth.resetPassword, identifier: identifier.text.trim()),
+      ForgotPasswordPage(
+        resetPassword: widget.auth.resetPassword,
+        identifier: identifier.text.trim(),
+      ),
     );
     if (changed != true || !mounted) return;
     password.clear();
     controller.clearFailure();
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.t('m1.reset.done'))));
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.t('m1.reset.done'))));
   }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) => switch (controller.step) {
-          LoginStep.enrollment => TotpEnrollmentPage(
-              challenge: controller.challenge!,
-              enrollTotp: widget.auth.enrollTotp,
-              onCancel: controller.restart,
-            ),
-          LoginStep.totp => PopScope(
-              canPop: false,
-              onPopInvokedWithResult: (didPop, _) {
-                if (!didPop) controller.restart();
-              },
-              child: _secondFactor(context),
-            ),
-          LoginStep.credentials || LoginStep.done => _credentials(context),
+    listenable: controller,
+    builder: (context, _) => switch (controller.step) {
+      LoginStep.enrollment => TotpEnrollmentPage(
+        challenge: controller.challenge!,
+        enrollTotp: widget.auth.enrollTotp,
+        onCancel: controller.restart,
+      ),
+      LoginStep.totp => PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) controller.restart();
         },
-      );
+        child: _secondFactor(context),
+      ),
+      LoginStep.credentials || LoginStep.done => _credentials(context),
+    },
+  );
 
   Widget _credentials(BuildContext context) {
     final idle = !controller.busy && controller.step == LoginStep.credentials;
     return AuthScaffold(
       title: context.t('m1.login.title'),
+      brandHero: true,
       actions: widget.actions,
       children: [
         Form(
@@ -137,22 +157,33 @@ class _LoginPageState extends State<LoginPage> {
             ],
           ),
         ),
-        AuthSubmit(controller: controller, enabled: idle, label: context.t('m1.login.submit'), onPressed: submit),
+        AuthSubmit(
+          controller: controller,
+          enabled: idle,
+          label: context.t('m1.login.submit'),
+          onPressed: submit,
+        ),
         if (controller.failure?.code == 'ACCOUNT_NOT_ACTIVATED')
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: OutlinedButton(
-              onPressed: () => _open<void>(ActivationPage(
-                activateAccount: widget.auth.activateAccount,
-                identifier: identifier.text.trim(),
-                password: password.text,
-              )),
+              onPressed: () => _open<void>(
+                ActivationPage(
+                  activateAccount: widget.auth.activateAccount,
+                  identifier: identifier.text.trim(),
+                  password: password.text,
+                ),
+              ),
               child: Text(context.t('m1.login.activate')),
             ),
           ),
-        if (widget.auth.googleLogin.isAvailable) GoogleSignInButton(onPressed: idle ? _google : null),
+        if (widget.auth.googleLogin.isAvailable)
+          GoogleSignInButton(onPressed: idle ? _google : null),
         const SizedBox(height: 8),
-        TextButton(onPressed: idle ? _forgot : null, child: Text(context.t('m1.login.forgot'))),
+        TextButton(
+          onPressed: idle ? _forgot : null,
+          child: Text(context.t('m1.login.forgot')),
+        ),
         TextButton(
           onPressed: idle ? _register : null,
           child: Text(context.t('m1.login.register')),
@@ -162,39 +193,46 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Widget _secondFactor(BuildContext context) => AuthScaffold(
-        title: context.t('m1.totp.title'),
-        children: [
-          Text(context.t('m1.login.totpIntro')),
-          const SizedBox(height: 16),
-          Form(
-            key: codeForm,
-            // Clavier texte : un code de secours contient des lettres (ABCD-EF23).
-            child: TextFormField(
-              key: const Key('second-factor-code'),
-              controller: code,
-              autofocus: true,
-              readOnly: controller.busy,
-              textDirection: TextDirection.ltr,
-              textCapitalization: TextCapitalization.characters,
-              autocorrect: false,
-              enableSuggestions: false,
-              autofillHints: const [AutofillHints.oneTimeCode],
-              maxLength: 20,
-              decoration: InputDecoration(label: FittedLabel(context.t('m1.login.totpCode')), errorMaxLines: 3),
-              validator: (v) =>
-                  requiredField(context)(v) ??
-                  (_secondFactorFormat.hasMatch(v!.replaceAll(RegExp(r'\s'), ''))
-                      ? null
-                      : context.t('m1.login.codeFormat')),
-              onFieldSubmitted: (_) => verify(),
-            ),
+    title: context.t('m1.totp.title'),
+    children: [
+      Text(context.t('m1.login.totpIntro')),
+      const SizedBox(height: 16),
+      Form(
+        key: codeForm,
+        // Clavier texte : un code de secours contient des lettres (ABCD-EF23).
+        child: TextFormField(
+          key: const Key('second-factor-code'),
+          controller: code,
+          autofocus: true,
+          readOnly: controller.busy,
+          textDirection: TextDirection.ltr,
+          textCapitalization: TextCapitalization.characters,
+          autocorrect: false,
+          enableSuggestions: false,
+          autofillHints: const [AutofillHints.oneTimeCode],
+          maxLength: 20,
+          decoration: InputDecoration(
+            label: FittedLabel(context.t('m1.login.totpCode')),
+            errorMaxLines: 3,
           ),
-          AuthSubmit(controller: controller, label: context.t('m1.login.verify'), onPressed: verify),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: controller.busy ? null : controller.restart,
-            child: Text(context.t('m1.totp.backToLogin')),
-          ),
-        ],
-      );
+          validator: (v) =>
+              requiredField(context)(v) ??
+              (_secondFactorFormat.hasMatch(v!.replaceAll(RegExp(r'\s'), ''))
+                  ? null
+                  : context.t('m1.login.codeFormat')),
+          onFieldSubmitted: (_) => verify(),
+        ),
+      ),
+      AuthSubmit(
+        controller: controller,
+        label: context.t('m1.login.verify'),
+        onPressed: verify,
+      ),
+      const SizedBox(height: 8),
+      TextButton(
+        onPressed: controller.busy ? null : controller.restart,
+        child: Text(context.t('m1.totp.backToLogin')),
+      ),
+    ],
+  );
 }
