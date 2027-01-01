@@ -201,6 +201,72 @@ Chaque jour à 9 h (heure de l'école), M1 relance les élèves dont le forfait 
 
 La première relance est prévue en push et les suivantes par email, mais le service de notification de M4 ne permet pas encore de choisir le canal : chaque relance part sur tous les canaux acceptés par l'élève, et les fournisseurs push et email de M4 sont simulés (journaux). Ces relances n'apparaissent donc pas dans Mailpit.
 
+## Configurer Google OAuth
+
+Le bouton « Continuer avec Google » (M1) demande à Google un jeton d'identité ; l'API le vérifie, puis ouvre la session EduDrive habituelle. Sans configuration, le bouton est masqué et `POST /api/v1/auth/oauth/google` répond 503.
+
+Il faut **deux** identifiants dans le **même** projet de la [console Google Cloud](https://console.cloud.google.com/) : un client Web, dont l'ID est utilisé par l'API et par l'application, et un client Android, qui autorise l'application installée. Aucun secret n'est nécessaire.
+
+### 1. Écran de consentement
+
+Dans « Google Auth Platform » (ou « API et services > Écran de consentement OAuth »), renseigner le nom de l'application et une adresse de contact, avec le type d'utilisateurs « Externe ». Tant que l'application est en mode test, ajouter les comptes Google de démonstration dans « Utilisateurs de test ».
+
+### 2. Client Web
+
+« Clients > Créer un client », type **Application Web**, sans origine ni URI de redirection. Copier l'ID client (`....apps.googleusercontent.com`) : c'est le seul à reporter dans la configuration. Ne pas utiliser le code secret affiché.
+
+### 3. Client Android
+
+Lire l'empreinte SHA-1 de la clé de debug (`keytool` est fourni avec le JDK) :
+
+```powershell
+keytool -list -v -alias androiddebugkey -keystore "$env:USERPROFILE\.android\debug.keystore" -storepass android -keypass android
+```
+
+Si le fichier n'existe pas, le premier build Android le crée. Puis « Créer un client », type **Android** :
+
+- nom du package : `com.edudrive.edudrive_mobile` ;
+- empreinte : la ligne `SHA1:` de la commande.
+
+Chaque poste a sa propre clé de debug : créer un client Android par membre de l'équipe. Une version signée avec une autre clé demande aussi son client Android.
+
+### 4. Lancer l'API et l'application
+
+Le même ID client **Web** des deux côtés :
+
+```powershell
+# Terminal de l'API, depuis backend/
+$env:GOOGLE_CLIENT_ID = '<id-client-web>.apps.googleusercontent.com'
+.\mvnw.cmd spring-boot:run
+
+# Autre terminal, depuis mobile/
+flutter run --dart-define=EDUDRIVE_API_URL=http://10.0.2.2:8080 --dart-define=GOOGLE_SERVER_CLIENT_ID=<id-client-web>.apps.googleusercontent.com
+```
+
+`GOOGLE_CLIENT_ID` alimente `edudrive.security.oauth.google.client-id`. L'émulateur doit avoir une image « Google Play » et un compte Google ajouté. Seul Android est configuré : le bouton est masqué sur les autres plateformes.
+
+### Règles de connexion
+
+| Situation | Résultat |
+| --- | --- |
+| Compte actif avec le même email | Session ouverte ; le compte Google est lié au compte EduDrive. |
+| Administrateur | Code TOTP toujours demandé. |
+| Aucun compte | Compte élève actif, catégorie provisoire B (ou la première proposée), à choisir dans « Mon profil ». |
+| Inscription jamais activée | Compte activé ; l'ancien mot de passe ne fonctionne plus. |
+| Compte désactivé, verrouillé ou bloqué après trop d'échecs | Refus. |
+| Email non vérifié par Google, ou compte déjà lié à un autre compte Google | Refus. |
+
+Un compte créé avec Google n'a pas de mot de passe connu : « Mot de passe oublié » permet d'en choisir un.
+
+### En cas d'échec
+
+| Symptôme | Cause probable |
+| --- | --- |
+| « Connexion avec Google annulée » sans avoir annulé | Empreinte SHA-1 ou nom de package différent du client Android, ou ID Android fourni à la place de l'ID Web. Le détail est dans `flutter logs`. |
+| `INVALID_OAUTH_TOKEN` (401) | `GOOGLE_CLIENT_ID` et `GOOGLE_SERVER_CLIENT_ID` différents, ou horloge du serveur décalée. |
+| `OAUTH_NOT_CONFIGURED` (503) | `GOOGLE_CLIENT_ID` absent du terminal de l'API. |
+| `OAUTH_UNAVAILABLE` (503) | L'API ne joint pas `www.googleapis.com` pour lire les clés publiques. |
+
 ## Back-end métier M2 : réservation et planification
 
 Le module M2 fournit désormais les leçons, disponibilités, congés, réservations, calendriers et arbitrages. Les contrats M1/M4, les hypothèses, les endpoints et la collection Postman sont décrits dans [la documentation planning-core](docs/api/planning-core.md).
