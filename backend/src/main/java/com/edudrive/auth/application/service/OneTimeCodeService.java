@@ -15,7 +15,9 @@ import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.UUID;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -72,8 +74,18 @@ public class OneTimeCodeService {
     UUID id = UUID.randomUUID();
     Instant expiresAt = now.plus(properties.ttl());
     codes.closeAll(user.id(), purpose, now);
-    codes.save(new OneTimeCode(id, user.id(), purpose, hash(id, code), expiresAt, 0));
     boolean byEmail = user.email() != null;
+    // Le lien ne sert qu'à l'email d'activation ; il vit et meurt avec le code.
+    String link = byEmail && purpose == CodePurpose.ACTIVATION ? newLinkToken() : null;
+    codes.save(
+        new OneTimeCode(
+            id,
+            user.id(),
+            purpose,
+            hash(id, code),
+            link == null ? null : linkHash(link),
+            expiresAt,
+            0));
     events.publishEvent(
         new CodeMessage(
             purpose,
@@ -81,6 +93,7 @@ public class OneTimeCodeService {
             byEmail ? user.email() : user.phone(),
             user.firstName(),
             code,
+            link,
             expiresAt));
   }
 
@@ -102,6 +115,37 @@ public class OneTimeCodeService {
     }
     codes.closeAll(userId, purpose, now);
     return true;
+  }
+
+  /** Titulaire du lien, à verrouiller avant {@link #consumeLink}. */
+  public Optional<UUID> linkOwner(String token) {
+    return codes.findUserByLink(linkHash(token));
+  }
+
+  /**
+   * Vérifie et consomme le lien. Les essais de code ratés ne le bloquent pas : un jeton de 256 bits ne
+   * se devine pas, et un tiers pourrait sinon empêcher l'activation.
+   */
+  public boolean consumeLink(UUID userId, CodePurpose purpose, String token) {
+    Instant now = clock.instant();
+    boolean valid =
+        codes
+            .findCurrent(userId, purpose)
+            .filter(c -> now.isBefore(c.expiresAt()))
+            .filter(c -> linkHash(token).equals(c.linkHash()))
+            .isPresent();
+    if (valid) codes.closeAll(userId, purpose, now);
+    return valid;
+  }
+
+  private String newLinkToken() {
+    byte[] token = new byte[32];
+    random.nextBytes(token);
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(token);
+  }
+
+  private String linkHash(String token) {
+    return HexFormat.of().formatHex(hmac(key, "link:" + token));
   }
 
   /**

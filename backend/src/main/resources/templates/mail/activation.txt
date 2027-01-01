@@ -4,8 +4,8 @@ Bienvenue ! Votre code d'activation : [(${code})]
 
 Ou ouvrez ce lien : [(${link})]
 
-Le code et le lien sont valables [(${validity})]. Votre mot de passe vous sera demandé.
-Vous n'avez pas créé de compte ? Ignorez ce message.
+Le code et le lien sont valables [(${validity})]. Le lien ne sert qu'une fois.
+Vous n'avez pas créé de compte ? N'ouvrez pas le lien et ignorez ce message.
 
 --
 [(${school})]

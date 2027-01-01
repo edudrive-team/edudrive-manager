@@ -13,6 +13,8 @@ public interface SpringDataOneTimeCodeRepository extends JpaRepository<OneTimeCo
   Optional<OneTimeCodeEntity> findFirstByUserIdAndPurposeAndUsedAtIsNullOrderByExpiresAtDesc(
       UUID userId, CodePurpose purpose);
 
+  Optional<OneTimeCodeEntity> findByLinkHash(String linkHash);
+
   long countByUserIdAndPurposeAndExpiresAtAfter(UUID userId, CodePurpose purpose, Instant instant);
 
   @Modifying

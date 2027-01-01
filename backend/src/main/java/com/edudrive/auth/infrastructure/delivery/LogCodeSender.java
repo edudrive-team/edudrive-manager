@@ -22,5 +22,7 @@ public class LogCodeSender implements CodeSender {
   @Override
   public void send(CodeMessage m) {
     LOG.info("[DEMO] Code {} pour {} : {}", m.purpose(), m.destination(), m.code());
+    if (m.linkToken() != null)
+      LOG.info("[DEMO] Lien {} : /api/v1/auth/activate/link?token={}", m.purpose(), m.linkToken());
   }
 }

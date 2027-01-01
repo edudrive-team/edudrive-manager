@@ -126,9 +126,15 @@ class SmtpDeliveryTests extends PostgresTestSupport {
     assertThat(activation.getFrom()[0].toString()).contains("ecole@atlas.test");
     var parts = parts(activation);
     String code = codeIn(parts[0]);
-    assertThat(parts[0]).contains("/activation.html#identifier=");
     assertThat(parts[1]).contains("<html", ">" + code + "<", "15 minutes");
-    call("activate", Map.of("identifier", email, "code", code, "password", PASSWORD)).andExpect(status().isOk());
+    var link = Pattern.compile("/api/v1/auth/activate/link\\?token=[\\w-]+").matcher(parts[0]);
+    assertThat(link.find()).isTrue();
+    assertThat(parts[1]).contains(link.group() + "\"");
+    mvc.perform(get(link.group())).andExpect(status().isOk());
+    // Le lien a consommé le code du même email.
+    call("activate", Map.of("identifier", email, "code", code, "password", PASSWORD))
+        .andExpect(status().isBadRequest());
+    call("login", Map.of("identifier", email, "password", PASSWORD)).andExpect(status().isOk());
 
     call("password-reset/request", Map.of("identifier", email)).andExpect(status().isAccepted());
     var reset = received(2);

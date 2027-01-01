@@ -1,6 +1,8 @@
 package com.edudrive.auth.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -306,5 +308,93 @@ class RegistrationHttpTests extends PostgresTestSupport {
         UserStatus.ACTIVE);
     assertThat(sender.sent).isEmpty();
     login(PASSWORD).andExpect(jsonPath("$.accessToken").isNotEmpty());
+  }
+
+  private String linkToken() {
+    return sender.sent.get(sender.sent.size() - 1).linkToken();
+  }
+
+  private ResultActions openLink(String token) throws Exception {
+    return mvc.perform(get("/api/v1/auth/activate/link").param("token", token));
+  }
+
+  @Test
+  void theEmailLinkActivatesOnceAndShowsAPage() throws Exception {
+    register(email, PASSWORD).andExpect(status().isAccepted());
+    String token = linkToken();
+    assertThat(sender.sent.get(0).toString()).doesNotContain(token);
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from one_time_codes where link_hash = ? or code_hash = ?", Integer.class, token, token))
+        .as("jeton jamais conservé en clair")
+        .isZero();
+
+    // Aperçu de lien d'une messagerie : rien ne se passe.
+    mvc.perform(head("/api/v1/auth/activate/link").param("token", token)).andExpect(status().isOk());
+    assertThat(accountStatus()).isEqualTo("PENDING");
+
+    openLink(token)
+        .andExpect(status().isOk())
+        .andExpect(content().contentType("text/html;charset=UTF-8"))
+        .andExpect(header().string("Cache-Control", "no-store"))
+        .andExpect(header().string("Referrer-Policy", "no-referrer"))
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Compte activé")));
+    assertThat(accountStatus()).isEqualTo("ACTIVE");
+
+    openLink(token)
+        .andExpect(status().isGone())
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("déjà utilisé")));
+    activate(lastCode(), PASSWORD).andExpect(jsonPath("$.code").value("INVALID_CODE"));
+    login(PASSWORD).andExpect(jsonPath("$.accessToken").isNotEmpty());
+  }
+
+  @Test
+  void theEmailLinkExpiresWithTheCodeAndIsReplacedWithIt() throws Exception {
+    register(email, PASSWORD);
+    String first = linkToken();
+    age("2 minutes");
+    call("activation-code", Map.of("identifier", email)).andExpect(status().isAccepted());
+    String second = linkToken();
+    assertThat(second).isNotEqualTo(first);
+    openLink(first).andExpect(status().isGone());
+    age("15 minutes");
+    openLink(second).andExpect(status().isGone());
+    assertThat(accountStatus()).isEqualTo("PENDING");
+  }
+
+  @Test
+  void usingTheCodeClosesTheLinkAndUnknownLinksAreRefused() throws Exception {
+    register(email, PASSWORD);
+    String token = linkToken();
+    for (String bad : List.of("", "inconnu", "x".repeat(500), lastCode())) openLink(bad).andExpect(status().isGone());
+    mvc.perform(get("/api/v1/auth/activate/link")).andExpect(status().isGone());
+    assertThat(accountStatus()).isEqualTo("PENDING");
+    activate(lastCode(), PASSWORD).andExpect(jsonPath("$.accessToken").isNotEmpty());
+    openLink(token).andExpect(status().isGone());
+  }
+
+  /** Un tiers qui épuise les essais du code n'empêche pas le titulaire d'ouvrir son lien. */
+  @Test
+  void failedCodesDoNotBlockTheLink() throws Exception {
+    register(email, PASSWORD);
+    for (int i = 0; i < 6; i++) activate(otherThan(lastCode()), PASSWORD);
+    activate(lastCode(), PASSWORD).andExpect(jsonPath("$.code").value("INVALID_CODE"));
+    openLink(linkToken()).andExpect(status().isOk());
+    assertThat(accountStatus()).isEqualTo("ACTIVE");
+  }
+
+  @Test
+  void aLinkOpenedTwiceAtOnceActivatesOnce() throws Exception {
+    register(email, PASSWORD);
+    String token = linkToken();
+    var pool = Executors.newFixedThreadPool(2);
+    try {
+      Callable<Integer> open = () -> openLink(token).andReturn().getResponse().getStatus();
+      var codes = new ArrayList<Integer>();
+      for (var f : pool.invokeAll(List.of(open, open))) codes.add(f.get());
+      assertThat(codes).containsExactlyInAnyOrder(200, 410);
+    } finally {
+      pool.shutdownNow();
+    }
   }
 }

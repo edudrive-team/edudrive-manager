@@ -27,18 +27,19 @@ class MailTemplatesTests {
   }
 
   private static CodeMessage message(CodePurpose purpose, String firstName) {
-    return new CodeMessage(purpose, Channel.EMAIL, "sara+test@exemple.ma", firstName, "042137", NOW.plusSeconds(900));
+    return new CodeMessage(purpose, Channel.EMAIL, "sara+test@exemple.ma", firstName, "042137",
+        purpose == CodePurpose.ACTIVATION ? "jeton-de-test" : null, NOW.plusSeconds(900));
   }
 
   @Test
   void activationShowsTheCodeTheLinkAndTheValidity() {
     var mail = templates.code(message(CodePurpose.ACTIVATION, "Sara"), school("Auto-école Atlas", "Rabat"), NOW);
-    String link = "https://api.atlas.test/activation.html#identifier=sara%2Btest%40exemple.ma&code=042137";
+    String link = "https://api.atlas.test/api/v1/auth/activate/link?token=jeton-de-test";
 
     assertThat(mail.subject()).isEqualTo("Activez votre compte - Auto-école Atlas").doesNotContain("042137");
     assertThat(mail.html())
         .contains(">042137<", "Auto-école Atlas", "Rabat", "15 minutes", "Bonjour", "Sara", "#163b69")
-        .contains("href=\"" + link.replace("&", "&amp;") + "\"")
+        .contains("href=\"" + link + "\"")
         .startsWith("<!DOCTYPE html>")
         .doesNotContain(" th:", "${");
     assertThat(mail.text())

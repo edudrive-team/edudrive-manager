@@ -22,13 +22,17 @@ public interface CodeSender {
     SMS
   }
 
-  /** destination : email, ou téléphone au format international (+212...). */
+  /**
+   * destination : email, ou téléphone au format international (+212...). linkToken : jeton du lien
+   * d'activation, à protéger comme le code ; null s'il n'y a pas de lien.
+   */
   record CodeMessage(
       CodePurpose purpose,
       Channel channel,
       String destination,
       String firstName,
       String code,
+      String linkToken,
       Instant expiresAt) {
 
     /** Le code ne doit pas fuiter par un affichage accidentel. */

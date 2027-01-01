@@ -148,4 +148,27 @@ public class RegistrationService {
     audit.activated(user.id());
     return Optional.of(user);
   }
+
+  /**
+   * Activation par le lien de l'email, sans mot de passe : détenir le lien prouve l'accès à la boîte.
+   * Aucune session n'est ouverte, l'élève se connecte ensuite.
+   */
+  public boolean activateByLink(String token) {
+    if (token == null || token.isBlank() || token.length() > 100) return false;
+    return Boolean.TRUE.equals(
+        transaction.execute(
+            t ->
+                codes
+                    .linkOwner(token)
+                    .flatMap(users::findForUpdate)
+                    .filter(u -> u.status() == UserStatus.PENDING)
+                    .filter(u -> codes.consumeLink(u.id(), CodePurpose.ACTIVATION, token))
+                    .map(
+                        u -> {
+                          users.activate(u.id());
+                          audit.activated(u.id());
+                          return true;
+                        })
+                    .orElse(false)));
+  }
 }

@@ -4,7 +4,6 @@ import com.edudrive.administration.domain.model.SchoolSettings;
 import com.edudrive.auth.domain.model.CodePurpose;
 import com.edudrive.auth.domain.port.CodeSender.CodeMessage;
 import com.edudrive.auth.domain.port.OffHoursAlert.Login;
-import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,7 +51,7 @@ class MailTemplates {
     values.put("code", m.code());
     values.put("validity", validity(Duration.between(now, m.expiresAt())));
     if (m.purpose() == CodePurpose.ACTIVATION) {
-      values.put("link", activationLink(m));
+      values.put("link", publicUrl + "/api/v1/auth/activate/link?token=" + m.linkToken());
       return render("activation", "Activez votre compte", school, values);
     }
     return render("password-reset", "Réinitialisation de votre mot de passe", school, values);
@@ -71,18 +70,6 @@ class MailTemplates {
                   case STUDENT -> "élève";
                 },
             "when", WHEN.format(login.at())));
-  }
-
-  /**
-   * Le code est dans le fragment (#) : le navigateur ne l'envoie pas au serveur, il n'apparaît donc
-   * ni dans ses journaux ni dans l'en-tête Referer. Le mot de passe reste demandé sur la page.
-   */
-  private String activationLink(CodeMessage m) {
-    return publicUrl
-        + "/activation.html#identifier="
-        + URLEncoder.encode(m.destination(), StandardCharsets.UTF_8)
-        + "&code="
-        + m.code();
   }
 
   private static String validity(Duration left) {
