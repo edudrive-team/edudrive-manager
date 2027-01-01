@@ -259,6 +259,237 @@
           "event": []
         },
         {
+          "name": "Mot de passe oublié : choisir le nouveau",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/password-reset/confirm",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "password-reset",
+                "confirm"
+              ]
+            },
+            "description": "Copier le code à 6 chiffres reçu (Mailpit ou journaux) dans la variable oneTimeCode.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"salma.eleve@edudrive.demo\",\n  \"code\": \"{{oneTimeCode}}\",\n  \"newPassword\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Inscription d'un élève (code envoyé)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "503 si CODE_DELIVERY est vide : utiliser le profil dev (Mailpit) ou CODE_DELIVERY=log.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{newIdentifier}}\",\n  \"password\": \"{{password}}\",\n  \"firstName\": \"Lina\",\n  \"lastName\": \"Saidi\",\n  \"licenseCategory\": \"B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('newIdentifier', 'lina.' + Date.now() + '@edudrive.demo');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Renvoyer le code d'activation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/activation-code",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "activation-code"
+              ]
+            },
+            "description": "Un code par minute au plus ; les demandes suivantes sont ignorées sans le dire.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{newIdentifier}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 202', () => pm.response.to.have.status(202));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Activer le compte (code reçu)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/activate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "activate"
+              ]
+            },
+            "description": "Copier le code reçu dans la variable oneTimeCode. Ouvre la session de l'élève.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"{{newIdentifier}}\",\n  \"code\": \"{{oneTimeCode}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Connexion avec Google",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/oauth/google",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "oauth",
+                "google"
+              ]
+            },
+            "description": "googleIdToken : jeton d'identité (JWT) remis par Google à l'application mobile, valable une heure, émis pour l'ID client Web configuré. Compte inconnu : un élève actif est créé (accountCreated=true). Administrateur : étape TOTP. Un jeton absent ou faux donne 400 ou 401 INVALID_OAUTH_TOKEN.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"idToken\": \"{{googleIdToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200 && pm.response.json().accessToken) pm.collectionVariables.set('accessToken', pm.response.json().accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Déconnexion",
           "request": {
             "method": "POST",
@@ -452,6 +683,74 @@
             }
           },
           "event": []
+        },
+        {
+          "name": "Régénérer mes codes de secours",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/totp/recovery-codes",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "totp",
+                "recovery-codes"
+              ]
+            },
+            "description": "Un code TOTP ne sert qu'une fois : attendre 30 secondes après la connexion. Les anciens codes de secours ne fonctionnent plus.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"{{totpCode}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{adminToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function totp(secret) {",
+                  "  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';",
+                  "  let bits = '';",
+                  "  for (const c of secret.replace(/[=\\s]/g, '').toUpperCase()) bits += alphabet.indexOf(c).toString(2).padStart(5, '0');",
+                  "  let keyHex = '';",
+                  "  for (let i = 0; i + 8 <= bits.length; i += 8) keyHex += parseInt(bits.substr(i, 8), 2).toString(16).padStart(2, '0');",
+                  "  const step = Math.floor(Date.now() / 1000 / 30);",
+                  "  const msgHex = step.toString(16).padStart(16, '0');",
+                  "  const h = CryptoJS.HmacSHA1(CryptoJS.enc.Hex.parse(msgHex), CryptoJS.enc.Hex.parse(keyHex)).toString(CryptoJS.enc.Hex);",
+                  "  const offset = parseInt(h.substr(h.length - 1), 16);",
+                  "  return ((parseInt(h.substr(offset * 2, 8), 16) & 0x7fffffff) % 1000000).toString().padStart(6, '0');",
+                  "}",
+                  "pm.collectionVariables.set('totpCode', totp(pm.collectionVariables.get('adminTotpSecret')));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Directeur : mot de passe (première connexion)",
@@ -751,7 +1050,102 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Créé', () => pm.response.to.have.status(201));",
-                  "pm.collectionVariables.set('createdStudentId', pm.response.json().id);"
+                  "pm.collectionVariables.set('createdStudentId', pm.response.json().id);",
+                  "pm.collectionVariables.set('createdStudentVersion', pm.response.json().version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier l'élève inscrit",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{createdStudentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{createdStudentId}}"
+              ]
+            },
+            "description": "expectedVersion : version lue avec l'élève ; 409 STALE_VERSION si elle a changé. Le référent est gardé même s'il n'enseigne pas la nouvelle catégorie : l'application avertit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{createdStudentVersion}},\n  \"email\": null,\n  \"phone\": \"0655443322\",\n  \"firstName\": \"Rachid\",\n  \"lastName\": \"Ouazzani\",\n  \"licenseCategory\": \"B\",\n  \"studentStatus\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('createdStudentVersion', pm.response.json().version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Affecter un référent à l'élève inscrit",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{createdStudentId}}/referent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{createdStudentId}}",
+                "referent"
+              ]
+            },
+            "description": "Moniteur actif qui enseigne la catégorie, sinon 400 INVALID_REFERENT. instructorId null : retirer le référent.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"instructorId\": \"{{instructorId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
@@ -835,6 +1229,37 @@
           "event": []
         },
         {
+          "name": "Consulter un moniteur",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff/{{instructorId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff",
+                "{{instructorId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Moniteurs actifs habilités (catégorie A)",
           "request": {
             "method": "GET",
@@ -897,6 +1322,131 @@
             }
           },
           "event": []
+        },
+        {
+          "name": "Déposer une pièce au guichet (choisir le fichier)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{studentId}}/documents",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{studentId}}",
+                "documents"
+              ]
+            },
+            "description": "Dans l'onglet Body, choisir un PDF, JPG ou PNG de 5 Mo au plus. Types : NATIONAL_ID, ID_PHOTO, MEDICAL_CERTIFICATE (seul à expirer), PROOF_OF_ADDRESS, OTHER.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "type",
+                  "value": "MEDICAL_CERTIFICATE",
+                  "type": "text"
+                },
+                {
+                  "key": "expiresOn",
+                  "value": "{{futureDate}}",
+                  "type": "text"
+                },
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('futureDate', new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) { pm.collectionVariables.set('documentId', pm.response.json().id); pm.collectionVariables.set('documentVersion', pm.response.json().version); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Télécharger la pièce (tracé)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{studentId}}/documents/{{documentId}}/content",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{studentId}}",
+                "documents",
+                "{{documentId}}",
+                "content"
+              ]
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Valider la pièce",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{studentId}}/documents/{{documentId}}/review",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{studentId}}",
+                "documents",
+                "{{documentId}}",
+                "review"
+              ]
+            },
+            "description": "Pour refuser : \"decision\": \"REJECTED\" avec un motif (\"reason\") obligatoire et \"expiresOn\" à null.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"decision\": \"VALIDATED\",\n  \"reason\": null,\n  \"expiresOn\": \"{{futureDate}}\",\n  \"expectedVersion\": {{documentVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
         }
       ],
       "auth": {
@@ -953,6 +1503,186 @@
             }
           },
           "event": []
+        },
+        {
+          "name": "Forfaits : épuisés",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/packages?alert=EXHAUSTED&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "packages"
+              ],
+              "query": [
+                {
+                  "key": "alert",
+                  "value": "EXHAUSTED"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Alerte EXHAUSTED partout', () => pm.response.json().items.forEach(i => pm.expect(i.pkg.alerts).to.include('EXHAUSTED')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forfaits : solde faible",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/packages?alert=LOW_BALANCE&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "packages"
+              ],
+              "query": [
+                {
+                  "key": "alert",
+                  "value": "LOW_BALANCE"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Alerte LOW_BALANCE partout', () => pm.response.json().items.forEach(i => pm.expect(i.pkg.alerts).to.include('LOW_BALANCE')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forfaits : expiration proche",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/packages?alert=EXPIRING_SOON&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "packages"
+              ],
+              "query": [
+                {
+                  "key": "alert",
+                  "value": "EXPIRING_SOON"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Alerte EXPIRING_SOON partout', () => pm.response.json().items.forEach(i => pm.expect(i.pkg.alerts).to.include('EXPIRING_SOON')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Forfaits : expirés",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/packages?alert=EXPIRED&page=0&size=20",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "packages"
+              ],
+              "query": [
+                {
+                  "key": "alert",
+                  "value": "EXPIRED"
+                },
+                {
+                  "key": "page",
+                  "value": "0"
+                },
+                {
+                  "key": "size",
+                  "value": "20"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Alerte EXPIRED partout', () => pm.response.json().items.forEach(i => pm.expect(i.pkg.alerts).to.include('EXPIRED')));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Forfaits de Youssef (solde faible)",
@@ -1063,6 +1793,111 @@
             }
           },
           "event": []
+        },
+        {
+          "name": "Attribuer une offre à l'élève inscrit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{createdStudentId}}/packages",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{createdStudentId}}",
+                "packages"
+              ]
+            },
+            "description": "Inscrire d'abord un élève (dossier 03). startsOn null : aujourd'hui. 409 si l'élève a déjà un forfait utilisable.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"offerId\": \"{{offerId}}\",\n  \"startsOn\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('createdPackageId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Prolonger ce forfait (motif obligatoire)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/students/{{createdStudentId}}/packages/{{createdPackageId}}/extensions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "students",
+                "{{createdStudentId}}",
+                "packages",
+                "{{createdPackageId}}",
+                "extensions"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newExpiresOn\": \"{{futureDate}}\",\n  \"reason\": \"Arrêt maladie\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('futureDate', new Date(Date.now() + 365 * 86400000).toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
         }
       ],
       "auth": {
@@ -1107,7 +1942,18 @@
               ]
             }
           },
-          "event": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const e = pm.response.json().items[0];",
+                  "if (e) pm.collectionVariables.set('auditId', e.id);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Journal : accès hors horaires",
@@ -1157,6 +2003,37 @@
           "event": []
         },
         {
+          "name": "Journal : une entrée",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/audit-logs/{{auditId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "audit-logs",
+                "{{auditId}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
           "name": "Configuration de l'auto-école",
           "request": {
             "method": "GET",
@@ -1174,7 +2051,136 @@
               ]
             }
           },
-          "event": []
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const s = pm.response.json();",
+                  "pm.collectionVariables.set('settingsName', JSON.stringify(s.name));",
+                  "pm.collectionVariables.set('settingsAddress', JSON.stringify(s.address));",
+                  "pm.collectionVariables.set('settingsPhone', JSON.stringify(s.phone));",
+                  "pm.collectionVariables.set('settingsEmail', JSON.stringify(s.email));",
+                  "pm.collectionVariables.set('settingsOpeningHours', JSON.stringify(s.openingHours));",
+                  "pm.collectionVariables.set('settingsDocuments', JSON.stringify(s.documentTypes.filter(d => d.required).map(d => d.code)));",
+                  "pm.collectionVariables.set('settingsLowBalance', s.lowBalanceMinutes);",
+                  "pm.collectionVariables.set('settingsExpiring', s.expiringWithinDays);",
+                  "pm.collectionVariables.set('settingsVersion', s.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lieux de rendez-vous",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "settings"
+              ]
+            },
+            "description": "Envoyer d'abord « Configuration de l'auto-école » : elle remplit les variables settings*, pour ne changer que ce champ. La liste envoyée remplace l'ancienne ; garder l'id d'un lieu existant pour le modifier. meetingPoints absent : inchangé.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": {{settingsName}},\n  \"address\": {{settingsAddress}},\n  \"phone\": {{settingsPhone}},\n  \"email\": {{settingsEmail}},\n  \"openingHours\": {{settingsOpeningHours}},\n  \"requiredDocuments\": {{settingsDocuments}},\n  \"lowBalanceMinutes\": {{settingsLowBalance}},\n  \"expiringWithinDays\": {{settingsExpiring}},\n  \"meetingPoints\": [\n    { \"name\": \"Gare Rabat-Ville\", \"address\": \"Avenue Mohammed V, Rabat\", \"latitude\": 34.0169, \"longitude\": -6.8357 },\n    { \"name\": \"Auto-école\", \"address\": null, \"latitude\": 34.0209, \"longitude\": -6.8416 }\n  ],\n  \"expectedVersion\": {{settingsVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.collectionVariables.set('settingsName', JSON.stringify(s.name));",
+                  "pm.collectionVariables.set('settingsAddress', JSON.stringify(s.address));",
+                  "pm.collectionVariables.set('settingsPhone', JSON.stringify(s.phone));",
+                  "pm.collectionVariables.set('settingsEmail', JSON.stringify(s.email));",
+                  "pm.collectionVariables.set('settingsOpeningHours', JSON.stringify(s.openingHours));",
+                  "pm.collectionVariables.set('settingsDocuments', JSON.stringify(s.documentTypes.filter(d => d.required).map(d => d.code)));",
+                  "pm.collectionVariables.set('settingsLowBalance', s.lowBalanceMinutes);",
+                  "pm.collectionVariables.set('settingsExpiring', s.expiringWithinDays);",
+                  "pm.collectionVariables.set('settingsVersion', s.version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Calendrier des relances automatiques",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "settings"
+              ]
+            },
+            "description": "Envoyer d'abord « Configuration de l'auto-école » : elle remplit les variables settings*, pour ne changer que ce champ. Relances des élèves (forfait ou pièces) à J, J+3 et J+7. Liste vide : aucune relance. Il n'y a pas de route pour les lancer : une tâche quotidienne à 9 h s'en charge (STUDENT_REMINDER_CRON).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": {{settingsName}},\n  \"address\": {{settingsAddress}},\n  \"phone\": {{settingsPhone}},\n  \"email\": {{settingsEmail}},\n  \"openingHours\": {{settingsOpeningHours}},\n  \"requiredDocuments\": {{settingsDocuments}},\n  \"lowBalanceMinutes\": {{settingsLowBalance}},\n  \"expiringWithinDays\": {{settingsExpiring}},\n  \"reminderDays\": [0, 3, 7],\n  \"expectedVersion\": {{settingsVersion}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "const s = pm.response.json();",
+                  "pm.collectionVariables.set('settingsName', JSON.stringify(s.name));",
+                  "pm.collectionVariables.set('settingsAddress', JSON.stringify(s.address));",
+                  "pm.collectionVariables.set('settingsPhone', JSON.stringify(s.phone));",
+                  "pm.collectionVariables.set('settingsEmail', JSON.stringify(s.email));",
+                  "pm.collectionVariables.set('settingsOpeningHours', JSON.stringify(s.openingHours));",
+                  "pm.collectionVariables.set('settingsDocuments', JSON.stringify(s.documentTypes.filter(d => d.required).map(d => d.code)));",
+                  "pm.collectionVariables.set('settingsLowBalance', s.lowBalanceMinutes);",
+                  "pm.collectionVariables.set('settingsExpiring', s.expiringWithinDays);",
+                  "pm.collectionVariables.set('settingsVersion', s.version);"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Catégories proposées (public)",
@@ -1253,6 +2259,376 @@
             }
           },
           "event": []
+        },
+        {
+          "name": "Réactiver la catégorie D",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/license-categories/D",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "license-categories",
+                "D"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer une offre de forfait",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/package-offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "package-offers"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Permis B - 15 heures {{$timestamp}}\",\n  \"licenseCategory\": \"B\",\n  \"drivingMinutes\": 900,\n  \"mockExams\": 2,\n  \"validityDays\": 120,\n  \"active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('createdOfferId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier et retirer l'offre",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/package-offers/{{createdOfferId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "package-offers",
+                "{{createdOfferId}}"
+              ]
+            },
+            "description": "active=false retire l'offre du catalogue ; les forfaits déjà attribués ne changent pas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Permis B - 15 heures (ancienne)\",\n  \"licenseCategory\": \"B\",\n  \"drivingMinutes\": 900,\n  \"mockExams\": 1,\n  \"validityDays\": 90,\n  \"active\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Créer un moniteur",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff"
+              ]
+            },
+            "description": "role : INSTRUCTOR, SECRETARY ou ADMIN ; categories seulement pour un moniteur.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"INSTRUCTOR\",\n  \"email\": \"moniteur.{{$timestamp}}@edudrive.demo\",\n  \"phone\": null,\n  \"firstName\": \"Hind\",\n  \"lastName\": \"Alami\",\n  \"initialPassword\": \"{{password}}\",\n  \"categories\": [\n    \"B\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('staffId', pm.response.json().id);",
+                  "pm.collectionVariables.set('staffVersion', pm.response.json().version);",
+                  "pm.collectionVariables.set('staffEmail', pm.response.json().email);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier ses coordonnées",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff/{{staffId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff",
+                "{{staffId}}"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{staffVersion}},\n  \"email\": \"{{staffEmail}}\",\n  \"phone\": null,\n  \"firstName\": \"Hind\",\n  \"lastName\": \"Alami Idrissi\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('staffVersion', pm.response.json().version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Définir ses catégories enseignées",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/staff/{{staffId}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "staff",
+                "{{staffId}}",
+                "categories"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{staffVersion}},\n  \"categories\": [\"A\", \"B\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('staffVersion', pm.response.json().version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Désactiver son compte (ferme ses sessions)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/accounts/{{staffId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "accounts",
+                "{{staffId}}",
+                "status"
+              ]
+            },
+            "description": "status : ACTIVE, DISABLED ou LOCKED.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DISABLED\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Réactiver son compte",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/accounts/{{staffId}}/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "accounts",
+                "{{staffId}}",
+                "status"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"ACTIVE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
         },
         {
           "name": "Demandes d'effacement à traiter",
@@ -1341,6 +2717,43 @@
             }
           },
           "event": []
+        },
+        {
+          "name": "Refuser l'effacement (motif obligatoire)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/erasure-requests/{{erasureRequestId}}/reject",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "erasure-requests",
+                "{{erasureRequestId}}",
+                "reject"
+              ]
+            },
+            "description": "À la place de la validation, pas après : une demande n'est décidée qu'une fois. Relancer « Demandes d'effacement à traiter » pour choisir la demande.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{erasureVersion}},\n  \"reason\": \"Une leçon est encore prévue.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
         }
       ],
       "auth": {
@@ -1404,6 +2817,244 @@
                   "pm.collectionVariables.set('accessToken', s.accessToken);",
                   "pm.collectionVariables.set('refreshToken', s.refreshToken);",
                   "pm.collectionVariables.set('studentToken', s.accessToken);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Mon profil (élève)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('meVersion', pm.response.json().version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Modifier mon profil",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me"
+              ]
+            },
+            "description": "Envoyer d'abord « Mon profil (élève) ». phone ou licenseCategory absent : inchangé ; phone vide : retiré. Catégorie verrouillée après une leçon confirmée (409 LICENSE_CATEGORY_LOCKED).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"expectedVersion\": {{meVersion}},\n  \"firstName\": \"Salma\",\n  \"lastName\": \"Berrada\",\n  \"phone\": \"0611111111\",\n  \"licenseCategory\": \"B\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('meVersion', pm.response.json().version);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Envoyer ma photo (choisir un JPG/PNG)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "photo"
+              ]
+            },
+            "description": "Dans l'onglet Body, choisir une image de 2 Mo au plus.",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Voir ma photo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/users/{{studentId}}/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "users",
+                "{{studentId}}",
+                "photo"
+              ]
+            },
+            "description": "404 sans photo. Visible par l'élève, le secrétariat, l'admin et son moniteur référent."
+          },
+          "event": []
+        },
+        {
+          "name": "Supprimer ma photo",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/photo",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "photo"
+              ]
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Changer mon mot de passe",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "password"
+              ]
+            },
+            "description": "Ferme toutes les sessions : le refresh token ne fonctionne plus. 400 INVALID_PASSWORD, SAME_PASSWORD ou WEAK_PASSWORD.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remettre le mot de passe de démo",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/password",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "password"
+              ]
+            },
+            "description": "Le jeton d'accès reste valable jusqu'à son expiration.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"{{newPassword}}\",\n  \"newPassword\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Statut 204', () => pm.response.to.have.status(204));"
                 ]
               }
             }
@@ -1538,6 +3189,59 @@
                   "type": "file",
                   "src": []
                 }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) pm.collectionVariables.set('myDocumentId', pm.response.json().id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Télécharger ma pièce",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/documents/{{myDocumentId}}/content",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "documents",
+                "{{myDocumentId}}",
+                "content"
+              ]
+            }
+          },
+          "event": []
+        },
+        {
+          "name": "Supprimer ma pièce (à vérifier)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/me/documents/{{myDocumentId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "me",
+                "documents",
+                "{{myDocumentId}}"
               ]
             }
           },
@@ -1754,6 +3458,136 @@
     },
     {
       "key": "erasureVersion",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "Demo2027!",
+      "type": "string"
+    },
+    {
+      "key": "offerId",
+      "value": "d2000000-0000-4000-8000-000000000001",
+      "type": "string"
+    },
+    {
+      "key": "newIdentifier",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "oneTimeCode",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "googleIdToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "futureDate",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "createdStudentVersion",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "createdPackageId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "documentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "documentVersion",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "myDocumentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "meVersion",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "auditId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "createdOfferId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "staffId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "staffVersion",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "staffEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settingsName",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settingsAddress",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settingsPhone",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settingsEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settingsOpeningHours",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settingsDocuments",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settingsLowBalance",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settingsExpiring",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "settingsVersion",
       "value": "",
       "type": "string"
     }

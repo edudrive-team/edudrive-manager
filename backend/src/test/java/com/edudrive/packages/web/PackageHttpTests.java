@@ -380,6 +380,44 @@ class PackageHttpTests extends PostgresTestSupport {
     assertThat(low.get("items").findValuesAsText("studentId")).doesNotContain(student.toString());
   }
 
+  /** Écran « Suivi des forfaits » du secrétariat : un filtre par alerte, des pages sans doublon. */
+  @Test
+  void overviewFiltersByAlertWithPagesForTheBackOfficeOnly() throws Exception {
+    UUID exhausted = id(assign(offerB));
+    jdbc.update("update student_packages set consumed_minutes = total_minutes where id = ?", exhausted);
+    student = user(UserRole.STUDENT);
+    UUID expired = id(assign(offerB));
+    jdbc.update(
+        "update student_packages set starts_on = ?, expires_on = ? where id = ?",
+        TODAY.minusDays(40), TODAY.minusDays(1), expired);
+
+    for (UUID actor : List.of(secretary, admin)) {
+      assertThat(overview(actor, "EXHAUSTED")).contains(exhausted.toString()).doesNotContain(expired.toString());
+      assertThat(overview(actor, "EXPIRED")).contains(expired.toString()).doesNotContain(exhausted.toString());
+    }
+    as(secretary, get("/api/v1/admin/packages").param("alert", "INCONNUE")).andExpect(status().isBadRequest());
+    for (UUID actor : List.of(student, instructor))
+      as(actor, get("/api/v1/admin/packages")).andExpect(status().isForbidden());
+  }
+
+  /** Identifiants de tous les forfaits d'un filtre, lus un par un comme le ferait un défilement. */
+  private List<String> overview(UUID actor, String alert) throws Exception {
+    var ids = new ArrayList<String>();
+    long total;
+    do {
+      var page =
+          body(
+              as(actor, get("/api/v1/admin/packages").param("alert", alert)
+                  .param("page", String.valueOf(ids.size())).param("size", "1")));
+      total = page.get("total").asLong();
+      assertThat(page.get("items")).hasSize(1);
+      assertThat(page.at("/items/0/pkg/alerts").toString()).contains(alert);
+      ids.add(page.at("/items/0/pkg/id").asText());
+    } while (ids.size() < total);
+    assertThat(ids).doesNotHaveDuplicates();
+    return ids;
+  }
+
   @Test
   void studentWithoutPackageGets404() throws Exception {
     as(student, get("/api/v1/me/package"))

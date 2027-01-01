@@ -324,6 +324,36 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     assertThat(audit(id)).extracting(r -> r.get("action")).contains("REFERENT_CHANGED");
   }
 
+  /** L'application avertit ensuite : le serveur garde le référent, mais ne le réaffecterait pas. */
+  @Test
+  void categoryChangeKeepsTheReferentWhoMustThenBeReplaced() throws Exception {
+    var created = createStudent(secretary, deskStudent(email("refcat")));
+    String path = "/api/v1/admin/students/" + created.get("id").asText();
+    var before = body(as(secretary, withJson(put(path + "/referent"), Map.of("instructorId", instructorB))));
+    var change = new HashMap<String, Object>();
+    change.put("expectedVersion", before.get("version").asLong());
+    change.put("email", email("refcat"));
+    change.put("firstName", "Salma");
+    change.put("lastName", "Berrada");
+    change.put("licenseCategory", "C");
+    change.put("studentStatus", "ACTIVE");
+    as(secretary, withJson(put(path), change))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.licenseCategory").value("C"))
+        .andExpect(jsonPath("$.referentInstructorId").value(instructorB.toString()));
+    // Ce que l'écran compare : les catégories du moniteur, lisibles par le secrétariat.
+    var teaches = body(as(secretary, get("/api/v1/admin/staff/" + instructorB))).get("categories");
+    assertThat(teaches.toString()).doesNotContain("\"C\"");
+
+    for (UUID actor : List.of(secretary, admin)) {
+      as(actor, withJson(put(path + "/referent"), Map.of("instructorId", instructorB)))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_REFERENT"));
+      as(actor, withJson(put(path + "/referent"), Map.of("instructorId", instructorC)))
+          .andExpect(jsonPath("$.referentInstructorId").value(instructorC.toString()));
+    }
+  }
+
   @Test
   void studentsAndInstructorsHaveNoAccessToManagement() throws Exception {
     String id = createStudent(secretary, deskStudent(email("acces"))).get("id").asText();
@@ -539,6 +569,7 @@ class AccountManagementHttpTests extends PostgresTestSupport {
   void passwordChangeNeedsTheCurrentPasswordAndClosesSessions() throws Exception {
     UUID me = UUID.fromString(createStudent(secretary, deskStudent(email("mdp"))).get("id").asText());
     String refresh = body(login(email("mdp"), PASSWORD)).get("refreshToken").asText();
+    String otherDevice = body(login(email("mdp"), PASSWORD)).get("refreshToken").asText();
 
     as(me, withJson(put("/api/v1/me/password"), Map.of("currentPassword", "Faux1234!", "newPassword", "Nouveau456?")))
         .andExpect(jsonPath("$.code").value("INVALID_PASSWORD"));
@@ -549,8 +580,9 @@ class AccountManagementHttpTests extends PostgresTestSupport {
     as(me, withJson(put("/api/v1/me/password"), Map.of("currentPassword", PASSWORD, "newPassword", "Nouveau456?")))
         .andExpect(status().isNoContent());
 
-    mvc.perform(withJson(post("/api/v1/auth/refresh"), Map.of("refreshToken", refresh)))
-        .andExpect(status().isUnauthorized());
+    for (String session : List.of(refresh, otherDevice))
+      mvc.perform(withJson(post("/api/v1/auth/refresh"), Map.of("refreshToken", session)))
+          .andExpect(status().isUnauthorized());
     login(email("mdp"), PASSWORD).andExpect(status().isUnauthorized());
     login(email("mdp"), "Nouveau456?").andExpect(status().isOk());
     assertThat(audit(me))
