@@ -7,11 +7,13 @@ import '../entities/my_profile.dart';
 import '../entities/session.dart';
 import '../entities/person_rules.dart';
 import '../repositories/auth_repository.dart';
+import '../repositories/google_identity.dart';
 
 /// Cas d'usage des écrans ouverts sans session : connexion, inscription, activation, mot de passe.
 class AuthUseCases {
-  AuthUseCases(AuthRepository repository)
+  AuthUseCases(AuthRepository repository, {GoogleIdentity google = const NoGoogleIdentity()})
       : login = Login(repository),
+        googleLogin = GoogleLogin(repository, google),
         verifySecondFactor = VerifySecondFactor(repository),
         enrollTotp = EnrollTotp(repository),
         registerStudent = RegisterStudent(repository),
@@ -20,6 +22,7 @@ class AuthUseCases {
         offeredCategories = GetOfferedCategories(repository);
 
   final Login login;
+  final GoogleLogin googleLogin;
   final VerifySecondFactor verifySecondFactor;
   final EnrollTotp enrollTotp;
   final RegisterStudent registerStudent;
@@ -47,6 +50,22 @@ class Login {
       throw const DomainFailure(code: 'MISSING_CREDENTIALS', message: 'Identifiant et mot de passe obligatoires.');
     }
     return _repository.login(identifier: id, password: password);
+  }
+}
+
+/// Connexion ou première inscription avec Google (§3.1.1). Un admin reçoit [SecondFactorRequired].
+class GoogleLogin {
+  const GoogleLogin(this._repository, this._google);
+  final AuthRepository _repository;
+  final GoogleIdentity _google;
+
+  /// Faux : le bouton n'est pas proposé.
+  bool get isAvailable => _google.isAvailable;
+
+  /// null si l'utilisateur ferme la fenêtre de Google.
+  Future<LoginOutcome?> call() async {
+    final token = await _google.idToken();
+    return token == null ? null : _repository.loginWithGoogle(idToken: token);
   }
 }
 

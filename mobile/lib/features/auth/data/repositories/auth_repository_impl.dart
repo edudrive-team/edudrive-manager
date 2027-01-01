@@ -38,6 +38,13 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<LoginOutcome> loginWithGoogle({required String idToken}) async {
+    final outcome = await _remote.loginWithGoogle(idToken);
+    if (outcome is SignedIn) await _open(outcome.session);
+    return outcome;
+  }
+
+  @override
   Future<Session> verifySecondFactor({required String challengeToken, required String code}) async =>
       _open(await _remote.verifySecondFactor(challengeToken, code));
 

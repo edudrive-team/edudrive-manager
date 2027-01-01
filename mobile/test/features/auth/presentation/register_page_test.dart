@@ -23,6 +23,7 @@ void main() {
         registerStudent: RegisterStudent(f.repository),
         activateAccount: ActivateAccount(f.repository),
         offeredCategories: GetOfferedCategories(f.repository),
+        googleLogin: GoogleLogin(f.repository, f.google),
       ),
     );
     await tester.enterText(field('Prénom'), 'Salma');

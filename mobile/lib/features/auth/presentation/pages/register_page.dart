@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/localization/app_strings.dart';
+import '../../domain/entities/login_outcome.dart';
 import '../../domain/usecases/auth_usecases.dart';
 import '../state/auth_form_controller.dart';
 import '../widgets/auth_form.dart';
+import '../widgets/google_sign_in_button.dart';
 import '../widgets/license_category_field.dart';
 import '../widgets/password_rules.dart';
 import 'activation_page.dart';
@@ -12,17 +14,22 @@ import 'activation_page.dart';
 ///
 /// Le serveur répond de la même façon si le contact a déjà un compte : l'écran d'activation reste
 /// donc neutre (« si ce contact n'a pas déjà un compte... »).
+///
+/// Avec Google, la session s'ouvre aussitôt. Si le compte Google est celui d'un administrateur,
+/// l'écran se ferme avec [SecondFactorRequired] : la connexion demande alors le code TOTP.
 class RegisterPage extends StatefulWidget {
   const RegisterPage({
     super.key,
     required this.registerStudent,
     required this.activateAccount,
     required this.offeredCategories,
+    required this.googleLogin,
   });
 
   final RegisterStudent registerStudent;
   final ActivateAccount activateAccount;
   final GetOfferedCategories offeredCategories;
+  final GoogleLogin googleLogin;
 
   @override
   State<RegisterPage> createState() => _RegisterPageState();
@@ -67,6 +74,21 @@ class _RegisterPageState extends State<RegisterPage> {
         ),
       ),
     );
+  }
+
+  Future<void> _google() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final cancelled = context.t('m1.google.cancelled'), created = context.t('m1.google.created');
+    LoginOutcome? outcome;
+    if (!await controller.run(() async => outcome = await widget.googleLogin())) return;
+    switch (outcome) {
+      case null:
+        showGoogleMessage(messenger, cancelled);
+      case SignedIn(:final accountCreated):
+        if (accountCreated) showGoogleMessage(messenger, created);
+      case final SecondFactorRequired required:
+        if (mounted) Navigator.pop(context, required);
+    }
   }
 
   @override
@@ -116,6 +138,8 @@ class _RegisterPageState extends State<RegisterPage> {
               ),
             ),
             AuthSubmit(controller: controller, label: context.t('m1.register.submit'), onPressed: submit),
+            if (widget.googleLogin.isAvailable)
+              GoogleSignInButton(onPressed: controller.busy ? null : _google),
           ],
         ),
       );

@@ -24,6 +24,10 @@ class AuthRemoteDataSource {
     return LoginOutcomeModel.fromJson(json, receivedAt: _clock());
   }
 
+  Future<LoginOutcome> loginWithGoogle(String idToken) async => LoginOutcomeModel.fromJson(
+      await _public.callObject(ApiRequest('POST', '$_auth/oauth/google', json: {'idToken': idToken})),
+      receivedAt: _clock());
+
   Future<Session> verifySecondFactor(String challengeToken, String code) async => SessionModel.fromJson(
       await _public.callObject(
           ApiRequest('POST', '$_auth/login/totp', json: {'challengeToken': challengeToken, 'code': code})),

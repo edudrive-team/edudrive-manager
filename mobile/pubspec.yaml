@@ -24,6 +24,7 @@ dependencies:
   speech_to_text: ^7.5.0
   local_auth: ^3.0.4
   local_auth_android: ^2.4.0
+  google_sign_in: ^7.2.0
 dev_dependencies:
   integration_test:
     sdk: flutter

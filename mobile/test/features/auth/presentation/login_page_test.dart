@@ -19,7 +19,7 @@ void main() {
   final code = find.byKey(const Key('second-factor-code'));
 
   Future<void> open(WidgetTester tester, AuthFixture f, {Locale locale = const Locale('fr')}) =>
-      f.open(tester, LoginPage(auth: AuthUseCases(f.repository)), locale: locale);
+      f.open(tester, LoginPage(auth: AuthUseCases(f.repository, google: f.google)), locale: locale);
 
   Future<void> signIn(WidgetTester tester) async {
     await tester.enterText(field('Email'), 'salma@exemple.ma');

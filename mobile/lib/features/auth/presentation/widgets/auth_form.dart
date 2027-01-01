@@ -28,6 +28,11 @@ String authFailureMessage(BuildContext context, DomainFailure failure) {
     'INVALID_IDENTIFIER' => 'm1.auth.error.invalidIdentifier',
     'UNKNOWN_CATEGORY' => 'm1.auth.error.unknownCategory',
     'CODE_DELIVERY_UNAVAILABLE' => 'm1.auth.error.deliveryUnavailable',
+    'INVALID_OAUTH_TOKEN' => 'm1.google.error.refused',
+    'OAUTH_EMAIL_NOT_VERIFIED' => 'm1.google.error.emailNotVerified',
+    'OAUTH_ACCOUNT_MISMATCH' => 'm1.google.error.mismatch',
+    'OAUTH_NOT_CONFIGURED' || 'OAUTH_UNAVAILABLE' => 'm1.google.error.unavailable',
+    'GOOGLE_SIGN_IN_FAILED' => 'm1.google.error.failed',
     'UNEXPECTED' => 'm1.error.unexpected',
     _ => null,
   };

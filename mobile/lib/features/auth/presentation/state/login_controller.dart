@@ -17,9 +17,10 @@ enum LoginStep {
 }
 
 class LoginController extends AuthFormController {
-  LoginController({required this._login, required this._verifySecondFactor});
+  LoginController({required this._login, required this._googleLogin, required this._verifySecondFactor});
 
   final Login _login;
+  final GoogleLogin _googleLogin;
   final VerifySecondFactor _verifySecondFactor;
 
   LoginStep _step = LoginStep.credentials;
@@ -29,14 +30,35 @@ class LoginController extends AuthFormController {
   MfaChallenge? get challenge => _challenge;
 
   Future<void> submit({required String identifier, required String password}) => run(() async {
-        switch (await _login(identifier: identifier, password: password)) {
-          case SignedIn():
-            _step = LoginStep.done;
-          case SecondFactorRequired(:final challenge):
-            _challenge = challenge;
-            _step = challenge.step == SecondFactorStep.totp ? LoginStep.totp : LoginStep.enrollment;
-        }
+        _proceed(await _login(identifier: identifier, password: password));
       });
+
+  /// Résultat de la connexion Google : null si elle est annulée ou refusée (voir [failure]).
+  Future<LoginOutcome?> submitGoogle() async {
+    LoginOutcome? outcome;
+    await run(() async {
+      outcome = await _googleLogin();
+      if (outcome != null) _proceed(outcome!);
+    });
+    return outcome;
+  }
+
+  /// Second facteur demandé depuis un autre écran (inscription avec le compte Google d'un admin).
+  void continueWith(SecondFactorRequired outcome) {
+    clearFailure();
+    _proceed(outcome);
+    notify();
+  }
+
+  void _proceed(LoginOutcome outcome) {
+    switch (outcome) {
+      case SignedIn():
+        _step = LoginStep.done;
+      case SecondFactorRequired(:final challenge):
+        _challenge = challenge;
+        _step = challenge.step == SecondFactorStep.totp ? LoginStep.totp : LoginStep.enrollment;
+    }
+  }
 
   Future<void> verify(String code) async {
     final challenge = _challenge;

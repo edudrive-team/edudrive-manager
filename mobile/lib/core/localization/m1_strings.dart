@@ -451,6 +451,17 @@ const m1StringsFr = <String, String>{
   'm1.offer.created': 'Offre créée.',
   'm1.offer.durationRange': 'Durée totale entre {min} et {max}.',
   'm1.offer.notFound': 'Offre introuvable.',
+
+  // ---- Connexion avec Google ----
+  'm1.google.or': 'ou',
+  'm1.google.continue': 'Continuer avec Google',
+  'm1.google.cancelled': 'Connexion avec Google annulée.',
+  'm1.google.created': 'Compte élève créé. Choisissez votre catégorie de permis dans « Mon profil ».',
+  'm1.google.error.refused': 'Google n’a pas pu confirmer votre identité. Réessayez.',
+  'm1.google.error.emailNotVerified': 'L’adresse email de ce compte Google n’est pas vérifiée.',
+  'm1.google.error.mismatch': 'Ce compte est lié à un autre compte Google : adressez-vous au secrétariat.',
+  'm1.google.error.unavailable': 'La connexion avec Google est indisponible pour le moment.',
+  'm1.google.error.failed': 'Connexion avec Google impossible. Réessayez ou utilisez votre mot de passe.',
 };
 
 const m1StringsEn = <String, String>{
@@ -872,6 +883,17 @@ const m1StringsEn = <String, String>{
   'm1.offer.created': 'Offer created.',
   'm1.offer.durationRange': 'Total duration between {min} and {max}.',
   'm1.offer.notFound': 'Offer not found.',
+
+  // ---- Connexion avec Google ----
+  'm1.google.or': 'or',
+  'm1.google.continue': 'Continue with Google',
+  'm1.google.cancelled': 'Google sign-in cancelled.',
+  'm1.google.created': 'Student account created. Choose your licence category in “My profile”.',
+  'm1.google.error.refused': 'Google could not confirm your identity. Try again.',
+  'm1.google.error.emailNotVerified': 'The email address of this Google account is not verified.',
+  'm1.google.error.mismatch': 'This account is linked to another Google account: contact the school office.',
+  'm1.google.error.unavailable': 'Google sign-in is unavailable at the moment.',
+  'm1.google.error.failed': 'Google sign-in failed. Try again or use your password.',
 };
 
 const m1StringsAr = <String, String>{
@@ -1289,4 +1311,15 @@ const m1StringsAr = <String, String>{
   'm1.offer.created': 'تم إنشاء العرض.',
   'm1.offer.durationRange': 'المدة الإجمالية بين {min} و{max}.',
   'm1.offer.notFound': 'العرض غير موجود.',
+
+  // ---- Connexion avec Google ----
+  'm1.google.or': 'أو',
+  'm1.google.continue': 'المتابعة باستخدام Google',
+  'm1.google.cancelled': 'تم إلغاء تسجيل الدخول باستخدام Google.',
+  'm1.google.created': 'تم إنشاء حساب المتعلم. اختر صنف الرخصة في «ملفي الشخصي».',
+  'm1.google.error.refused': 'تعذّر على Google تأكيد هويتك. حاول مجددًا.',
+  'm1.google.error.emailNotVerified': 'البريد الإلكتروني لحساب Google هذا غير مؤكد.',
+  'm1.google.error.mismatch': 'هذا الحساب مرتبط بحساب Google آخر: تواصل مع إدارة المدرسة.',
+  'm1.google.error.unavailable': 'تسجيل الدخول باستخدام Google غير متاح حاليًا.',
+  'm1.google.error.failed': 'تعذّر تسجيل الدخول باستخدام Google. حاول مجددًا أو استخدم كلمة المرور.',
 };

@@ -17,6 +17,9 @@ abstract interface class AuthRepository {
 
   Future<LoginOutcome> login({required String identifier, required String password});
 
+  /// Jeton d'identité Google, vérifié par le serveur ; crée un compte élève si l'email est inconnu.
+  Future<LoginOutcome> loginWithGoogle({required String idToken});
+
   /// Administrateur : code TOTP à 6 chiffres ou code de secours (`ABCD-EF23`).
   Future<Session> verifySecondFactor({required String challengeToken, required String code});
 

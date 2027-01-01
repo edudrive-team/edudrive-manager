@@ -13,6 +13,7 @@ import '../../features/auth/domain/entities/failure.dart';
 import '../../features/auth/domain/entities/session.dart';
 import '../../features/auth/domain/entities/user_role.dart';
 import '../../features/auth/domain/repositories/biometrics.dart';
+import '../../features/auth/domain/repositories/google_identity.dart';
 import '../../features/auth/domain/usecases/auth_usecases.dart';
 import '../../features/auth/presentation/state/biometric_controller.dart';
 import '../../features/packages/data/datasources/package_remote_data_source.dart';
@@ -30,6 +31,7 @@ class M1Wiring {
     required this.bridge,
     BiometricAuthenticator authenticator = const NoBiometrics(),
     BiometricPreferences? biometricPreferences,
+    this._google = const NoGoogleIdentity(),
   }) {
     final http = _http;
     authorized = AuthorizedTransport(
@@ -50,6 +52,7 @@ class M1Wiring {
 
   final m1.ApiTransport _http;
   final SessionBridge bridge;
+  final GoogleIdentity _google;
   late final BiometricController biometrics;
   late final AuthorizedTransport authorized;
   late final AuthRemoteDataSource _remote;
@@ -57,7 +60,7 @@ class M1Wiring {
   late final StreamSubscription<Session?> _changes;
   AuthUser? _user;
 
-  late final AuthUseCases auth = AuthUseCases(_repository);
+  late final AuthUseCases auth = AuthUseCases(_repository, google: _google);
   late final Logout _logout = Logout(_repository);
 
   /// Se déconnecter désactive aussi le déverrouillage biométrique.

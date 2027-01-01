@@ -3,6 +3,7 @@ import 'package:edudrive_mobile/features/auth/data/datasources/api_transport.dar
 import 'package:edudrive_mobile/features/auth/data/datasources/auth_remote_data_source.dart';
 import 'package:edudrive_mobile/features/auth/data/datasources/session_store.dart';
 import 'package:edudrive_mobile/features/auth/data/repositories/auth_repository_impl.dart';
+import 'package:edudrive_mobile/features/auth/domain/repositories/google_identity.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,6 +18,7 @@ class AuthFixture {
         {'code': 'A', 'label': 'Moto'},
         {'code': 'E', 'label': 'Remorque'},
       ]);
+  final google = FakeGoogleIdentity();
   final store = InMemorySessionStore();
   late final server = FakeTransport((r) async {
     if (r.path == '/api/v1/school/license-categories') return categories();
@@ -51,6 +53,17 @@ class AuthFixture {
     await tester.tap(find.text('accueil'));
     await tester.pumpAndSettle();
   }
+}
+
+/// Fenêtre de Google simulée : [token] null pour une annulation, [failure] pour une panne.
+class FakeGoogleIdentity implements GoogleIdentity {
+  @override
+  bool isAvailable = true;
+  String? token = 'jeton-google';
+  Object? failure;
+
+  @override
+  Future<String?> idToken() async => failure == null ? token : throw failure!;
 }
 
 typedef ApiReply = ApiResponse Function(Map<Object?, Object?> body);

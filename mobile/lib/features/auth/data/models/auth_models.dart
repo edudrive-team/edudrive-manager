@@ -48,7 +48,7 @@ class SessionModel {
   }
 }
 
-/// Réponse de `/auth/login` : session, ou `MfaChallengeView` pour un administrateur.
+/// Réponse de `/auth/login` et `/auth/oauth/google` : session, ou `MfaChallengeView` pour un administrateur.
 class LoginOutcomeModel {
   static LoginOutcome fromJson(Map<String, dynamic> json, {required DateTime receivedAt}) {
     if (json['mfaRequired'] == true) {
@@ -58,7 +58,7 @@ class LoginOutcomeModel {
         expiresAt: receivedAt.add(Duration(seconds: integer(json, 'expiresIn'))),
       ));
     }
-    return SignedIn(SessionModel.fromJson(json, receivedAt: receivedAt));
+    return SignedIn(SessionModel.fromJson(json, receivedAt: receivedAt), accountCreated: json['accountCreated'] == true);
   }
 }
 
