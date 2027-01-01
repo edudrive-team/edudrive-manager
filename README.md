@@ -203,47 +203,60 @@ La première relance est prévue en push et les suivantes par email, mais le ser
 
 ## Configurer Google OAuth
 
-Le bouton « Continuer avec Google » (M1) demande à Google un jeton d'identité ; l'API le vérifie, puis ouvre la session EduDrive habituelle. Sans configuration, le bouton est masqué et `POST /api/v1/auth/oauth/google` répond 503.
+Le bouton « Continuer avec Google » (M1) demande à Google un jeton d'identité ; l'API le vérifie, puis ouvre la session EduDrive habituelle.
 
-Il faut **deux** identifiants dans le **même** projet de la [console Google Cloud](https://console.cloud.google.com/) : un client Web, dont l'ID est utilisé par l'API et par l'application, et un client Android, qui autorise l'application installée. Aucun secret n'est nécessaire.
+Google exige **deux** clients OAuth dans le **même** projet de la [console Google Cloud](https://console.cloud.google.com/), section « Google Auth Platform » :
 
-### 1. Écran de consentement
+| Client | État | Où il sert |
+| --- | --- | --- |
+| Web | Déjà créé : `428672049157-pq74161vop4faho3l27hgvhdq9qr7466.apps.googleusercontent.com` | API (destinataire exigé du jeton) et application (`GOOGLE_SERVER_CLIENT_ID`) |
+| Android | **À créer par la personne qui compile l'APK** | Google reconnaît l'application installée ; son ID n'est reporté nulle part |
 
-Dans « Google Auth Platform » (ou « API et services > Écran de consentement OAuth »), renseigner le nom de l'application et une adresse de contact, avec le type d'utilisateurs « Externe ». Tant que l'application est en mode test, ajouter les comptes Google de démonstration dans « Utilisateurs de test ».
+L'ID client est public. Le code secret du client Web n'est pas utilisé : ne jamais l'ajouter au dépôt.
 
-### 2. Client Web
+### 1. Créer le client Android (personne qui compile l'APK)
 
-« Clients > Créer un client », type **Application Web**, sans origine ni URI de redirection. Copier l'ID client (`....apps.googleusercontent.com`) : c'est le seul à reporter dans la configuration. Ne pas utiliser le code secret affiché.
-
-### 3. Client Android
-
-Lire l'empreinte SHA-1 de la clé de debug (`keytool` est fourni avec le JDK) :
+Un APK de debug est signé par la clé de debug **du poste qui le compile** : chaque poste a sa propre empreinte SHA-1, donc son propre client Android. Lire l'empreinte (`keytool` est fourni avec le JDK) :
 
 ```powershell
 keytool -list -v -alias androiddebugkey -keystore "$env:USERPROFILE\.android\debug.keystore" -storepass android -keypass android
 ```
 
-Si le fichier n'existe pas, le premier build Android le crée. Puis « Créer un client », type **Android** :
+Si le fichier n'existe pas, le premier build Android le crée. Puis, dans « Google Auth Platform > Clients > Créer un client », choisir le type **Android** :
 
 - nom du package : `com.edudrive.edudrive_mobile` ;
-- empreinte : la ligne `SHA1:` de la commande.
+- empreinte du certificat SHA-1 : la valeur après `SHA1:` dans le résultat de la commande.
 
-Chaque poste a sa propre clé de debug : créer un client Android par membre de l'équipe. Une version signée avec une autre clé demande aussi son client Android.
+Il faut avoir accès au projet Google Cloud ; sinon, transmettre l'empreinte à la personne qui le gère. Un APK signé avec une autre clé demande un autre client Android.
 
-### 4. Lancer l'API et l'application
+### 2. Déclarer les utilisateurs test
 
-Le même ID client **Web** des deux côtés :
+Tant que l'application est en mode test, **seuls les comptes Google déclarés dans « Google Auth Platform > Audience > Utilisateurs test » peuvent se connecter** ; Google refuse les autres. Y ajouter chaque compte utilisé pendant la démonstration.
+
+### 3. Lancer l'API
+
+L'ID client Web est déjà dans `application.properties` (`edudrive.security.oauth.google.client-id`) : rien à définir. Pour utiliser un autre projet Google :
 
 ```powershell
-# Terminal de l'API, depuis backend/
-$env:GOOGLE_CLIENT_ID = '<id-client-web>.apps.googleusercontent.com'
-.\mvnw.cmd spring-boot:run
-
-# Autre terminal, depuis mobile/
-flutter run --dart-define=EDUDRIVE_API_URL=http://10.0.2.2:8080 --dart-define=GOOGLE_SERVER_CLIENT_ID=<id-client-web>.apps.googleusercontent.com
+# Terminal de l'API, avant le démarrage
+$env:EDUDRIVE_SECURITY_OAUTH_GOOGLE_CLIENT_ID = '<autre-id-client-web>.apps.googleusercontent.com'
 ```
 
-`GOOGLE_CLIENT_ID` alimente `edudrive.security.oauth.google.client-id`. L'émulateur doit avoir une image « Google Play » et un compte Google ajouté. Seul Android est configuré : le bouton est masqué sur les autres plateformes.
+### 4. Compiler l'application
+
+Depuis `mobile/`. Sur un téléphone, remplacer `192.168.1.10` par l'adresse du PC sur le réseau :
+
+```powershell
+flutter build apk --debug --dart-define=EDUDRIVE_API_URL=http://192.168.1.10:8080 --dart-define=GOOGLE_SERVER_CLIENT_ID=428672049157-pq74161vop4faho3l27hgvhdq9qr7466.apps.googleusercontent.com
+```
+
+L'APK est dans `build/app/outputs/flutter-apk/app-debug.apk`. Sur l'émulateur :
+
+```powershell
+flutter run --dart-define=EDUDRIVE_API_URL=http://10.0.2.2:8080 --dart-define=GOOGLE_SERVER_CLIENT_ID=428672049157-pq74161vop4faho3l27hgvhdq9qr7466.apps.googleusercontent.com
+```
+
+L'APK est en mode debug : la signature de livraison n'est pas encore configurée, et une version release exige une API en HTTPS. Sans `GOOGLE_SERVER_CLIENT_ID`, le bouton est masqué ; il l'est aussi hors d'Android. L'appareil doit avoir les services Google Play et un compte Google ajouté.
 
 ### Règles de connexion
 
@@ -263,8 +276,9 @@ Un compte créé avec Google n'a pas de mot de passe connu : « Mot de passe oub
 | Symptôme | Cause probable |
 | --- | --- |
 | « Connexion avec Google annulée » sans avoir annulé | Empreinte SHA-1 ou nom de package différent du client Android, ou ID Android fourni à la place de l'ID Web. Le détail est dans `flutter logs`. |
-| `INVALID_OAUTH_TOKEN` (401) | `GOOGLE_CLIENT_ID` et `GOOGLE_SERVER_CLIENT_ID` différents, ou horloge du serveur décalée. |
-| `OAUTH_NOT_CONFIGURED` (503) | `GOOGLE_CLIENT_ID` absent du terminal de l'API. |
+| `INVALID_OAUTH_TOKEN` (401) | ID client Web différent entre l'API et `GOOGLE_SERVER_CLIENT_ID`, ou horloge du serveur décalée. |
+| `OAUTH_NOT_CONFIGURED` (503) | ID client vide dans la configuration de l'API. |
+| Google affiche un accès bloqué ou refusé | Compte absent des utilisateurs test. |
 | `OAUTH_UNAVAILABLE` (503) | L'API ne joint pas `www.googleapis.com` pour lire les clés publiques. |
 
 ## Back-end métier M2 : réservation et planification

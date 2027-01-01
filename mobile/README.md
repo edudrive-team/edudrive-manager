@@ -11,7 +11,7 @@ flutter test
 flutter run --dart-define=EDUDRIVE_API_URL=http://10.0.2.2:8080
 ```
 
-Pour afficher « Continuer avec Google », ajouter `--dart-define=GOOGLE_SERVER_CLIENT_ID=<ID client Web>` : voir [Configurer Google OAuth](../README.md#configurer-google-oauth).
+Pour afficher « Continuer avec Google », ajouter `--dart-define=GOOGLE_SERVER_CLIENT_ID=428672049157-pq74161vop4faho3l27hgvhdq9qr7466.apps.googleusercontent.com` ; client Android, utilisateurs test et commande `flutter build apk` complète : voir [Configurer Google OAuth](../README.md#configurer-google-oauth).
 
 Le main normal attend la session authentifiée M1 et l'annuaire réel M1/M4. Le client ne crée pas de faux compte. Pour parcourir les écrans avec des données simulées identifiées, utiliser l'entrée test/support/demo_app.dart comme expliqué dans la documentation ; elle est bloquée en release.
 
