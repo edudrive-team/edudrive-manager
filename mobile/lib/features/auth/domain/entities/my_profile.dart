@@ -32,9 +32,17 @@ class MyProfile {
 }
 
 class StudentInfo {
-  const StudentInfo({required this.licenseCategory, required this.status, required this.referentInstructorId});
+  const StudentInfo({
+    required this.licenseCategory,
+    required this.status,
+    required this.referentInstructorId,
+    this.licenseCategoryLocked = false,
+  });
 
   final String licenseCategory;
   final StudentStatus status;
   final String? referentInstructorId;
+
+  /// Une leçon a déjà été confirmée : seul le secrétariat change la catégorie.
+  final bool licenseCategoryLocked;
 }

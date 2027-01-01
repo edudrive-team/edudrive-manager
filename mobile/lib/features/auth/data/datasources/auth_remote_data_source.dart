@@ -71,9 +71,8 @@ class AuthRemoteDataSource {
   Future<MyProfile> myProfile() async =>
       MyProfileModel.fromJson(await _authorized.callObject(const ApiRequest.get('/api/v1/me')));
 
-  Future<MyProfile> updateMyProfile(int expectedVersion, String firstName, String lastName) async =>
-      MyProfileModel.fromJson(await _authorized.callObject(ApiRequest('PUT', '/api/v1/me',
-          json: {'expectedVersion': expectedVersion, 'firstName': firstName, 'lastName': lastName})));
+  Future<MyProfile> updateMyProfile(Map<String, Object> body) async =>
+      MyProfileModel.fromJson(await _authorized.callObject(ApiRequest('PUT', '/api/v1/me', json: body)));
 
   Future<TotpStatus> totpStatus() async {
     final json = await _authorized.callObject(const ApiRequest.get('/api/v1/me/totp'));

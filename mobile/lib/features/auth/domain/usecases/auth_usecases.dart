@@ -162,9 +162,24 @@ class UpdateMyProfile {
   const UpdateMyProfile(this._repository);
   final AuthRepository _repository;
 
-  Future<MyProfile> call(MyProfile current, {required String firstName, required String lastName}) =>
-      _repository.updateMyProfile(
-          expectedVersion: current.version, firstName: firstName.trim(), lastName: lastName.trim());
+  Future<MyProfile> call(
+    MyProfile current, {
+    required String firstName,
+    required String lastName,
+    required String phone,
+    String? licenseCategory,
+  }) {
+    if (phone.trim().isEmpty && (current.email ?? '').isEmpty) {
+      throw const DomainFailure(code: 'CONTACT_REQUIRED', message: 'Email ou téléphone obligatoire.');
+    }
+    return _repository.updateMyProfile(
+      expectedVersion: current.version,
+      firstName: firstName.trim(),
+      lastName: lastName.trim(),
+      phone: phone.trim(),
+      licenseCategory: licenseCategory == current.student?.licenseCategory ? null : licenseCategory,
+    );
+  }
 }
 
 /// Règles du mot de passe (cahier §3.1.1), les mêmes que `PasswordPolicy` côté serveur.

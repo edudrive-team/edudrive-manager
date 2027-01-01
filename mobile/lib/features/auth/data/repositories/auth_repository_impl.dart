@@ -103,8 +103,20 @@ class AuthRepositoryImpl implements AuthRepository {
   Future<MyProfile> myProfile() => _remote.myProfile();
 
   @override
-  Future<MyProfile> updateMyProfile({required int expectedVersion, required String firstName, required String lastName}) =>
-      _remote.updateMyProfile(expectedVersion, firstName, lastName);
+  Future<MyProfile> updateMyProfile({
+    required int expectedVersion,
+    required String firstName,
+    required String lastName,
+    required String phone,
+    String? licenseCategory,
+  }) =>
+      _remote.updateMyProfile({
+        'expectedVersion': expectedVersion,
+        'firstName': firstName,
+        'lastName': lastName,
+        'phone': phone,
+        'licenseCategory': ?licenseCategory,
+      });
 
   @override
   Future<TotpStatus> totpStatus() => _remote.totpStatus();

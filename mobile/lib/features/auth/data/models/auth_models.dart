@@ -91,6 +91,7 @@ class MyProfileModel {
               licenseCategory: str(student, 'licenseCategory'),
               status: StudentStatus.fromApi(str(student, 'status')),
               referentInstructorId: optStr(student, 'referentInstructorId'),
+              licenseCategoryLocked: student['licenseCategoryLocked'] == true,
             ),
       photoPath: optStr(json, 'photoPath'),
     );

@@ -47,7 +47,14 @@ abstract interface class AuthRepository {
 
   Future<MyProfile> myProfile();
 
-  Future<MyProfile> updateMyProfile({required int expectedVersion, required String firstName, required String lastName});
+  /// [phone] vide : numéro retiré. [licenseCategory] null : inchangée (et toujours pour le personnel).
+  Future<MyProfile> updateMyProfile({
+    required int expectedVersion,
+    required String firstName,
+    required String lastName,
+    required String phone,
+    String? licenseCategory,
+  });
 
   Future<TotpStatus> totpStatus();
 
