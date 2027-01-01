@@ -1,13 +1,14 @@
 package com.edudrive.administration.infrastructure.privacy;
 
 import com.edudrive.administration.domain.port.PersonalDataContributor;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-/** M1 : pièces justificatives (métadonnées et fichiers). */
+/** M1 : pièces justificatives (métadonnées et fichiers) et relances envoyées à l'élève. */
 @Component
 public class DossierDataContributor implements PersonalDataContributor {
   private final JdbcTemplate jdbc;
@@ -29,13 +30,23 @@ public class DossierDataContributor implements PersonalDataContributor {
                 + " uploaded_at, reviewed_at, rejection_reason"
                 + " from student_documents where student_id = ? order by uploaded_at",
             userId);
-    return docs.isEmpty() ? Map.of() : Map.of("documents", JdbcRows.clean(docs));
+    var reminders =
+        jdbc.queryForList(
+            "select c.kind, c.opened_on, c.closed_on, r.step + 1 as step, r.channel, r.sent_at"
+                + " from student_reminder_cases c join student_reminders r on r.case_id = c.id"
+                + " where c.student_id = ? order by r.sent_at",
+            userId);
+    var out = new LinkedHashMap<String, Object>();
+    if (!docs.isEmpty()) out.put("documents", JdbcRows.clean(docs));
+    if (!reminders.isEmpty()) out.put("reminders", JdbcRows.clean(reminders));
+    return out;
   }
 
   /** Pièces supprimées (lignes ici, fichiers par M1 après le commit). */
   @Override
   public void erase(UUID userId, UUID requestId) {
     jdbc.update("delete from student_documents where student_id = ?", userId);
+    jdbc.update("delete from student_reminder_cases where student_id = ?", userId);
   }
 
   @Override
