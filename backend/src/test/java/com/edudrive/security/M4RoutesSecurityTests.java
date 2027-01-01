@@ -8,6 +8,7 @@ import com.edudrive.users.domain.model.LoginGuard;
 import com.edudrive.users.domain.model.UserAccount;
 import com.edudrive.users.domain.model.UserRole;
 import com.edudrive.users.domain.model.UserStatus;
+import com.edudrive.users.domain.port.RolePermissions;
 import com.edudrive.users.domain.port.UserAccounts;
 import java.time.Clock;
 import java.util.Optional;
@@ -58,6 +59,7 @@ class M4RoutesSecurityTests {
   @Autowired MockMvc mvc;
   @Autowired JwtService jwt;
   @MockitoBean UserAccounts users;
+  @MockitoBean RolePermissions permissions;
 
   private String bearer(UserRole role) {
     UUID id = UUID.randomUUID();

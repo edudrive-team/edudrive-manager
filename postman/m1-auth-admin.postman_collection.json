@@ -441,6 +441,37 @@
           "event": []
         },
         {
+          "name": "Activer le compte par le lien de l'email",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/activate/link?token={{activationToken}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "activate",
+                "link"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "{{activationToken}}"
+                }
+              ]
+            },
+            "description": "Copier le jeton du lien reçu (ou des logs en mode démo) dans activationToken. Répond par une page HTML ; 410 si le lien est expiré ou déjà utilisé.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": []
+        },
+        {
           "name": "Connexion avec Google",
           "request": {
             "method": "POST",
@@ -2034,6 +2065,65 @@
           ]
         },
         {
+          "name": "Droits par rôle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/roles",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "roles"
+              ]
+            },
+            "description": "Matrice rôle × droit. locked : droits que l'administrateur garde toujours."
+          },
+          "event": []
+        },
+        {
+          "name": "Accorder ou retirer un droit",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/roles/{{roleName}}/permissions/{{permissionName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "roles",
+                "{{roleName}}",
+                "permissions",
+                "{{permissionName}}"
+              ]
+            },
+            "description": "roleName : ADMIN, SECRETARY ou INSTRUCTOR. Effet immédiat, tracé dans l'audit. 409 PERMISSION_LOCKED pour STAFF_MANAGE ou SETTINGS_EDIT retiré à ADMIN. Par défaut : retire AUDIT_READ au secrétariat, qui ne l'a déjà pas.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"granted\": {{permissionGranted}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": []
+        },
+        {
           "name": "Configuration de l'auto-école",
           "request": {
             "method": "GET",
@@ -3589,6 +3679,26 @@
     {
       "key": "settingsVersion",
       "value": "",
+      "type": "string"
+    },
+    {
+      "key": "activationToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roleName",
+      "value": "SECRETARY",
+      "type": "string"
+    },
+    {
+      "key": "permissionName",
+      "value": "AUDIT_READ",
+      "type": "string"
+    },
+    {
+      "key": "permissionGranted",
+      "value": "false",
       "type": "string"
     }
   ]

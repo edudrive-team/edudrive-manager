@@ -1,6 +1,7 @@
 package com.edudrive.security;
 
 import com.edudrive.users.domain.model.UserStatus;
+import com.edudrive.users.domain.port.RolePermissions;
 import com.edudrive.users.domain.port.UserAccounts;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -9,7 +10,7 @@ import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.security.Principal;
-import java.util.List;
+import java.util.ArrayList;
 import java.util.Optional;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -23,7 +24,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * les règles d'accès, ou les modules de M2, qui répondent 401.
  *
  * <p>Le compte est relu en base : un compte désactivé perd l'accès tout de suite, et le rôle appliqué
- * est celui de la base, pas celui écrit dans le jeton.
+ * est celui de la base, pas celui écrit dans le jeton. Il en va de même des droits du rôle.
  *
  * <p>Volontairement sans @Component : Spring Boot l'enregistrerait aussi hors de la chaîne de
  * sécurité.
@@ -33,10 +34,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
   private final JwtService jwt;
   private final UserAccounts users;
+  private final RolePermissions permissions;
 
-  public JwtAuthenticationFilter(JwtService jwt, UserAccounts users) {
+  public JwtAuthenticationFilter(
+      JwtService jwt, UserAccounts users, RolePermissions permissions) {
     this.jwt = jwt;
     this.users = users;
+    this.permissions = permissions;
   }
 
   @Override
@@ -53,12 +57,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
       chain.doFilter(request, response);
       return;
     }
+    var role = user.get().role();
+    var authorities = new ArrayList<SimpleGrantedAuthority>();
+    authorities.add(new SimpleGrantedAuthority("ROLE_" + role.name()));
+    permissions.of(role).forEach(p -> authorities.add(new SimpleGrantedAuthority(p.name())));
     SecurityContext context = SecurityContextHolder.createEmptyContext();
     context.setAuthentication(
-        UsernamePasswordAuthenticationToken.authenticated(
-            user.get(),
-            null,
-            List.of(new SimpleGrantedAuthority("ROLE_" + user.get().role().name()))));
+        UsernamePasswordAuthenticationToken.authenticated(user.get(), null, authorities));
     SecurityContextHolder.setContext(context);
     chain.doFilter(new AuthenticatedRequest(request, user.get()), response);
   }

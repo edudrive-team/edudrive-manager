@@ -31,6 +31,7 @@ public class StaffAdminService {
   private final AccountDirectory directory;
   private final StudentAccountService passwords;
   private final AccountAudit audit;
+  private final AdminAccountGuard adminAccounts;
   private final TransactionTemplate transaction;
 
   public StaffAdminService(
@@ -39,18 +40,21 @@ public class StaffAdminService {
       AccountDirectory directory,
       StudentAccountService passwords,
       AccountAudit audit,
+      AdminAccountGuard adminAccounts,
       PlatformTransactionManager transactions) {
     this.users = users;
     this.categories = categories;
     this.directory = directory;
     this.passwords = passwords;
     this.audit = audit;
+    this.adminAccounts = adminAccounts;
     this.transaction = new TransactionTemplate(transactions);
   }
 
   public StaffRecord create(UUID actor, NewStaff s) {
     if (s.role() == null || s.role() == UserRole.STUDENT)
       throw invalid("INVALID_ROLE", "Rôle attendu : INSTRUCTOR, SECRETARY ou ADMIN.");
+    adminAccounts.check(actor, s.role());
     var contact = contact(s.firstName(), s.lastName(), s.email(), s.phone());
     var taught = checkedCategories(s.role(), s.categories(), Set.of());
     String hash = passwords.checkAndHash(s.initialPassword());
@@ -97,6 +101,7 @@ public class StaffAdminService {
         transaction,
         () -> {
           var before = get(id).account();
+          adminAccounts.check(actor, before.role());
           var contact = contact(firstName, lastName, email, phone, before);
           if (!directory.updateContact(id, expectedVersion, contact)) throw stale();
           var diff =

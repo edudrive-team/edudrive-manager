@@ -166,6 +166,10 @@ Maven inclut ces fichiers sous `db/migration` dans le classpath et dans le JAR ;
 
 Pour arrêter PostgreSQL, exécuter `docker compose stop postgres` depuis la racine. Le volume conserve les données ; ne pas utiliser `docker compose down -v` pour un arrêt normal.
 
+## Droits par rôle M1
+
+Les droits d'administration (`STUDENT_MANAGE`, `PACKAGE_ADJUST`, `AUDIT_READ`…) sont accordés aux rôles dans la table `role_permissions` et vérifiés par `SecurityConfig` à chaque requête. L'administrateur les modifie dans l'écran « Droits par rôle » (`/admin/roles`) ; il garde toujours `STAFF_MANAGE` et `SETTINGS_EDIT`, et chaque changement est tracé dans le journal d'audit. Ces droits couvrent les routes `/api/v1/admin/**` ; les modules M2, M3 et M4 raisonnent toujours par rôle.
+
 ## Emails et relances M1
 
 ### Voir les emails en développement
@@ -181,7 +185,7 @@ $env:SPRING_PROFILES_ACTIVE = 'dev'
 .\mvnw.cmd spring-boot:run
 ```
 
-Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code et lien), réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
+Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : activation du compte (code, et lien à usage unique qui active directement le compte, valable aussi longtemps que le code), réinitialisation du mot de passe, connexion du personnel hors horaires (envoyée aux administrateurs). Le nom de l'école vient de la configuration de l'auto-école.
 
 ### Choisir l'envoi des codes
 

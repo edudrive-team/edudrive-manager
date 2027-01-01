@@ -19,16 +19,19 @@ public class AccountStatusService {
   private final UserAccounts users;
   private final AccountDirectory directory;
   private final AccountAudit audit;
+  private final AdminAccountGuard adminAccounts;
   private final ApplicationEventPublisher events;
 
   public AccountStatusService(
       UserAccounts users,
       AccountDirectory directory,
       AccountAudit audit,
+      AdminAccountGuard adminAccounts,
       ApplicationEventPublisher events) {
     this.users = users;
     this.directory = directory;
     this.audit = audit;
+    this.adminAccounts = adminAccounts;
     this.events = events;
   }
 
@@ -39,6 +42,7 @@ public class AccountStatusService {
     if (actor.equals(id))
       throw invalid("SELF_STATUS", "Un administrateur ne change pas le statut de son propre compte.");
     var before = users.findForUpdate(id).orElseThrow(() -> notFound("Compte"));
+    adminAccounts.check(actor, before.role());
     directory.changeStatus(id, status);
     if (status == UserStatus.ACTIVE) users.saveLoginGuard(id, LoginGuard.CLEAR);
     else events.publishEvent(new AccountDeactivated(id));
