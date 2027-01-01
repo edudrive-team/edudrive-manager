@@ -47,6 +47,7 @@ String? failureKey(Object? error) {
     'OFFER_NAME_TAKEN' => 'm1.error.offerName',
     'SAME_PASSWORD' => 'm1.error.samePassword',
     'INVALID_PASSWORD' => 'm1.error.currentPassword',
+    'NO_PASSWORD' => 'm1.identity.noPassword',
     'PASSWORD_REQUIRED' => 'm1.identity.passwordRequired',
     'TEMPORARILY_LOCKED' => 'm1.auth.error.tooManyAttempts',
     'GOOGLE_REAUTH_REQUIRED' || 'GOOGLE_REAUTH_FAILED' => 'm1.identity.googleFailed',

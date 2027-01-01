@@ -64,7 +64,8 @@ public class ReauthenticationService implements Reauthentication {
           "Mot de passe actuel exigé pour changer d'email ou de téléphone.",
           "currentPassword");
     boolean valid = passwords.matches(password, Optional.of(account));
-    switch (attempts.confirm(account.id(), valid)) {
+    switch (attempts.confirm(
+        account.id(), valid, reason -> audit.reauthenticationFailed(account.id(), reason))) {
       case ACCEPTED -> {}
       case REFUSED ->
           throw new ApiException(

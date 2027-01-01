@@ -9,6 +9,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -88,22 +90,33 @@ public class LoginAttemptService {
 
   /**
    * Mot de passe redemandé à un utilisateur déjà connecté : mêmes essais et même blocage que la
-   * connexion, sans ouvrir de session.
+   * connexion, sans ouvrir de session. onFailure reçoit le motif à auditer.
    */
   @Transactional
-  public Confirmation confirm(UUID userId, boolean passwordValid) {
+  public Confirmation confirm(UUID userId, boolean passwordValid, Consumer<String> onFailure) {
     var user = users.findForUpdate(userId).orElseThrow();
     if (locked(user)) {
-      audit.reauthenticationFailed(userId, "TEMPORARILY_LOCKED");
+      onFailure.accept("TEMPORARILY_LOCKED");
       return Confirmation.LOCKED;
     }
     if (!passwordValid) {
-      audit.reauthenticationFailed(userId, "BAD_PASSWORD");
+      onFailure.accept("BAD_PASSWORD");
       return failed(userId) ? Confirmation.LOCKED : Confirmation.REFUSED;
     }
     // Admin : seul le second facteur remet le compteur à zéro, comme à la connexion.
     if (user.role() != UserRole.ADMIN) succeeded(userId);
     return Confirmation.ACCEPTED;
+  }
+
+  /**
+   * Essai d'un code TOTP ou de secours. Le code n'est regardé que compte verrouillé et non bloqué : des
+   * requêtes simultanées n'obtiennent pas plus d'essais que les autres.
+   */
+  @Transactional
+  public Confirmation attempt(UUID userId, BooleanSupplier code) {
+    if (locked(users.findForUpdate(userId).orElseThrow())) return Confirmation.LOCKED;
+    if (code.getAsBoolean()) return Confirmation.ACCEPTED;
+    return failed(userId) ? Confirmation.LOCKED : Confirmation.REFUSED;
   }
 
   /** Connexion complète ou compte activé : le compteur repart de zéro. */

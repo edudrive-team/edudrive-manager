@@ -194,6 +194,16 @@ Les emails apparaissent sur [http://localhost:8025](http://localhost:8025) : act
 - **Changement d'email ou de téléphone** (profil ou secrétariat) : la nouvelle valeur reste en attente jusqu'à la saisie du code envoyé au nouveau contact, par la personne dans son profil ou par le secrétariat au guichet. D'ici là, l'ancien contact sert à la connexion et aux envois. L'ancien email est ensuite prévenu.
 - **Identité redemandée dans le profil** : changer ou retirer un contact exige le mot de passe actuel, avec le même compteur d'essais et le même blocage que la connexion. Un compte ouvert avec Google, sans mot de passe choisi, présente à la place une connexion Google de moins de 5 minutes. Au secrétariat, aucun mot de passe : la pièce d'identité fait foi et l'action est auditée au nom de son auteur. Un membre du personnel change ses propres contacts depuis son profil seulement.
 
+### Limites d'essais
+
+| Secret saisi | Limite |
+| --- | --- |
+| Mot de passe (connexion, lien d'activation, profil, changement de mot de passe), code TOTP, code de secours | Compteur commun au compte : 5 échecs, puis blocage de 15 minutes (`edudrive.security.login`). |
+| Code reçu (activation, mot de passe oublié, confirmation d'un contact) | 5 essais par code, un envoi par minute, 10 par jour (`edudrive.security.code`). |
+| Lien d'invitation | Aucun essai à compter : jeton aléatoire de 256 bits, à usage unique. |
+
+Tout nouvel endpoint M1 qui accepte un mot de passe ou un code doit être limité puis déclaré dans `SecretEndpointsTests`.
+
 ### Choisir l'envoi des codes
 
 | `CODE_DELIVERY` | Effet |

@@ -31,7 +31,9 @@ public class TotpAccountController {
   }
 
   @PostMapping("/me/totp/recovery-codes")
-  @Operation(summary = "Remplacer mes codes de secours (code TOTP exigé) ; les anciens ne valent plus")
+  @Operation(
+      summary = "Remplacer mes codes de secours (code TOTP exigé) ; les anciens ne valent plus",
+      description = "400 INVALID_TOTP_CODE, puis 429 TEMPORARILY_LOCKED : mêmes essais que la connexion.")
   public RecoveryCodesView regenerate(
       @AuthenticationPrincipal AuthenticatedUser me, @Valid @RequestBody TotpCodeInput in) {
     return new RecoveryCodesView(totp.regenerateRecoveryCodes(me.id(), in.code()));

@@ -303,6 +303,21 @@ class OAuthHttpTests extends PostgresTestSupport {
         .andExpect(jsonPath("$.pendingEmail").value(next));
   }
 
+  /** Sans mot de passe, il n'y a rien à deviner : le titulaire n'est ni trompé ni bloqué. */
+  @Test
+  void accountWithoutPasswordIsToldSoInsteadOfBeingLocked() throws Exception {
+    JsonNode session = body(login("jeton").andExpect(status().isOk()));
+    for (int i = 0; i < 6; i++)
+      mvc.perform(
+              put("/api/v1/me/password")
+                  .header("Authorization", "Bearer " + session.get("accessToken").asText())
+                  .contentType("application/json")
+                  .content(json.writeValueAsString(Map.of("currentPassword", PASSWORD, "newPassword", "Choisi#2027"))))
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("NO_PASSWORD"));
+    login("jeton").andExpect(status().isOk());
+  }
+
   @Test
   void temporaryLockAlsoBlocksTheGoogleProof() throws Exception {
     JsonNode session = body(login("jeton").andExpect(status().isOk()));

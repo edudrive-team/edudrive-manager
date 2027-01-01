@@ -888,7 +888,7 @@
                 "recovery-codes"
               ]
             },
-            "description": "Un code TOTP ne sert qu'une fois : attendre 30 secondes après la connexion. Les anciens codes de secours ne fonctionnent plus.",
+            "description": "Un code TOTP ne sert qu'une fois : attendre 30 secondes après la connexion. Les anciens codes de secours ne fonctionnent plus. 400 INVALID_TOTP_CODE puis 429 TEMPORARILY_LOCKED : essais communs avec la connexion.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"code\": \"{{totpCode}}\"\n}",
@@ -3537,7 +3537,7 @@
                 "password"
               ]
             },
-            "description": "Ferme toutes les sessions : le refresh token ne fonctionne plus. 400 INVALID_PASSWORD, SAME_PASSWORD ou WEAK_PASSWORD.",
+            "description": "Ferme toutes les sessions : le refresh token ne fonctionne plus. 400 INVALID_PASSWORD, SAME_PASSWORD ou WEAK_PASSWORD. 400 INVALID_PASSWORD puis 429 TEMPORARILY_LOCKED : essais communs avec la connexion et le profil. 409 NO_PASSWORD : compte Google sans mot de passe.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"{{newPassword}}\"\n}",
@@ -3582,7 +3582,7 @@
                 "password"
               ]
             },
-            "description": "Le jeton d'accès reste valable jusqu'à son expiration.",
+            "description": "Le jeton d'accès reste valable jusqu'à son expiration. 400 INVALID_PASSWORD puis 429 TEMPORARILY_LOCKED : essais communs avec la connexion et le profil. 409 NO_PASSWORD : compte Google sans mot de passe.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"currentPassword\": \"{{newPassword}}\",\n  \"newPassword\": \"{{password}}\"\n}",

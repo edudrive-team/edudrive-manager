@@ -196,6 +196,60 @@ class MfaHttpTests extends PostgresTestSupport {
     assertThat(actions(admin.id())).contains("ACCOUNT_LOCKED");
   }
 
+  private ResultActions regenerate(Enrolled admin, String code) throws Exception {
+    return mvc.perform(
+        withJson(
+                org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/me/totp/recovery-codes"),
+                Map.of("code", code))
+            .header("Authorization", "Bearer " + admin.session().get("accessToken").asText()));
+  }
+
+  @Test
+  void replacingRecoveryCodesSharesTheSameAttempts() throws Exception {
+    var admin = enrolledAdmin();
+    for (int i = 0; i < 2; i++) verify(challenge(admin.id()), "000000").andExpect(status().isUnauthorized());
+    for (int i = 0; i < 2; i++)
+      regenerate(admin, "000000").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_TOTP_CODE"));
+    regenerate(admin, "000000")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("TEMPORARILY_LOCKED"));
+    regenerate(admin, code(admin.secret(), admin.step() + 1)).andExpect(status().isTooManyRequests());
+    login(admin.id()).andExpect(status().isUnauthorized());
+    assertThat(actions(admin.id())).contains("ACCOUNT_LOCKED").doesNotContain("RECOVERY_CODES_REGENERATED");
+  }
+
+  @Test
+  void wrongRecoveryCodesAndWrongEnrollmentCodesLockToo() throws Exception {
+    var admin = enrolledAdmin();
+    String token = challenge(admin.id());
+    for (int i = 0; i < 5; i++) verify(token, "AAAA-AAA" + (i + 2)).andExpect(status().isUnauthorized());
+    verify(token, admin.recoveryCodes().get(0)).andExpect(jsonPath("$.code").value("TEMPORARILY_LOCKED"));
+
+    String first = challenge(user("ADMIN"));
+    post("/api/v1/auth/totp/enrollment", Map.of("challengeToken", first)).andExpect(status().isOk());
+    var body = Map.of("challengeToken", first, "code", "000000");
+    for (int i = 0; i < 4; i++)
+      post("/api/v1/auth/totp/enrollment/confirm", body).andExpect(jsonPath("$.code").value("INVALID_TOTP_CODE"));
+    for (int i = 0; i < 2; i++)
+      post("/api/v1/auth/totp/enrollment/confirm", body).andExpect(jsonPath("$.code").value("TEMPORARILY_LOCKED"));
+  }
+
+  /** Envoyés ensemble, les codes ne sont pas examinés au-delà du cinquième. */
+  @Test
+  void simultaneousCodesDoNotGetMoreAttempts() throws Exception {
+    var admin = enrolledAdmin();
+    String token = challenge(admin.id());
+    var pool = java.util.concurrent.Executors.newFixedThreadPool(8);
+    try {
+      var calls = new ArrayList<java.util.concurrent.Callable<Integer>>();
+      for (int i = 0; i < 16; i++) calls.add(() -> verify(token, "000000").andReturn().getResponse().getStatus());
+      for (var f : pool.invokeAll(calls)) assertThat(f.get()).isEqualTo(401);
+    } finally {
+      pool.shutdownNow();
+    }
+    assertThat(actions(admin.id())).filteredOn("TOTP_FAILED"::equals).hasSize(5);
+  }
+
   @Test
   void otherRolesAreUnchanged() throws Exception {
     for (String role : List.of("SECRETARY", "INSTRUCTOR", "STUDENT")) {

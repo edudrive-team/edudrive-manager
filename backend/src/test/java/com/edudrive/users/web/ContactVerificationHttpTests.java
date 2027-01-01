@@ -523,6 +523,62 @@ class ContactVerificationHttpTests extends PostgresTestSupport {
     assertThat(actions(me)).contains("ACCOUNT_LOCKED").doesNotContain("CONTACT_CHANGE_REQUESTED");
   }
 
+  private ResultActions changePassword(UUID me, String current, String next) throws Exception {
+    return as(me, with(put("/api/v1/me/password"), Map.of("currentPassword", current, "newPassword", next)));
+  }
+
+  @Test
+  void passwordChangeSharesItsAttemptsWithLoginAndProfile() throws Exception {
+    UUID me = activeStudent(email, null);
+    changePassword(me, "Faux1234!", "Nouveau456?").andExpect(jsonPath("$.code").value("INVALID_PASSWORD"));
+    assertThat(failures(me)).isEqualTo(1);
+    // Le bon mot de passe remet le compteur à zéro, même si le nouveau est refusé.
+    changePassword(me, PASSWORD, "faible").andExpect(jsonPath("$.code").value("WEAK_PASSWORD"));
+    assertThat(failures(me)).isZero();
+
+    auth("login", Map.of("identifier", email, "password", "Faux1234!")).andExpect(status().isUnauthorized());
+    changeMe(me, email(), null, "Faux1234!").andExpect(jsonPath("$.code").value("INVALID_PASSWORD"));
+    for (int i = 0; i < 2; i++)
+      changePassword(me, "Faux1234!", "Nouveau456?").andExpect(status().isBadRequest());
+    changePassword(me, "Faux1234!", "Nouveau456?")
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("TEMPORARILY_LOCKED"));
+    changePassword(me, PASSWORD, "Nouveau456?").andExpect(status().isTooManyRequests());
+    changeMe(me, email(), null).andExpect(status().isTooManyRequests());
+    login(email).andExpect(status().isUnauthorized());
+
+    assertThat(
+            jdbc.queryForList(
+                "select new_values->>'reason' from audit_logs where entity_id = ?"
+                    + " and action = 'PASSWORD_CHANGE_FAILED' order by seq",
+                String.class, me.toString()))
+        .containsExactly("BAD_PASSWORD", "BAD_PASSWORD", "BAD_PASSWORD", "BAD_PASSWORD", "TEMPORARILY_LOCKED");
+    assertThat(actions(me)).contains("ACCOUNT_LOCKED").doesNotContain("PASSWORD_CHANGED");
+    assertThat(
+            jdbc.queryForObject(
+                "select count(*) from audit_logs where entity_id = ?"
+                    + " and concat(old_values, new_values) similar to '%(Faux1234|Nouveau456|Guichet123)%'",
+                Integer.class, me.toString()))
+        .isZero();
+  }
+
+  @Test
+  void simultaneousPasswordChangesAreAllCounted() throws Exception {
+    UUID me = activeStudent(email, null);
+    var pool = Executors.newFixedThreadPool(8);
+    try {
+      var calls = new ArrayList<Callable<Integer>>();
+      for (int i = 0; i < 8; i++)
+        calls.add(() -> changePassword(me, "Faux1234!", "Nouveau456?").andReturn().getResponse().getStatus());
+      var codes = new ArrayList<Integer>();
+      for (var f : pool.invokeAll(calls)) codes.add(f.get());
+      assertThat(codes).filteredOn(c -> c == 400).hasSize(4);
+      assertThat(codes).filteredOn(c -> c == 429).hasSize(4);
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
   @Test
   void theDeskNeedsNoPasswordButLeavesATrace() throws Exception {
     UUID id = activeStudent(email, null);

@@ -95,8 +95,8 @@ public class AuthAudit {
     record(userId, "PASSWORD_CHANGED", userId, null);
   }
 
-  void passwordChangeFailed(UUID userId) {
-    record(userId, "PASSWORD_CHANGE_FAILED", userId, null);
+  void passwordChangeFailed(UUID userId, String reason) {
+    record(userId, "PASSWORD_CHANGE_FAILED", userId, Map.of("reason", reason));
   }
 
   void totpEnrolled(UUID userId) {
